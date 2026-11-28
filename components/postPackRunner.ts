@@ -35,6 +35,8 @@ export type PackVersion = {
   crop?: Crop;
   note?: string;
   error?: string;
+  /** Why an AI fill wasn't used (kept for checking, not shown). */
+  fillError?: string;
 };
 
 export type Pack = {
@@ -317,7 +319,12 @@ export async function runPack(pack: Pack, save: (p: Pack) => void, opts: Opts): 
       try {
         if (!expand) throw new Error("no fill needed");
         let filled = await once(`vid-${dir}`, "fills", async () => {
-          const f16 = await tool({ tool: "to-16fps", urls: [base] }, MERGE_VIDEOS_MODEL.id, 3);
+          const half = Math.round((secs / 2) * 100) / 100;
+          const [a, b] = await Promise.all([
+            tool({ tool: "script-trim", url: base, seconds: half }, TRIM_MODEL.id, 3),
+            tool({ tool: "script-trim", url: base, at: half, seconds: Math.round((secs - half) * 100) / 100 }, TRIM_MODEL.id, 3),
+          ]);
+          const f16 = await tool({ tool: "to-16fps", urls: [a, b] }, MERGE_VIDEOS_MODEL.id, 3);
           const made = await tool({ tool: "fill-video", videoUrl: f16, level: expand.ratio, position: dir, seconds: secs, prompt: p.prompt.slice(0, 500) }, FILL_VIDEO_MODEL.id, 1);
           return p.hasAudio && opts.live ? tool({ tool: "sound-back", videoUrl: made, audioUrl: base, seconds: secs }, COMPOSE_MODEL.id, 3) : made;
         });
@@ -327,8 +334,9 @@ export async function runPack(pack: Pack, save: (p: Pack) => void, opts: Opts): 
         }
         filled = await resize(filled, v, secs);
         return { ...extra, url: await withCaptions(filled, v, secs), note: [extra.note, "AI filled in the edges so nothing is cut off."].filter(Boolean).join(" ") };
-      } catch {
+      } catch (e) {
         extra.warn = "AI couldn't fill in the edges cleanly, so this one is cropped from the middle.";
+        extra.fillError = e instanceof Error ? e.message.slice(0, 200) : "unknown";
         extra.method = "crop";
       }
     }

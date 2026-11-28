@@ -200,7 +200,9 @@ export async function POST(req: Request) {
       const secs = Math.max(0.5, Math.min(3600, Number(body.seconds) || 5));
       if (!url) return bad();
       modelId = TRIM_MODEL.id;
-      input = { video_url: url, start_time: 0, duration: Math.round(secs * 100) / 100 };
+      // "at" starts the cut later (Make every size cuts a video in two halves to change its frame rate).
+      const start = Math.max(0, Math.min(3600, Number((body as { at?: unknown }).at) || 0));
+      input = { video_url: url, start_time: Math.round(start * 100) / 100, duration: Math.round(secs * 100) / 100 };
       stockUrls.push(url);
       demoUrl = url;
       break;
@@ -327,10 +329,11 @@ export async function POST(req: Request) {
     }
     case "to-16fps": {
       // The video filler reads its input frame by frame at 16 a second, so the video is first made 16 a second.
-      if (urls.length !== 1) return bad();
+      // The joiner needs at least two videos, so it gets the video's two halves.
+      if (urls.length !== 2) return bad();
       modelId = MERGE_VIDEOS_MODEL.id;
       input = { video_urls: urls, target_fps: 16, resolution_aspect_ratio_video_index: 0 };
-      allUrls.push(urls[0]);
+      allUrls.push(...urls);
       demoUrl = urls[0];
       break;
     }
