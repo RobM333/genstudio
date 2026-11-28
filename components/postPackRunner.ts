@@ -9,7 +9,6 @@ import {
   chooseMethod,
   cropAround,
   fillRatio,
-  IMAGE_FILL_RATIOS,
   packFiles,
   VIDEO_FILL_RATIOS,
   cleanBox,
@@ -288,9 +287,9 @@ export async function runPack(pack: Pack, save: (p: Pack) => void, opts: Opts): 
       const crop = cropAround(p.srcW, p.srcH, v.w, v.h, box) ?? cropAround(p.srcW, p.srcH, v.w, v.h, { ...box, x0: (box.x0 + box.x1) / 2, x1: (box.x0 + box.x1) / 2, y0: (box.y0 + box.y1) / 2, y1: (box.y0 + box.y1) / 2 }) ?? centreCrop(p.srcW, p.srcH, v.w, v.h);
       return { url: p.srcUrl, crop };
     }
-    const ratio = fillRatio(p.srcW, p.srcH, v.w, v.h, IMAGE_FILL_RATIOS);
     try {
-      const filled = await once(`img-${ratio}`, "fills", () => tool({ tool: "fill-image", imageUrl: p.srcUrl, aspectRatio: ratio }, FILL_IMAGE_MODEL.id));
+      // Made at the exact size, with the whole original in the middle, so nothing needs cropping after.
+      const filled = await once(`img-${v.w}x${v.h}`, "fills", () => tool({ tool: "fill-image", imageUrl: p.srcUrl, width: v.w, height: v.h, srcWidth: p.srcW, srcHeight: p.srcH }, FILL_IMAGE_MODEL.id));
       const size = (await probeImage(filled)) ?? { width: v.w, height: v.h };
       // The quality check: AI fill that left plain strips along an edge isn't kept.
       const sign = opts.live ? await pictureSign(filled) : null;

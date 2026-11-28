@@ -52,7 +52,20 @@ export const WHOLE: Box = { x0: 0, y0: 0, x1: 1, y1: 1 };
 
 /** Cleans a box from the checker: in range, in order, and never tiny (a tiny box is usually a guess). */
 export function cleanBox(raw: unknown): Box {
-  const a = Array.isArray(raw) ? raw.map(Number) : [];
+  let a: number[] = [];
+  if (typeof raw === "string") a = (raw.match(/-?\d+(\.\d+)?/g) ?? []).map(Number);
+  else if (Array.isArray(raw)) a = raw.flat().map(Number);
+  else if (raw && typeof raw === "object") {
+    const o = raw as Record<string, unknown>;
+    const pick = (...ks: string[]) => Number(ks.map((k) => o[k]).find((v) => v !== undefined && v !== null));
+    const x0 = pick("left", "x0", "xmin", "x_min", "x");
+    const y0 = pick("top", "y0", "ymin", "y_min", "y");
+    let x1 = pick("right", "x1", "xmax", "x_max");
+    let y1 = pick("bottom", "y1", "ymax", "y_max");
+    if (!Number.isFinite(x1) && Number.isFinite(Number(o.width))) x1 = x0 + Number(o.width);
+    if (!Number.isFinite(y1) && Number.isFinite(Number(o.height))) y1 = y0 + Number(o.height);
+    a = [x0, y0, x1, y1];
+  }
   if (a.length !== 4 || a.some((n) => !Number.isFinite(n))) return { x0: 0.2, y0: 0.15, x1: 0.8, y1: 0.85 };
   // Some checkers answer in 0-1000 or percent: bring them back to 0-1.
   const scale = Math.max(...a) > 100 ? 1000 : Math.max(...a) > 1.5 ? 100 : 1;
@@ -108,7 +121,7 @@ export function sameShape(aW: number, aH: number, bW: number, bH: number): boole
   return Math.abs(aW / aH / (bW / bH) - 1) < 0.03;
 }
 
-/** The shapes the picture filler can make. */
+/** Shapes a picture filler can make (kept for reference; bria/expand takes any size). */
 export const IMAGE_FILL_RATIOS = ["21:9", "16:9", "4:3", "3:2", "1:1", "2:3", "3:4", "9:16", "9:21"] as const;
 /** The shapes the video filler can make. */
 export const VIDEO_FILL_RATIOS = ["16:9", "1:1", "9:16"] as const;
@@ -190,7 +203,7 @@ export function canFillVideo(seconds: number): boolean {
 export const PACK_PRICES = {
   look: 0.01, // the quick look that finds what must stay in view
   frame: 0.001, // a frame from the video for that look
-  fillImage: 0.04, // fal-ai/image-editing/reframe
+  fillImage: 0.04, // fal-ai/bria/expand
   fillVideoPerSecond: 0.08, // fal-ai/wan-vace-14b/outpainting at 720p
   resizeVideoPerSecond: 0.002, // fal-ai/workflow-utilities/scale-video (about 2 compute seconds per video second)
   trim: 0.001,
@@ -213,9 +226,9 @@ export function packCost(
   let low = PACK_PRICES.look + (kind === "video" ? PACK_PRICES.frame : 0);
   let high = low;
   if (kind === "image") {
-    // Crops are made in the browser for free. Each different fill shape is made once and shared.
-    const fills = new Set(files.filter((f) => !sameShape(srcW, srcH, f.w, f.h)).map((f) => fillRatio(srcW, srcH, f.w, f.h, IMAGE_FILL_RATIOS)));
-    if (opts.allowFill) high += fills.size * PACK_PRICES.fillImage;
+    // Crops are made in the browser for free. A fill is made at each file's exact size.
+    const fills = files.filter((f) => !sameShape(srcW, srcH, f.w, f.h)).length;
+    if (opts.allowFill) high += fills * PACK_PRICES.fillImage;
     return [low, high];
   }
   for (const f of files) {
@@ -286,8 +299,10 @@ export function lookInstructions(userPrompt: string, kind: "image" | "video"): s
 1. Find the smallest box that holds everything that must stay in view when the picture is cropped to other shapes: the main people (whole heads and faces), the product, and any words, prices or logo. Ignore empty background.
 2. Write the words to post with it, in the language of the request: a short hook (under 12 words), a caption (1 to 3 friendly sentences, no hashtags), up to 8 hashtags without the # sign, and a title (under 70 characters). No real brand, team or famous names unless the request uses them. Don't promise anything about prices or results that the request doesn't say.
 
+The box is four numbers: left edge, top edge, right edge, bottom edge, each a fraction of the picture's width or height from 0 to 1. For example a person filling the left third of the picture is [0.02, 0.1, 0.33, 1].
+
 Reply with JSON only:
-{"box": [left, top, right, bottom] as fractions of the width and height from 0 to 1, "hook": "...", "caption": "...", "hashtags": ["...", ...], "title": "..."}`;
+{"box": [left, top, right, bottom], "hook": "...", "caption": "...", "hashtags": ["...", ...], "title": "..."}`;
 }
 
 /** Reads the quick look's answer. */
@@ -297,7 +312,7 @@ export function parseLook(raw: string): { box: Box; words: PostWords | null } | 
   if (start === -1 || end <= start) return null;
   try {
     const j = JSON.parse(raw.slice(start, end + 1)) as Record<string, unknown>;
-    return { box: cleanBox(j.box), words: cleanWords(j) };
+    return { box: cleanBox(j.box ?? j.bbox ?? j.bounding_box), words: cleanWords(j) };
   } catch {
     return null;
   }

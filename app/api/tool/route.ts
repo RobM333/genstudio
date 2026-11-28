@@ -60,6 +60,8 @@ type Body = {
   width?: number;
   height?: number;
   position?: string;
+  srcWidth?: number;
+  srcHeight?: number;
 };
 
 export async function POST(req: Request) {
@@ -307,11 +309,18 @@ export async function POST(req: Request) {
       break;
     }
     case "fill-image": {
+      // The whole original sits in the middle of the new canvas, as big as fits; AI paints the rest.
       const imageUrl = String(body.imageUrl ?? "");
-      const ratio = String(body.aspectRatio ?? "");
-      if (!imageUrl || !["21:9", "16:9", "4:3", "3:2", "1:1", "2:3", "3:4", "9:16", "9:21"].includes(ratio)) return bad();
+      const w = evenPx(body.width);
+      const h = evenPx(body.height);
+      const sw = Math.round(Number(body.srcWidth) || 0);
+      const sh = Math.round(Number(body.srcHeight) || 0);
+      if (!imageUrl || !w || !h || sw < 16 || sh < 16) return bad();
+      const k = Math.min(w / sw, h / sh);
+      const ow = Math.round(sw * k);
+      const oh = Math.round(sh * k);
       modelId = FILL_IMAGE_MODEL.id;
-      input = { image_url: imageUrl, aspect_ratio: ratio, output_format: "jpeg" };
+      input = { image_url: imageUrl, canvas_size: [w, h], original_image_size: [ow, oh], original_image_location: [Math.round((w - ow) / 2), Math.round((h - oh) / 2)] };
       allUrls.push(imageUrl);
       demoUrl = imageUrl;
       break;

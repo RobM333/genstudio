@@ -467,11 +467,11 @@ export const RESIZE_VIDEO_MODEL: ModelInfo = {
   buildInput: () => ({}),
 };
 export const FILL_IMAGE_MODEL: ModelInfo = {
-  id: "fal-ai/image-editing/reframe",
+  id: "fal-ai/bria/expand",
   typicalSeconds: 15,
   name: "Fill in the edges",
   kind: "image",
-  tagline: "Changes a picture's shape by adding to its edges, keeping the subject where it is.",
+  tagline: "Changes a picture's shape by adding to its edges; the original stays whole in the middle.",
   approxCost: "~$0.04",
   aspectRatios: ["1:1", "16:9", "9:16"],
   buildInput: () => ({}),

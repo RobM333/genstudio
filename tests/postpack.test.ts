@@ -67,4 +67,11 @@ const sign = Array.from({ length: 144 }, (_, i) => (i % 16 === 0 ? 0 : 120));
 assert.ok(hasBars(sign));
 assert.ok(!hasBars(Array(144).fill(120)));
 
-console.log("postpack tests passed");
+
+
+// Other ways checkers write a box.
+assert.deepEqual(cleanBox({ left: 0.1, top: 0.2, right: 0.6, bottom: 0.8 }), { x0: 0.1, y0: 0.2, x1: 0.6, y1: 0.8 });
+assert.deepEqual(cleanBox({ x: 0.1, y: 0.2, width: 0.5, height: 0.6 }), { x0: 0.1, y0: 0.2, x1: 0.6, y1: 0.8 });
+assert.deepEqual(cleanBox("[0.1, 0.2, 0.6, 0.8]"), { x0: 0.1, y0: 0.2, x1: 0.6, y1: 0.8 });
+assert.deepEqual(parseLook('{"bbox":[0.1,0.2,0.6,0.8],"hook":"Hi"}')!.box, { x0: 0.1, y0: 0.2, x1: 0.6, y1: 0.8 });
+console.log("postpack box tests passed");
