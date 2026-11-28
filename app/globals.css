@@ -1,4 +1,4 @@
-@import url("https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700;800&family=Instrument+Serif:ital@1&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700;800&family=Instrument+Serif:ital@1&family=Anton&family=DM+Serif+Display&family=Fredoka:wght@600&display=swap");
 
 /* ToastyFly design tokens.
    Dark "studio" look: near-black canvas, glassy panels, and one signature
@@ -1555,3 +1555,20 @@ select.text-input { appearance: auto; }
   .script-looks { grid-template-columns: 1fr; }
   .script-row { grid-template-columns: 1fr; }
 }
+
+/* Brand brain: learn my brand, more about your brand, what it remembers */
+.brain-learn { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+.brain-learn .g-num { background: transparent; font-size: 20px; }
+.brain-learn p { margin: 0 0 8px; }
+.brain-found { margin-top: 12px; border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; background: color-mix(in srgb, var(--accent) 6%, transparent); }
+.brain-found p { margin: 0 0 6px; }
+.brain-found-list { list-style: none; padding: 0; margin: 0 0 8px; display: grid; gap: 4px; font-size: 14px; }
+.brain-found-list .brand-dot { margin-right: 2px; }
+.brain-more { margin-top: 12px; border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; }
+.brain-more summary { cursor: pointer; font-weight: 600; font-size: 14px; }
+.brain-fonts { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+.brain-fonts .pill { font-size: 15px; }
+.brain-notes p { margin: 0 0 8px; }
+.brain-list { list-style: none; padding: 0; margin: 0 0 10px; display: grid; gap: 6px; }
+.brain-list li { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px; font-size: 14px; }
+.brain-list li .link-btn { margin-left: auto; }

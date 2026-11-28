@@ -6,7 +6,7 @@
 //   into one for the user's own product.
 // About a tenth of a cent per AI call; simple rules when the AI can't be reached.
 
-import { brandLine, type BrandInfo } from "./brand";
+import { brandLine, brandVoiceLine, type BrandInfo } from "./brand";
 
 export type IdeaShape = "16:9" | "9:16" | "1:1";
 export type Idea = {
@@ -51,6 +51,12 @@ export function weekDays(from: Date): string[] {
   });
 }
 
+/** How the brand talks, for captions and headlines. */
+function talksFor(brand?: BrandInfo): string {
+  const t = brandVoiceLine(brand);
+  return t ? `\nThe brand's voice: ${t}. Write captions, hooks and headlines that way.` : "";
+}
+
 export function ideasInstructions(brand?: BrandInfo): string {
   const b = brandLine(brand);
   return `You are a creative strategist for small businesses and creators. The user tells you their business and what they want to achieve. Give exactly 5 different concepts for social posts or short ads that they can make with an AI image or video generator right now. Mix pictures and short videos (at least 2 of each), and mix formats: for example a product hero, a behind-the-scenes moment, a problem-and-solution, a lifestyle scene, a seasonal or offer post.
@@ -61,7 +67,7 @@ Each concept has:
 - "shape": "9:16" for TikTok, Reels and Shorts, "1:1" for the Instagram feed, "16:9" for YouTube and websites.
 - "seconds": 0 for an image, 5 or 10 for a video.
 - ${PROMPT_RULE(VIDEO_RULE)}
-${SAFE_RULES}${b ? `\nThe user's brand kit: ${b}. Use its colours and style.` : ""}
+${SAFE_RULES}${talksFor(brand)}${b ? `\nThe user's brand kit: ${b}. Use its colours and style.` : ""}
 Reply with JSON only: {"ideas":[{"title":"...","why":"...","kind":"video","shape":"9:16","seconds":5,"prompt":"..."}]}`;
 }
 
@@ -76,7 +82,7 @@ Each post has:
 - "shape": "9:16" for TikTok, Reels and Shorts, "1:1" for the Instagram feed, "16:9" for YouTube and websites.
 - "seconds": 0 for an image, 5 or 10 for a video.
 - ${PROMPT_RULE(VIDEO_RULE)}
-${SAFE_RULES}${b ? `\nThe brand kit: ${b}. Use its colours and style in every post.` : ""}
+${SAFE_RULES}${talksFor(brand)}${b ? `\nThe brand kit: ${b}. Use its colours and style in every post.` : ""}
 Reply with JSON only: {"ideas":[{"day":"${days[0]}","title":"...","why":"...","kind":"image","shape":"1:1","seconds":0,"prompt":"..."}]}`;
 }
 
@@ -92,7 +98,7 @@ Reply with JSON only: {"fields":{${fields.map((f) => `"${f.key}":"..."`).join(",
 Reply with JSON only: {"prompt":"..."}`;
   return `You help people make a ${what} like an example they liked, but for their own brand.
 ${out}
-${SAFE_RULES}${b ? `\nThe user's brand kit: ${b}. Use its colours and style.` : ""}`;
+${SAFE_RULES}${talksFor(brand)}${b ? `\nThe user's brand kit: ${b}. Use its colours and style.` : ""}`;
 }
 
 const clip = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, max) : "");

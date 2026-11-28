@@ -3,7 +3,38 @@
 // logo, people who agreed, style). Saved once in the browser and reused in
 // every project, so ads and pictures stay on brand without re-uploading.
 
-export type BrandInfo = { name?: string; colors?: string[]; style?: string; website?: string };
+import { checkPrompt } from "./safety";
+
+/**
+ * What the Brand brain knows about a brand, as words. The look parts (name,
+ * colours, style, things to avoid, remembered notes) go into picture and video
+ * prompts; the writing parts (who it's for, how the brand talks) go to the
+ * planners that write voiceovers, captions and end cards.
+ */
+export type BrandInfo = {
+  name?: string;
+  colors?: string[];
+  style?: string;
+  website?: string;
+  audience?: string; // who the brand is for
+  tone?: string; // how the brand talks
+  avoid?: string; // never show or say
+  music?: string; // the music feel for ads
+  font?: BrandFont; // the lettering on end cards
+  notes?: string[]; // things the Brand brain remembers ("always on a wooden table")
+};
+
+export const BRAND_FONTS = ["modern", "bold", "elegant", "friendly"] as const;
+export type BrandFont = (typeof BRAND_FONTS)[number];
+export const FONT_LABELS: Record<BrandFont, string> = { modern: "Modern", bold: "Bold", elegant: "Elegant", friendly: "Friendly" };
+/** The CSS font for each choice (all loaded in globals.css). Weight is fixed for one-weight fonts. */
+export const FONT_CSS: Record<BrandFont, { family: string; weight?: number; upper?: boolean }> = {
+  modern: { family: '"Inter Tight", ui-sans-serif, system-ui, sans-serif' },
+  bold: { family: '"Anton", "Inter Tight", ui-sans-serif, sans-serif', weight: 400, upper: true },
+  elegant: { family: '"DM Serif Display", Georgia, serif', weight: 400 },
+  friendly: { family: '"Fredoka", "Inter Tight", ui-rounded, sans-serif', weight: 600 },
+};
+export const MAX_NOTES = 8;
 
 const NAMED: [string, number, number, number][] = [
   ["black", 0, 0, 0], ["charcoal", 54, 54, 54], ["grey", 128, 128, 128], ["silver", 192, 192, 192], ["white", 255, 255, 255],
@@ -33,14 +64,34 @@ export function colorName(hex: string): string {
   return best;
 }
 
+/** Plain, safe text from a user's field: one line, cut to length, dropped if it fails the safety check. */
+function field(v: unknown, max: number): string {
+  const t = typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, max) : "";
+  return t && checkPrompt(t).ok ? t : "";
+}
+
 export function cleanBrand(b: unknown): BrandInfo | undefined {
   if (!b || typeof b !== "object") return undefined;
   const o = b as Record<string, unknown>;
   const name = typeof o.name === "string" ? o.name.replace(/\s+/g, " ").trim().slice(0, 60) : "";
   const colors = Array.isArray(o.colors) ? o.colors.map(String).filter((c) => /^#[0-9a-f]{6}$/i.test(c)).slice(0, 3) : [];
   const style = typeof o.style === "string" ? o.style.replace(/\s+/g, " ").trim().slice(0, 160) : "";
-  if (!name && !colors.length && !style) return undefined;
-  return { name: name || undefined, colors: colors.length ? colors : undefined, style: style || undefined };
+  const audience = field(o.audience, 120);
+  const tone = field(o.tone, 120);
+  const avoid = field(o.avoid, 120);
+  const music = field(o.music, 80);
+  const font = BRAND_FONTS.find((f) => f === o.font);
+  const notes = (Array.isArray(o.notes) ? o.notes : []).map((n) => field(n, 120)).filter(Boolean).slice(0, MAX_NOTES);
+  if (!name && !colors.length && !style && !audience && !tone && !avoid && !music && !notes.length) return undefined;
+  const out: BrandInfo = { name: name || undefined, colors: colors.length ? colors : undefined, style: style || undefined };
+  // The Brand brain's extras, only when given.
+  if (audience) out.audience = audience;
+  if (tone) out.tone = tone;
+  if (avoid) out.avoid = avoid;
+  if (music) out.music = music;
+  if (font) out.font = font;
+  if (notes.length) out.notes = notes;
+  return out;
 }
 
 /** One line describing the brand, for planners and picture prompts. */
@@ -51,5 +102,19 @@ export function brandLine(b?: BrandInfo): string {
   const names = [...new Set((b.colors ?? []).map(colorName).filter(Boolean))];
   if (names.length) parts.push(`brand colours: ${names.join(", ")}`);
   if (b.style) parts.push(`brand style: ${b.style}`);
+  const notes = (b.notes ?? []).filter(Boolean).slice(0, MAX_NOTES);
+  if (notes.length) parts.push(`always: ${notes.join("; ")}`);
+  // "Never show" is left out here on purpose: picture models often draw a thing they're told not to.
+  // It goes to the AI planners instead (brandVoiceLine), which handle "never".
+  return parts.join("; ");
+}
+
+/** How the brand talks and who it talks to, for the planners that write voiceovers, captions and end cards. */
+export function brandVoiceLine(b?: BrandInfo): string {
+  if (!b) return "";
+  const parts: string[] = [];
+  if (b.audience) parts.push(`it is for ${b.audience}`);
+  if (b.tone) parts.push(`it talks like this: ${b.tone}`);
+  if (b.avoid) parts.push(`never say or show: ${b.avoid}`);
   return parts.join("; ");
 }

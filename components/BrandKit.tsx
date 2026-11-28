@@ -5,7 +5,8 @@ import { useState } from "react";
 import { isOwnVoice, looksLikeKey, needsConsent, voiceKind } from "@/lib/elevenlabs";
 import { fetchVoices, saveEleven, type ElevenConnection } from "./elevenConnect";
 import { OwnVoiceOptions } from "./VoiceOptions";
-import { brandLine, colorName, type BrandInfo } from "@/lib/brand";
+import { BRAND_FONTS, brandLine, brandVoiceLine, colorName, FONT_CSS, FONT_LABELS, type BrandFont, type BrandInfo } from "@/lib/brand";
+import { addNote, cleanBrain, colorsFromPixels, EMPTY_BRAIN, removeNote, rememberWish, type Brain } from "@/lib/brandbrain";
 import ReferencesBox, { type RefItem } from "./ReferencesBox";
 import { WeekPlan } from "./IdeaHelpers";
 import type { Idea } from "@/lib/ideas";
@@ -15,7 +16,7 @@ import { MAX_CHARACTERS, type Character } from "@/lib/characters";
 // The brand kit page: save the brand once, then switch it on in any project.
 // It lives in this browser until accounts arrive.
 
-export type Brand = BrandInfo & { business?: string; voice?: string; pictures: RefItem[]; characters?: Character[] };
+export type Brand = Omit<BrandInfo, "notes"> & { business?: string; voice?: string; pictures: RefItem[]; characters?: Character[]; brain?: Brain };
 
 const STORE = "genstudio.brand.v1";
 export const KIT_PICTURES = 12;
@@ -29,6 +30,7 @@ export function loadBrand(): Brand {
         ...b,
         pictures: Array.isArray(b.pictures) ? b.pictures.filter((r) => r && r.url && r.kind && r.token).slice(0, KIT_PICTURES) : [],
         characters: Array.isArray(b.characters) ? b.characters.filter((c) => c && c.id && c.name).slice(0, MAX_CHARACTERS) : [],
+        brain: cleanBrain(b.brain),
       };
   } catch {
     // nothing saved, or storage blocked
@@ -46,14 +48,48 @@ export function saveBrand(b: Brand) {
 
 /** True when the kit has something to use. */
 export function hasBrand(b: Brand): boolean {
-  return Boolean(b.name || b.website || b.style || b.colors?.length || b.voice || b.pictures.length || b.characters?.some((c) => c.sheetUrl));
+  return Boolean(
+    b.name || b.website || b.style || b.colors?.length || b.voice || b.pictures.length || b.characters?.some((c) => c.sheetUrl) || b.audience || b.tone || b.avoid || b.brain?.notes.length,
+  );
 }
 
-/** The words part of the kit, sent to planners and added to prompts. */
+/** The words part of the kit (the Brand brain), sent to planners and added to prompts. */
 export function brandInfo(b: Brand): BrandInfo | undefined {
-  if (!b.name && !b.style && !b.colors?.length && !b.website) return undefined;
-  return { name: b.name || undefined, colors: b.colors?.length ? b.colors : undefined, style: b.style || undefined, website: b.website || undefined };
+  const notes = (b.brain?.notes ?? []).map((n) => n.text).filter(Boolean);
+  const t = (v?: string) => v?.trim() || undefined;
+  const out: BrandInfo = {
+    name: t(b.name),
+    colors: b.colors?.length ? b.colors : undefined,
+    style: t(b.style),
+    website: t(b.website),
+    audience: t(b.audience),
+    tone: t(b.tone),
+    avoid: t(b.avoid),
+    music: t(b.music),
+    font: b.font,
+    notes: notes.length ? notes : undefined,
+  };
+  return Object.values(out).some((v) => v !== undefined) ? out : undefined;
 }
+
+/** The main colours of a picture, worked out in this browser (free). */
+async function pictureColors(url: string): Promise<string[]> {
+  const img = new Image();
+  img.crossOrigin = "anonymous";
+  await new Promise<void>((ok, bad) => {
+    img.onload = () => ok();
+    img.onerror = () => bad(new Error("We couldn't open that picture."));
+    img.src = url;
+  });
+  const c = document.createElement("canvas");
+  c.width = 96;
+  c.height = Math.max(1, Math.round((img.naturalHeight / Math.max(1, img.naturalWidth)) * 96));
+  const ctx = c.getContext("2d")!;
+  ctx.drawImage(img, 0, 0, c.width, c.height);
+  return colorsFromPixels(ctx.getImageData(0, 0, c.width, c.height).data);
+}
+
+type Found = { name?: string; colors?: string[]; business?: string; style?: string; tone?: string; audience?: string; music?: string; website?: string };
 
 export default function BrandKit({
   brand,
@@ -72,7 +108,11 @@ export default function BrandKit({
 }) {
   const colors = brand.colors ?? [];
   const setColor = (i: number, c: string) => onChange({ ...brand, colors: colors.map((x, j) => (j === i ? c : x)) });
-  const line = brandLine(brandInfo(brand));
+  const info = brandInfo(brand);
+  const line = brandLine(info);
+  const voiceLine = brandVoiceLine(info);
+  const brain = brand.brain ?? EMPTY_BRAIN;
+  const logo = brand.pictures.find((r) => r.kind === "logo");
 
   return (
     <div className="guided brand-kit" aria-label="Brand kit">
@@ -81,10 +121,12 @@ export default function BrandKit({
           Your <em>brand kit</em>
         </h1>
         <p className="muted">
-          Save your brand once. Switch on “Use my brand kit” when you create, and every ad and picture uses your name, colours, style, voice and pictures, so
-          everything looks like it comes from one brand.
+          Save your brand once and your <strong>Brand brain</strong> remembers it. Every picture, video, ad and Script to Video then uses your name, colours,
+          style, voice and pictures, so everything looks like it comes from one brand, without typing it again.
         </p>
       </div>
+
+      <LearnMyBrand brand={brand} onChange={onChange} mode={mode} />
 
       <section className="g-step">
         <div className="g-head">
@@ -140,6 +182,7 @@ export default function BrandKit({
               ＋ Add a colour
             </button>
           )}
+          {logo && <LogoColors url={logo.url} onColors={(c) => onChange({ ...brand, colors: c })} />}
         </div>
         <label className="sub-label" htmlFor="brand-style">
           Style in a few words
@@ -152,6 +195,7 @@ export default function BrandKit({
           value={brand.style ?? ""}
           onChange={(e) => onChange({ ...brand, style: e.target.value })}
         />
+        <MoreAboutBrand brand={brand} onChange={onChange} />
         <label className="sub-label" htmlFor="brand-voice">
           Voiceover voice for ads
         </label>
@@ -205,9 +249,18 @@ export default function BrandKit({
         </p>
       </section>
 
-      <section className="g-step">
+      <section className="g-step" id="brand-brain">
         <div className="g-head">
           <span className="g-num">4</span>
+          <h2>What your Brand brain remembers</h2>
+          <span className="step-opt">used in everything you make</span>
+        </div>
+        <BrainNotes brain={brain} onChange={(b) => onChange({ ...brand, brain: b })} />
+      </section>
+
+      <section className="g-step">
+        <div className="g-head">
+          <span className="g-num">5</span>
           <h2>Plan my week</h2>
           <span className="step-opt">a post for each day, ready to make</span>
         </div>
@@ -216,7 +269,12 @@ export default function BrandKit({
 
       {line && (
         <p className="muted small g-hint brand-preview">
-          What we add when the kit is on: <em>{line}</em>
+          What we add to pictures and videos when the kit is on: <em>{line}</em>
+        </p>
+      )}
+      {voiceLine && (
+        <p className="muted small g-hint brand-preview">
+          What we tell the writer for voiceovers, ideas and end cards: <em>{voiceLine}</em>
         </p>
       )}
       <p className="muted small g-hint">Saved automatically in this browser.</p>
@@ -324,5 +382,273 @@ function ElevenLabsConnect({ eleven, onEleven, mode }: { eleven: ElevenConnectio
       )}
       {error && <p className="error small">{error}</p>}
     </details>
+  );
+}
+
+/**
+ * Brand brain, step 0: read the user's website and fill in the kit. Reading the
+ * page is free; when the app is live a tiny AI step suggests the style, tone and
+ * audience. Nothing changes until the user picks what to keep.
+ */
+function LearnMyBrand({ brand, onChange, mode }: { brand: Brand; onChange: (b: Brand) => void; mode: AppMode }) {
+  const [url, setUrl] = useState(brand.website ?? "");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [found, setFound] = useState<Found | null>(null);
+
+  async function learn() {
+    setError("");
+    setFound(null);
+    setBusy(true);
+    try {
+      const res = await fetch("/api/brandlearn", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url }) });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.found) throw new Error(data.error ?? "We couldn't read that website. Please try again.");
+      setFound(data.found as Found);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const rows: [keyof Found, string][] = [
+    ["name", "Brand name"],
+    ["business", "What you sell"],
+    ["style", "Style"],
+    ["tone", "How you talk"],
+    ["audience", "Who it's for"],
+    ["music", "Music feel"],
+  ];
+
+  function use(replace: boolean) {
+    if (!found) return;
+    const next: Brand = { ...brand };
+    const take = <K extends keyof Brand>(k: K, v: Brand[K] | undefined) => {
+      if (v === undefined || (Array.isArray(v) && !v.length)) return;
+      const cur = brand[k];
+      if (replace || cur === undefined || cur === "" || (Array.isArray(cur) && !cur.length)) next[k] = v;
+    };
+    take("name", found.name);
+    take("business", found.business);
+    take("style", found.style);
+    take("tone", found.tone);
+    take("audience", found.audience);
+    take("music", found.music);
+    take("colors", found.colors);
+    take("website", found.website);
+    onChange(next);
+    setFound(null);
+  }
+
+  return (
+    <section className="g-step brain-learn">
+      <div className="g-head">
+        <span className="g-num">🧠</span>
+        <h2>Learn my brand</h2>
+        <span className="step-opt">the quick way to fill this page</span>
+      </div>
+      <p className="muted small">Type your website and we&apos;ll read it for your name, colours, style and the way you talk. Free. You choose what to keep.</p>
+      <div className="eleven-row">
+        <input className="text-input" placeholder="e.g. glowcandles.com" maxLength={200} value={url} onChange={(e) => setUrl(e.target.value)} aria-label="Your website" />
+        <button className="pill" disabled={busy || url.trim().length < 4 || mode === "locked"} onClick={learn}>
+          {busy ? "Reading..." : "Learn my brand"}
+        </button>
+      </div>
+      {error && <p className="error small">{error}</p>}
+      {found && (
+        <div className="brain-found">
+          <p className="small">
+            <strong>Here&apos;s what we found.</strong>
+          </p>
+          <ul className="brain-found-list">
+            {found.colors && found.colors.length > 0 && (
+              <li>
+                <span className="muted">Colours:</span>{" "}
+                {found.colors.map((c) => (
+                  <span key={c} className="brand-dot" style={{ background: c }} title={colorName(c)} />
+                ))}{" "}
+                {found.colors.map(colorName).join(", ")}
+              </li>
+            )}
+            {rows
+              .filter(([k]) => found[k])
+              .map(([k, label]) => (
+                <li key={k}>
+                  <span className="muted">{label}:</span> {String(found[k])}
+                </li>
+              ))}
+          </ul>
+          <div className="eleven-row">
+            <button className="pill" onClick={() => use(false)}>
+              Fill my empty boxes
+            </button>
+            <button className="link-btn" onClick={() => use(true)}>
+              Replace what I have
+            </button>
+            <button className="link-btn" onClick={() => setFound(null)}>
+              Not now
+            </button>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
+/** Picks the brand colours from the logo in the kit, in this browser. Free. */
+function LogoColors({ url, onColors }: { url: string; onColors: (c: string[]) => void }) {
+  const [state, setState] = useState<"" | "busy" | "none">("");
+  return (
+    <button
+      className="link-btn"
+      disabled={state === "busy"}
+      onClick={async () => {
+        setState("busy");
+        try {
+          const c = await pictureColors(url);
+          if (c.length) {
+            onColors(c);
+            setState("");
+          } else setState("none");
+        } catch {
+          setState("none");
+        }
+      }}
+    >
+      {state === "busy" ? "Reading your logo..." : state === "none" ? "No clear colours in the logo" : "🎨 Take colours from my logo"}
+    </button>
+  );
+}
+
+/** The optional extras the Brand brain uses: who it's for, how it talks, what to avoid, music and lettering. */
+function MoreAboutBrand({ brand, onChange }: { brand: Brand; onChange: (b: Brand) => void }) {
+  const filled = Boolean(brand.audience || brand.tone || brand.avoid || brand.music || brand.font);
+  return (
+    <details className="brain-more" open={filled}>
+      <summary>
+        More about your brand <span className="muted small">(optional, makes results more “you”)</span>
+      </summary>
+      <label className="sub-label" htmlFor="brand-audience">
+        Who it&apos;s for
+      </label>
+      <input
+        id="brand-audience"
+        className="text-input"
+        maxLength={120}
+        placeholder="e.g. busy mums who love a cosy home"
+        value={brand.audience ?? ""}
+        onChange={(e) => onChange({ ...brand, audience: e.target.value })}
+      />
+      <label className="sub-label" htmlFor="brand-tone">
+        How you talk <span className="step-opt">used for voiceovers, ideas and end cards</span>
+      </label>
+      <input
+        id="brand-tone"
+        className="text-input"
+        maxLength={120}
+        placeholder="e.g. warm and friendly, a little cheeky, never pushy"
+        value={brand.tone ?? ""}
+        onChange={(e) => onChange({ ...brand, tone: e.target.value })}
+      />
+      <label className="sub-label" htmlFor="brand-avoid">
+        Never show or say
+      </label>
+      <input
+        id="brand-avoid"
+        className="text-input"
+        maxLength={120}
+        placeholder="e.g. plastic packaging, the word cheap"
+        value={brand.avoid ?? ""}
+        onChange={(e) => onChange({ ...brand, avoid: e.target.value })}
+      />
+      <label className="sub-label" htmlFor="brand-music">
+        Music feel for ads
+      </label>
+      <input
+        id="brand-music"
+        className="text-input"
+        maxLength={80}
+        placeholder="e.g. calm acoustic guitar"
+        value={brand.music ?? ""}
+        onChange={(e) => onChange({ ...brand, music: e.target.value })}
+      />
+      <div className="sub-label">Lettering on your ad end cards</div>
+      <div className="brain-fonts" role="radiogroup" aria-label="Lettering">
+        {BRAND_FONTS.map((f: BrandFont) => {
+          const css = FONT_CSS[f];
+          const on = (brand.font ?? "modern") === f;
+          return (
+            <button
+              key={f}
+              type="button"
+              role="radio"
+              aria-checked={on}
+              className={on ? "pill active" : "pill"}
+              style={{ fontFamily: css.family, fontWeight: css.weight ?? 800, textTransform: css.upper ? "uppercase" : undefined }}
+              onClick={() => onChange({ ...brand, font: f === "modern" ? undefined : f })}
+            >
+              {FONT_LABELS[f]}
+            </button>
+          );
+        })}
+      </div>
+    </details>
+  );
+}
+
+/** What the Brand brain remembers: notes the user added, or ones it learned and they said yes to. */
+function BrainNotes({ brain, onChange }: { brain: Brain; onChange: (b: Brain) => void }) {
+  const [text, setText] = useState("");
+  const [error, setError] = useState("");
+  function add() {
+    const wish = rememberWish(/^(remember|always|from now on)/i.test(text.trim()) ? text : `remember: ${text}`);
+    if (!wish || !wish.ok) {
+      setError(wish?.reason ?? "Tell me what to remember.");
+      return;
+    }
+    onChange(addNote(brain, wish.note, "you"));
+    setText("");
+    setError("");
+  }
+  return (
+    <div className="brain-notes">
+      <p className="muted small">
+        Things to do in everything you make. Add your own, or say “remember: …” in the chat after any result. When you ask for the same kind of change
+        twice, like “brighter”, we&apos;ll offer to remember it for you.
+      </p>
+      {brain.notes.length > 0 ? (
+        <ul className="brain-list">
+          {brain.notes.map((n) => (
+            <li key={n.id}>
+              <span>{n.text}</span>
+              {n.from === "learned" && <span className="muted small"> · learned from your changes</span>}
+              <button className="link-btn" aria-label={`Forget: ${n.text}`} onClick={() => onChange(removeNote(brain, n.id))}>
+                ✕
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="muted small">Nothing yet.</p>
+      )}
+      <div className="eleven-row">
+        <input
+          className="text-input"
+          maxLength={120}
+          placeholder="e.g. always show the product on a wooden table"
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && text.trim()) add();
+          }}
+          aria-label="Something to remember"
+        />
+        <button className="pill" disabled={!text.trim()} onClick={add}>
+          Remember
+        </button>
+      </div>
+      {error && <p className="error small">{error}</p>}
+    </div>
   );
 }
