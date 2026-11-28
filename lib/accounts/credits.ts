@@ -7,6 +7,9 @@
 import { CREDIT_COST_USD, COST_MARGIN } from "../pricing";
 import {
   CAPTIONS_MODEL,
+  FILL_IMAGE_MODEL,
+  FILL_VIDEO_MODEL,
+  RESIZE_VIDEO_MODEL,
   CARD_MOTION_MODEL,
   MERGE_AUDIO_MODEL,
   TRANSCRIBE_MODEL,
@@ -81,6 +84,16 @@ export function toolUsd(tool: string, opts: { seconds?: number; text?: string; m
       return Math.ceil(secs / 60) * unitPrice(CAPTIONS_MODEL);
     case "transcribe":
       return Math.ceil(secs / 60) * unitPrice(TRANSCRIBE_MODEL);
+    case "frame":
+      return unitPrice(LAST_FRAME_MODEL);
+    case "resize-video":
+      return secs * unitPrice(RESIZE_VIDEO_MODEL);
+    case "fill-image":
+      return unitPrice(FILL_IMAGE_MODEL);
+    case "fill-video":
+      return secs * unitPrice(FILL_VIDEO_MODEL);
+    case "sound-back":
+      return secs * unitPrice(COMPOSE_MODEL);
     case "talk-native":
       return secs * unitPrice(NATIVE_TALK_MODELS[opts.model === "seedance" ? "seedance" : "kling3"]);
     default:
