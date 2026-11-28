@@ -60,9 +60,13 @@ export async function GET(req: Request) {
     const status = await fal.queue.status(IMAGE_ANALYZER, { requestId });
     if (status.status !== "COMPLETED") return NextResponse.json({ status: status.status });
     const result = await fal.queue.result(IMAGE_ANALYZER, { requestId });
-    const look = parseLook(String((result.data as { output?: string })?.output ?? ""));
+    const output = String((result.data as { output?: string })?.output ?? "");
+    const look = parseLook(output);
+    // A box we couldn't read falls back to the middle; log what came back so the reader can be taught it.
+    const unread = !look || !/"(box|bbox|bounding_box|box_2d)"\s*:\s*\[/.test(output);
+    if (unread) console.warn("postpack look: no box read", output.slice(0, 400));
     // Without a usable answer the versions are still made: crops from the middle, and no words.
-    return NextResponse.json({ status: "COMPLETED", look });
+    return NextResponse.json({ status: "COMPLETED", look, ...(unread ? { unread: output.slice(0, 600) } : {}) });
   } catch (err) {
     console.error("postpack look failed", err);
     return NextResponse.json({ status: "COMPLETED", look: null });

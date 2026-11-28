@@ -76,3 +76,5 @@ assert.deepEqual(cleanBox({ x: 0.1, y: 0.2, width: 0.5, height: 0.6 }), { x0: 0.
 assert.deepEqual(cleanBox("[0.1, 0.2, 0.6, 0.8]"), { x0: 0.1, y0: 0.2, x1: 0.6, y1: 0.8 });
 assert.deepEqual(parseLook('{"bbox":[0.1,0.2,0.6,0.8],"hook":"Hi"}')!.box, { x0: 0.1, y0: 0.2, x1: 0.6, y1: 0.8 });
 console.log("postpack box tests passed");
+// Gemini's own box habit: box_2d as [top, left, bottom, right] out of 1000.
+assert.deepEqual(parseLook('{"box_2d":[200,100,800,600],"hook":"Hi"}')!.box, { x0: 0.1, y0: 0.2, x1: 0.6, y1: 0.8 });

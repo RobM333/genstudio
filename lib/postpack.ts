@@ -314,7 +314,11 @@ export function parseLook(raw: string): { box: Box; words: PostWords | null } | 
   if (start === -1 || end <= start) return null;
   try {
     const j = JSON.parse(raw.slice(start, end + 1)) as Record<string, unknown>;
-    return { box: cleanBox(j.box ?? j.bbox ?? j.bounding_box), words: cleanWords(j) };
+    // Gemini often answers in its own habit: "box_2d" as [top, left, bottom, right] out of 1000.
+    const g = Array.isArray(j.box_2d) ? (j.box_2d as unknown[]).flat().map(Number) : null;
+    const anyBox = Object.keys(j).find((k) => /box/i.test(k));
+    const boxRaw = j.box ?? j.bbox ?? j.bounding_box ?? (g && g.length === 4 ? [g[1], g[0], g[3], g[2]] : anyBox ? j[anyBox] : undefined);
+    return { box: cleanBox(boxRaw), words: cleanWords(j) };
   } catch {
     return null;
   }
