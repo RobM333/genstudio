@@ -24,7 +24,7 @@
  */
 export const ADVERTISE_PROMISE = false;
 
-export type FaultCode = "failed" | "garbled_text" | "unwanted_speech" | "product_changed" | "missing_item";
+export type FaultCode = "failed" | "garbled_text" | "unwanted_speech" | "product_changed" | "missing_item" | "broken_video";
 
 /** The faults the promise covers, in plain words people can read on the Pricing page. */
 export const FAULTS: { code: FaultCode; text: string; example: string }[] = [
@@ -33,6 +33,7 @@ export const FAULTS: { code: FaultCode; text: string; example: string }[] = [
   { code: "unwanted_speech", text: "Someone talks when you didn't ask for speech", example: "You asked for sound effects or music only, and a voice says words." },
   { code: "product_changed", text: "Your product or logo changes", example: "The bottle changes shape, colour or label partway through, or between scenes." },
   { code: "missing_item", text: "Something you named is missing", example: "You asked for a dog on the sofa and there is no dog." },
+  { code: "broken_video", text: "The finished video doesn't play right", example: "It's the wrong length, a line has no sound, or the picture freezes." },
 ];
 
 export const COVERED_CODES: FaultCode[] = FAULTS.map((f) => f.code);
