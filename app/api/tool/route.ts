@@ -6,8 +6,9 @@ import { AD_VOICES, DEFAULT_VOICE, lineSeconds, SCENE_AVOID } from "@/lib/adplan
 import { makeDemoMedia } from "@/lib/demo";
 import { payForStep } from "@/lib/accounts/current";
 import { toolUsd } from "@/lib/accounts/credits";
-import { CAPTIONS_MODEL, CARD_MOTION_MODEL, COMPOSE_MODEL, isFalMediaUrl, isStockVideoUrl, MERGE_AUDIO_MODEL, TRANSCRIBE_MODEL, LAST_FRAME_MODEL, MERGE_VIDEOS_MODEL, MUSIC_MODEL, NATIVE_TALK_MODELS, TALK_VIDEO_MODEL, VOICE_MODEL, type ModelInfo } from "@/lib/models";
+import { CAPTIONS_MODEL, CARD_MOTION_MODEL, COMPOSE_MODEL, isFalMediaUrl, isStockVideoUrl, MERGE_AUDIO_MODEL, TRIM_MODEL, LOUDNORM_MODEL, TRANSCRIBE_MODEL, LAST_FRAME_MODEL, MERGE_VIDEOS_MODEL, MUSIC_MODEL, NATIVE_TALK_MODELS, TALK_VIDEO_MODEL, VOICE_MODEL, type ModelInfo } from "@/lib/models";
 import { submitWithBackups } from "@/lib/backups";
+import { MAX_BEATS } from "@/lib/script";
 
 export const dynamic = "force-dynamic";
 
@@ -37,6 +38,8 @@ type Body = {
   language?: string;
   tool?: string;
   urls?: unknown;
+  url?: string;
+  level?: number;
   text?: string;
   voice?: string;
   prompt?: string;
@@ -180,29 +183,37 @@ export async function POST(req: Request) {
       demoUrl = urls[urls.length - 1];
       break;
     }
-    case "script-join": {
-      // Each shot is cut to its line's length. Stock videos come straight from Pexels or Pixabay.
-      const list = Array.isArray(body.urls) ? body.urls.map(String).slice(0, 15) : [];
-      const durations = Array.isArray(body.durations) ? body.durations.map((d) => Math.max(0.5, Math.min(20, Number(d) || 5))) : [];
-      if (list.length === 0 || list.length > 14 || durations.length !== list.length) return bad();
-      let at = 0;
-      const keyframes = list.map((url, i) => {
-        const k = { url, timestamp: Math.round(at * 1000), duration: Math.round(durations[i] * 1000) };
-        at += durations[i];
-        return k;
-      });
-      modelId = COMPOSE_MODEL.id;
-      input = { tracks: [{ id: "video", type: "video", keyframes }] };
-      stockUrls.push(...list);
-      scriptSeconds = at;
-      demoUrl = list[0];
+    case "script-trim": {
+      // Each shot is cut to its line's length first (stock videos come straight from Pexels or Pixabay),
+      // and the mixed video is cut to the script's length, since the music bed can run past the end.
+      const url = String(body.url ?? "");
+      const secs = Math.max(0.5, Math.min(3600, Number(body.seconds) || 5));
+      if (!url) return bad();
+      modelId = TRIM_MODEL.id;
+      input = { video_url: url, start_time: 0, duration: Math.round(secs * 100) / 100 };
+      stockUrls.push(url);
+      demoUrl = url;
       break;
     }
+    case "music-quiet": {
+      // AI music often starts soft and ends loud; the bed is set to one quiet, even level so the voice stays clear.
+      const url = String(body.url ?? "");
+      if (!url) return bad();
+      modelId = LOUDNORM_MODEL.id;
+      const level = Math.max(-40, Math.min(-20, Number(body.level) || -30));
+      input = { audio_url: url, integrated_loudness: level, true_peak: -3, loudness_range: 5 };
+      allUrls.push(url);
+      demoUrl = url;
+      break;
+    }
+    case "script-join":
     case "script-merge": {
+      // The trimmed shots (or joined sections) are re-made at one size and frame rate, so mixed sources play smoothly.
       const list = Array.isArray(body.urls) ? body.urls.map(String).slice(0, 15) : [];
       if (list.length === 0 || list.length > 14) return bad();
+      const size = body.aspectRatio === "9:16" ? { width: 720, height: 1280 } : body.aspectRatio === "1:1" ? { width: 1024, height: 1024 } : { width: 1280, height: 720 };
       modelId = MERGE_VIDEOS_MODEL.id;
-      input = { video_urls: list, resolution_aspect_ratio_video_index: 0 };
+      input = { video_urls: list, target_fps: 24, resolution: size };
       allUrls.push(...list);
       demoUrl = list[0];
       break;
@@ -244,7 +255,7 @@ export async function POST(req: Request) {
       // The voiceover, in runs of lines (a clip whose own sound is kept breaks a run).
       const voiceRuns = (Array.isArray(body.voices) ? body.voices : [])
         .filter((v) => v && typeof v.url === "string" && v.url)
-        .slice(0, 60)
+        .slice(0, MAX_BEATS)
         .map((v) => ({ url: String(v.url), timestamp: Math.max(0, Math.round(Number(v.at) * 1000) || 0), duration: Math.max(500, Math.round(Number(v.seconds) * 1000) || 4000) }));
       if (voiceRuns.length) tracks.push({ id: "voice", type: "audio", keyframes: voiceRuns });
       // The person's own clips whose sound they kept.
@@ -325,6 +336,8 @@ const TOOL_NAMES: Record<string, string> = {
   "talk-scene": "Talking scene, lips matched",
   join: "Joining scenes",
   "script-join": "Joining shots",
+  "script-trim": "Cutting shots",
+  "music-quiet": "Evening out the music",
   "script-merge": "Joining sections",
   "voice-join": "Joining the voiceover",
   "still-move": "Picture with a slow move",

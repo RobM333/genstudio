@@ -249,6 +249,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
   // Picture-first is no longer shown: people found the extra picture step confusing.
   const pictureFirst = false;
   const [askTerms, setAskTerms] = useState(false);
+  const scriptAfterTerms = useRef<{ job: ScriptJob; parentId?: string } | null>(null);
   const [prompt, setPrompt] = useState("");
   const [aspectRatio, setAspectRatio] = useState<AspectRatio>("1:1");
   const [duration, setDuration] = useState<number | undefined>(undefined);
@@ -1336,6 +1337,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
   function startScript(job: ScriptJob, parentId?: string): string | null {
     if (mode === "locked") return "Real generation is switched off.";
     if (!hasAcceptedTerms()) {
+      scriptAfterTerms.current = { job, parentId };
       setAskTerms(true);
       return null;
     }
@@ -1438,6 +1440,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
         update(it.id, { charged: true, promise: undefined, promiseCheck: check ? "running" : undefined });
         if (check) autoCheck(it);
         if (it.ad?.check?.faultsLeft?.length) adPromise(it);
+        if (it.script?.check?.problems.length) scriptPromise(it);
       } else if (it.status === "failed" && !it.promise) {
         update(it.id, {
           promise: {
@@ -1502,6 +1505,24 @@ export default function Studio({ mode }: { mode: AppMode }) {
     update(it.id, {
       promise: { type: "refund", note: `Our check found a clear fault in scene ${scenes} (${left[0].reason.toLowerCase()}). Under our no wasted credits promise, the credits for ${left.length > 1 ? "those scenes" : "that scene"} come back.` },
     });
+  }
+
+  /** Script to Video's final check found something it couldn't fix: the credits come back. */
+  function scriptPromise(it: Item) {
+    const problems = it.script?.check?.problems ?? [];
+    if (!problems.length) return;
+    // Captions left off (they still come as a file) is a small flaw, not a broken video.
+    const serious = problems.filter((p) => !/^Captions couldn't/.test(p));
+    if (!serious.length) {
+      update(it.id, { promise: { type: "none", note: problems[0] } });
+      return;
+    }
+    if (usedThisMonth() >= MONTHLY_CAP) {
+      update(it.id, { promise: { type: "capped", note: `Our final check found a problem: ${serious[0]} This month's ${MONTHLY_CAP} automatic refunds are used up, so it's charged as normal.` } });
+      return;
+    }
+    if (!logReturned(it.id, "broken_video", serious[0])) return;
+    update(it.id, { promise: { type: "refund", note: `Our final check found a problem we couldn't fix: ${serious[0]} So this video's credits come back. Try again, or change that line.` } });
   }
 
   /** Price of a new version after a plan change: only changed parts are made again. */
@@ -4416,11 +4437,18 @@ export default function Studio({ mode }: { mode: AppMode }) {
 
       {askTerms && (
         <AgreeModal
-          onCancel={() => setAskTerms(false)}
+          onCancel={() => {
+            scriptAfterTerms.current = null;
+            setAskTerms(false);
+          }}
           onAgree={() => {
             setAskTerms(false);
-            // In Script to Video the person presses Make again; the Create form isn't started from there.
-            if (view !== "script") setTimeout(generate, 0);
+            // Script to Video carries on with the video the person asked for; elsewhere the Create form starts.
+            const waiting = scriptAfterTerms.current;
+            scriptAfterTerms.current = null;
+            if (view === "script") {
+              if (waiting) setTimeout(() => startScript(waiting.job, waiting.parentId), 0);
+            } else setTimeout(generate, 0);
           }}
         />
       )}
