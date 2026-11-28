@@ -63,7 +63,7 @@ export async function GET(req: Request) {
     const output = String((result.data as { output?: string })?.output ?? "");
     const look = parseLook(output);
     // A box we couldn't read falls back to the middle; log what came back so the reader can be taught it.
-    const unread = !look || !/"(box|bbox|bounding_box|box_2d)"\s*:\s*\[/.test(output);
+    const unread = !look || (look.box.x0 === 0.2 && look.box.y0 === 0.15 && look.box.x1 === 0.8 && look.box.y1 === 0.85);
     if (unread) console.warn("postpack look: no box read", output.slice(0, 400));
     // Without a usable answer the versions are still made: crops from the middle, and no words.
     return NextResponse.json({ status: "COMPLETED", look, ...(unread ? { unread: output.slice(0, 600) } : {}) });
