@@ -435,6 +435,9 @@ export type ScriptJob = {
   voiceFor: string[];
   lengths: (number | undefined)[]; // how long each line lasts, from its recording
   musicQuiet?: { url: string; for: string }; // the music bed at one quiet level
+  musicQuieter?: { url: string; for: string }; // quieter still, when the final check heard the music swell
+  checked?: string; // the mixed video the final check passed (or gave up on)
+  check?: { problems: string[] }; // what the final check found and couldn't fix
   trims?: Record<string, string>; // each shot cut to its line, by "clip url|seconds"
   sections?: { url: string; for: string }[];
   voiceRuns?: Record<string, string>; // lines in a row joined into one track, by the lines' recordings

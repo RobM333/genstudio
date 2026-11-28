@@ -38,6 +38,7 @@ type Body = {
   tool?: string;
   urls?: unknown;
   url?: string;
+  level?: number;
   text?: string;
   voice?: string;
   prompt?: string;
@@ -193,7 +194,8 @@ export async function POST(req: Request) {
       const url = String(body.url ?? "");
       if (!url) return bad();
       modelId = LOUDNORM_MODEL.id;
-      input = { audio_url: url, integrated_loudness: -30, true_peak: -3, loudness_range: 5 };
+      const level = Math.max(-40, Math.min(-20, Number(body.level) || -30));
+      input = { audio_url: url, integrated_loudness: level, true_peak: -3, loudness_range: 5 };
       allUrls.push(url);
       demoUrl = url;
       break;

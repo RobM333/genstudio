@@ -12,6 +12,7 @@
 // where it stopped and nothing already made is paid for again.
 
 import { post, waitFor } from "./storyRunner";
+import { checkSound, frameSigns, frozenShots, lengthFits, probeVideo, shapeFits, soundLevels } from "./scriptCheck";
 import { AD_I2V } from "./adRunner";
 import { loadEleven, speakOwn, usableVoices } from "./elevenConnect";
 import { alignRecording, beatSeconds, partKey, SECTION_SIZE, shotPrompt, stillMove, wordTimings, type ScriptJob } from "@/lib/script";
@@ -204,7 +205,12 @@ export async function buildScript(job: ScriptJob, save: (j: ScriptJob, stepChang
       part.error = undefined;
       try {
         // A stock line with no stock video found becomes a still with a slow move.
-        const source = b.source === "stock" && !b.stock ? "still" : b.source;
+        let source = b.source === "stock" && !b.stock ? "still" : b.source;
+        // A stock video in the wrong shape (it would look stretched) or too short for its line becomes a still too.
+        if (source === "stock" && opts.live) {
+          const info = await probeVideo(b.stock!.url);
+          if (info && (!shapeFits(info, job.aspectRatio) || info.seconds < lengths[i] - 0.2)) source = "still";
+        }
         if (source === "stock") part.url = b.stock!.url;
         else if (source === "mine") {
           const c = job.clips[b.clip ?? 0];
@@ -253,30 +259,45 @@ export async function buildScript(job: ScriptJob, save: (j: ScriptJob, stepChang
       const key = `${job.parts[i].url}|${secs}`;
       if (trims[key]) return;
       step(`Cutting shot ${i + 1} of ${n} to its line`);
-      trims[key] = await tool({ tool: "script-trim", url: job.parts[i].url!, seconds: secs }, TRIM_MODEL.id);
+      // Checked: a shot that comes out the wrong length would pull the voice and picture apart.
+      for (let take = 1; ; take++) {
+        const url = await tool({ tool: "script-trim", url: job.parts[i].url!, seconds: secs }, TRIM_MODEL.id);
+        const info = opts.live ? await probeVideo(url) : null;
+        if (!info || lengthFits(info.seconds, secs)) {
+          trims[key] = url;
+          break;
+        }
+        if (take >= 2) {
+          if (info.seconds < secs - 0.35) throw new Error(`Shot ${i + 1} is shorter than its line (${info.seconds.toFixed(1)}s for ${secs.toFixed(1)}s). Pick another shot for this line, or split the line.`);
+          throw new Error(`Shot ${i + 1} came out the wrong length. Please try again.`);
+        }
+      }
       save(job);
     },
   );
   const cut = beats.map((_, i) => trims[`${job.parts[i].url}|${Math.round(lengths[i] * 100) / 100}`]);
-  const sections: string[] = [];
   const count = Math.ceil(n / SECTION_SIZE);
-  job.sections ??= [];
-  for (let s = 0; s < count; s++) {
-    const urls = cut.slice(s * SECTION_SIZE, (s + 1) * SECTION_SIZE);
-    const key = `join2|${urls.join(",")}`;
-    if (job.sections[s]?.for !== key) {
-      step(`Joining the shots (part ${s + 1} of ${count})`);
-      job.sections[s] = { url: urls.length === 1 ? urls[0] : await tool({ tool: "script-join", urls, aspectRatio: job.aspectRatio }, MERGE_VIDEOS_MODEL.id), for: key };
-      job.mixedUrl = undefined;
-      save(job);
+  async function joinAgain(): Promise<string> {
+    const sections: string[] = [];
+    job.sections ??= [];
+    for (let s = 0; s < count; s++) {
+      const urls = cut.slice(s * SECTION_SIZE, (s + 1) * SECTION_SIZE);
+      const key = `join2|${urls.join(",")}`;
+      if (job.sections[s]?.for !== key) {
+        step(`Joining the shots (part ${s + 1} of ${count})`);
+        job.sections[s] = { url: urls.length === 1 ? urls[0] : await tool({ tool: "script-join", urls, aspectRatio: job.aspectRatio }, MERGE_VIDEOS_MODEL.id), for: key };
+        job.mixedUrl = undefined;
+        save(job);
+      }
+      sections.push(job.sections[s].url);
     }
-    sections.push(job.sections[s].url);
+    job.sections = job.sections.slice(0, count);
+    return joinAll(sections, 14, (part) => {
+      step("Joining the parts into one video");
+      return tool({ tool: "script-merge", urls: part, aspectRatio: job.aspectRatio }, MERGE_VIDEOS_MODEL.id);
+    });
   }
-  job.sections = job.sections.slice(0, count);
-  const video = await joinAll(sections, 14, (part) => {
-    step("Joining the parts into one video");
-    return tool({ tool: "script-merge", urls: part, aspectRatio: job.aspectRatio }, MERGE_VIDEOS_MODEL.id);
-  });
+  let video = await joinAgain();
 
   // ---------- 4. voice, music and kept clip sound ----------
   const starts: number[] = [];
@@ -304,19 +325,64 @@ export async function buildScript(job: ScriptJob, save: (j: ScriptJob, stepChang
     job.musicQuiet = { url: await tool({ tool: "music-quiet", url: job.musicUrl }, LOUDNORM_MODEL.id), for: job.musicUrl };
     save(job);
   }
-  const bed = job.music ? job.musicQuiet?.url ?? job.musicUrl : undefined;
+  const voiced = beats.map((_, i) => job.voice.kind === "recording" || (!keeps(i) && Boolean(job.voices[i])));
+  const problems: string[] = [];
+  let tries = 0;
+  for (;;) {
+    const quietest = job.musicQuieter?.for === job.musicUrl ? job.musicQuieter?.url : job.musicQuiet?.for === job.musicUrl ? job.musicQuiet?.url : undefined;
+    const bedNow = job.music ? (quietest ?? job.musicUrl) : undefined;
+    const mixKey = `v3|${video}|${JSON.stringify(runs)}|${JSON.stringify(keep)}|${bedNow ?? ""}`;
+    if (!job.mixedUrl || job.mixedFor !== mixKey) {
+      if (runs.length || keep.length || bedNow) {
+        step("Mixing the voice and music");
+        const mixed = await tool({ tool: "script-mix", videoUrl: video, voices: runs, keep, musicUrl: bedNow, seconds: Math.round(total * 10) / 10 }, COMPOSE_MODEL.id);
+        // The mix lasts as long as its longest sound (the music bed), so it is cut back to the script's length.
+        step("Trimming the video to the script's length");
+        job.mixedUrl = await tool({ tool: "script-trim", url: mixed, seconds: Math.round(total * 100) / 100 }, TRIM_MODEL.id);
+      } else job.mixedUrl = video;
+      job.mixedFor = mixKey;
+      job.captionedUrl = undefined;
+      job.checked = undefined;
+      save(job);
+    }
+    if (!opts.live || job.checked === job.mixedUrl) break;
 
-  const mixKey = `v3|${video}|${JSON.stringify(runs)}|${JSON.stringify(keep)}|${bed ?? ""}`;
-  if (!job.mixedUrl || job.mixedFor !== mixKey) {
-    if (runs.length || keep.length || bed) {
-      step("Mixing the voice and music");
-      const mixed = await tool({ tool: "script-mix", videoUrl: video, voices: runs, keep, musicUrl: bed, seconds: Math.round(total * 10) / 10 }, COMPOSE_MODEL.id);
-      // The mix lasts as long as its longest sound (the music bed), so it is cut back to the script's length.
-      step("Trimming the video to the script's length");
-      job.mixedUrl = await tool({ tool: "script-trim", url: mixed, seconds: Math.round(total * 100) / 100 }, TRIM_MODEL.id);
-    } else job.mixedUrl = video;
-    job.mixedFor = mixKey;
-    job.captionedUrl = undefined;
+    // ---------- the final check, before anyone sees it ----------
+    step("Checking the finished video");
+    const found: string[] = [];
+    let quieter = false;
+    const info = await probeVideo(job.mixedUrl!);
+    if (info && !lengthFits(info.seconds, total, 0.6)) found.push(`The video came out ${info.seconds.toFixed(1)}s long instead of ${total.toFixed(1)}s.`);
+    if (info && !shapeFits(info, job.aspectRatio, 0.03)) found.push("The video came out the wrong shape.");
+    const levels = await soundLevels(job.mixedUrl!);
+    if (levels) {
+      for (const p of checkSound(levels, starts, lengths, voiced)) {
+        if (p.kind === "loud") quieter = true;
+        found.push(p.kind === "silent" ? `Line ${p.line + 1} has no sound.` : `The sound under line ${p.line + 1} is much louder than the rest.`);
+      }
+    }
+    const picks = beats.map((_, i) => i).filter((i) => n <= 60 || i % Math.ceil(n / 60) === 0);
+    const signs = await frameSigns(job.mixedUrl!, picks.map((i) => starts[i] + lengths[i] / 2));
+    if (signs) {
+      for (const k of frozenShots(signs, (k) => job.parts[picks[k]].url === job.parts[picks[k - 1]].url)) found.push(`The picture froze at line ${picks[k] + 1}.`);
+    }
+    if (!found.length || tries >= 1) {
+      problems.push(...found);
+      job.checked = job.mixedUrl;
+      save(job);
+      break;
+    }
+    // One cheap fix, then check again: join and mix again, with quieter music if the sound swelled.
+    tries++;
+    if (quieter && job.musicUrl) {
+      step("Making the music quieter");
+      job.musicQuieter = { url: await tool({ tool: "music-quiet", url: job.musicUrl, level: -36 }, LOUDNORM_MODEL.id), for: job.musicUrl };
+    }
+    if (found.some((f) => /froze|long instead|wrong shape/.test(f))) {
+      job.sections = [];
+      video = await joinAgain();
+    }
+    job.mixedUrl = undefined;
     save(job);
   }
 
@@ -325,11 +391,24 @@ export async function buildScript(job: ScriptJob, save: (j: ScriptJob, stepChang
   if (job.captions && opts.live) {
     if (!job.captionedUrl) {
       step("Adding captions");
-      job.captionedUrl = await tool({ tool: "captions", videoUrl: url, seconds: Math.ceil(total), language: job.language }, CAPTIONS_MODEL.id);
+      for (let take = 1; take <= 2; take++) {
+        const c = await tool({ tool: "captions", videoUrl: url, seconds: Math.ceil(total), language: job.language }, CAPTIONS_MODEL.id);
+        const info = await probeVideo(c);
+        if (!info || lengthFits(info.seconds, total, 0.6)) {
+          job.captionedUrl = c;
+          break;
+        }
+      }
+      // Captions that would spoil the video are left off; the captions file still comes with it.
+      if (!job.captionedUrl) {
+        job.captionedUrl = url;
+        problems.push("Captions couldn't be added to the picture, so they come as a file instead.");
+      }
       save(job);
     }
     url = job.captionedUrl;
   }
+  job.check = problems.length ? { problems } : undefined;
   job.step = undefined;
   return { url, lengths };
 }
