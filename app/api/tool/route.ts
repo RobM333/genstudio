@@ -325,26 +325,37 @@ export async function POST(req: Request) {
       demoUrl = imageUrl;
       break;
     }
+    case "to-16fps": {
+      // The video filler reads its input frame by frame at 16 a second, so the video is first made 16 a second.
+      if (urls.length !== 1) return bad();
+      modelId = MERGE_VIDEOS_MODEL.id;
+      input = { video_urls: urls, target_fps: 16, resolution_aspect_ratio_video_index: 0 };
+      allUrls.push(urls[0]);
+      demoUrl = urls[0];
+      break;
+    }
     case "fill-video": {
+      // Adds up to 100% on two opposite sides: top and bottom for taller shapes, left and right for wider ones.
       const videoUrl = String(body.videoUrl ?? "");
-      const ratio = String(body.aspectRatio ?? "");
       const secs = Math.max(5, Math.min(15, Number(body.seconds) || 5));
-      if (!videoUrl || !["16:9", "1:1", "9:16"].includes(ratio)) return bad();
+      const ratio = Math.max(0.05, Math.min(1, Number(body.level) || 0));
+      const tall = body.position !== "wide";
+      if (!videoUrl || !ratio) return bad();
       const prompt = String(body.prompt ?? "").trim().slice(0, 600);
       if (prompt && !checkPrompt(prompt).ok) return bad();
       modelId = FILL_VIDEO_MODEL.id;
       input = {
         video_url: videoUrl,
         prompt: `${prompt ? `${prompt}. ` : ""}Extend the scene naturally beyond its edges. Keep everything already in the video exactly as it is.`,
-        aspect_ratio: ratio,
+        aspect_ratio: "auto",
         resolution: "720p",
-        match_input_frames_per_second: false,
-        frames_per_second: 16,
-        num_frames: Math.max(81, Math.min(241, Math.round(secs * 16) + 1)),
-        expand_left: true,
-        expand_right: true,
-        expand_top: true,
-        expand_bottom: true,
+        match_input_frames_per_second: true,
+        match_input_num_frames: true,
+        expand_ratio: ratio,
+        expand_left: !tall,
+        expand_right: !tall,
+        expand_top: tall,
+        expand_bottom: tall,
       };
       allUrls.push(videoUrl);
       scriptSeconds = secs;
@@ -442,6 +453,7 @@ const TOOL_NAMES: Record<string, string> = {
   "resize-video": "Resizing for each place",
   "fill-image": "Filling in the edges",
   "fill-video": "Filling in the video's edges",
+  "to-16fps": "Getting the video ready to fill",
   "sound-back": "Putting the sound back",
 };
 

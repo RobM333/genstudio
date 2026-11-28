@@ -92,6 +92,8 @@ export function toolUsd(tool: string, opts: { seconds?: number; text?: string; m
       return unitPrice(FILL_IMAGE_MODEL);
     case "fill-video":
       return secs * unitPrice(FILL_VIDEO_MODEL);
+    case "to-16fps":
+      return unitPrice(MERGE_VIDEOS_MODEL);
     case "sound-back":
       return secs * unitPrice(COMPOSE_MODEL);
     case "talk-native":

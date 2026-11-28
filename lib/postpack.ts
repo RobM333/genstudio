@@ -121,28 +121,29 @@ export function sameShape(aW: number, aH: number, bW: number, bH: number): boole
   return Math.abs(aW / aH / (bW / bH) - 1) < 0.03;
 }
 
-/** Shapes a picture filler can make (kept for reference; bria/expand takes any size). */
-export const IMAGE_FILL_RATIOS = ["21:9", "16:9", "4:3", "3:2", "1:1", "2:3", "3:4", "9:16", "9:21"] as const;
-/** The shapes the video filler can make. */
-export const VIDEO_FILL_RATIOS = ["16:9", "1:1", "9:16"] as const;
-
-function ratioOf(r: string): number {
-  const [a, b] = r.split(":").map(Number);
-  return a / b;
+/**
+ * How far the video filler must add to the edges for a set of target shapes.
+ * One fill per direction serves every shape that way: the most extreme shape
+ * decides how much is added (at most 100% per side), and the others are
+ * cropped from it, which only trims AI-made space.
+ */
+export function videoExpand(srcW: number, srcH: number, targets: { w: number; h: number }[]): { dir: "tall" | "wide"; ratio: number } | null {
+  const src = srcW / srcH;
+  const tall = targets.filter((t) => t.w / t.h < src * 0.97);
+  const wide = targets.filter((t) => t.w / t.h > src * 1.03);
+  const pick = tall.length >= wide.length ? tall : wide;
+  if (!pick.length) return null;
+  if (pick === tall) {
+    const want = Math.min(...tall.map((t) => t.w / t.h));
+    return { dir: "tall", ratio: Math.round(Math.min(1, (src / want - 1) / 2) * 100) / 100 };
+  }
+  const want = Math.max(...wide.map((t) => t.w / t.h));
+  return { dir: "wide", ratio: Math.round(Math.min(1, (want / src - 1) / 2) * 100) / 100 };
 }
 
-/**
- * Which shape to ask the filler for, so the target is then a small crop of it:
- * the closest shape that is at least as far from the source's shape as the target
- * (so cropping trims only new, AI-made space), else the closest one.
- */
-export function fillRatio(srcW: number, srcH: number, w: number, h: number, options: readonly string[]): string {
-  const src = srcW / srcH;
-  const want = w / h;
-  const dist = (r: string) => Math.abs(Math.log(ratioOf(r) / want));
-  const sorted = [...options].sort((a, b) => dist(a) - dist(b));
-  const beyond = sorted.find((r) => (want < src ? ratioOf(r) <= want * 1.001 : ratioOf(r) >= want * 0.999));
-  return beyond ?? sorted[0];
+/** Which way a target shape needs the video's edges filled. */
+export function fillDir(srcW: number, srcH: number, w: number, h: number): "tall" | "wide" {
+  return w / h < srcW / srcH ? "tall" : "wide";
 }
 
 /** One file to make: every place that wants the same size and length shares it. */
@@ -206,7 +207,7 @@ export const PACK_PRICES = {
   fillImage: 0.04, // fal-ai/bria/expand
   fillVideoPerSecond: 0.08, // fal-ai/wan-vace-14b/outpainting at 720p
   resizeVideoPerSecond: 0.002, // fal-ai/workflow-utilities/scale-video (about 2 compute seconds per video second)
-  trim: 0.001,
+  trim: 0.001, // also the 16 frames-a-second copy the video filler needs
   soundBack: 0.002, // putting the original sound back on an AI-filled video
   captionsPerMinute: 0.03,
 };
@@ -238,8 +239,9 @@ export function packCost(
     high += each;
   }
   if (opts.allowFill && canFillVideo(secs)) {
-    const fills = new Set(files.filter((f) => !sameShape(srcW, srcH, f.w, f.h)).map((f) => fillRatio(srcW, srcH, f.w, f.h, VIDEO_FILL_RATIOS)));
-    high += fills.size * (secs * PACK_PRICES.fillVideoPerSecond + PACK_PRICES.soundBack);
+    // One fill per direction (taller or wider), shared by every shape that way.
+    const dirs = new Set(files.filter((f) => !sameShape(srcW, srcH, f.w, f.h)).map((f) => fillDir(srcW, srcH, f.w, f.h)));
+    high += dirs.size * (secs * PACK_PRICES.fillVideoPerSecond + PACK_PRICES.soundBack + PACK_PRICES.trim);
   }
   return [low, high];
 }

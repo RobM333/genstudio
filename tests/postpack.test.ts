@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { centreCrop, chooseMethod, cleanBox, cropAround, fillRatio, IMAGE_FILL_RATIOS, packCost, packFiles, parseLook, PLACES, postText, VIDEO_FILL_RATIOS } from "../lib/postpack";
+import { centreCrop, chooseMethod, cleanBox, cropAround, fillDir, packCost, packFiles, parseLook, PLACES, postText, videoExpand } from "../lib/postpack";
 import { hasBars } from "../components/postPackRunner";
 
 // Ten places, but places with the same size share one file.
@@ -36,11 +36,12 @@ assert.equal(chooseMethod("video", 1920, 1080, { w: 1080, h: 1920 }, wide, true,
 // Video crops are from the middle, so an off-centre subject needs a fill.
 assert.equal(chooseMethod("video", 1920, 1080, { w: 1080, h: 1920 }, left, true, 8).method, "fill");
 
-// Fill shapes: a wide picture going 4:5 is filled to 3:4, then trimmed (only new space is cut).
-assert.equal(fillRatio(1920, 1080, 1080, 1350, IMAGE_FILL_RATIOS), "3:4");
-assert.equal(fillRatio(1920, 1080, 1080, 1920, IMAGE_FILL_RATIOS), "9:16");
-assert.equal(fillRatio(1080, 1920, 1920, 1080, VIDEO_FILL_RATIOS), "16:9");
-assert.equal(fillRatio(1920, 1080, 1080, 1350, VIDEO_FILL_RATIOS), "9:16");
+// Video fill: one fill per direction, sized for the most extreme shape (at most 100% per side).
+assert.deepEqual(videoExpand(1920, 1080, [{ w: 1080, h: 1920 }, { w: 1080, h: 1350 }]), { dir: "tall", ratio: 1 });
+assert.deepEqual(videoExpand(1920, 1080, [{ w: 1080, h: 1350 }]), { dir: "tall", ratio: 0.61 });
+assert.deepEqual(videoExpand(1080, 1920, [{ w: 1920, h: 1080 }]), { dir: "wide", ratio: 1 });
+assert.equal(videoExpand(1920, 1080, [{ w: 1920, h: 1080 }]), null);
+assert.equal(fillDir(1920, 1080, 1080, 1080), "tall");
 
 // Prices: pictures are cents at most; a 10s video's high end includes the AI fill.
 const [lo, hi] = packCost("image", 1920, 1080, pics, { allowFill: true, captions: false });
@@ -48,7 +49,7 @@ assert.ok(lo <= 0.02 && hi > lo && hi < 0.25);
 const v10 = packFiles(all, "video", 10);
 const [vlo, vhi] = packCost("video", 1920, 1080, v10, { allowFill: true, captions: false, videoSeconds: 10 });
 assert.ok(vlo < 0.2, `low ${vlo}`);
-assert.ok(vhi > 1.5 && vhi < 4, `high ${vhi}`);
+assert.ok(vhi > 0.8 && vhi < 1.2, `high ${vhi}`); // one tall fill serves 9:16, 4:5, 1:1 and 2:3
 const [, noFill] = packCost("video", 1920, 1080, v10, { allowFill: false, captions: false, videoSeconds: 10 });
 assert.equal(noFill, vlo);
 

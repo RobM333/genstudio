@@ -8,9 +8,9 @@ import {
   centreCrop,
   chooseMethod,
   cropAround,
-  fillRatio,
   packFiles,
-  VIDEO_FILL_RATIOS,
+  videoExpand,
+  fillDir,
   cleanBox,
   type Box,
   type Crop,
@@ -18,7 +18,7 @@ import {
   type PlaceId,
   type PostWords,
 } from "@/lib/postpack";
-import { CAPTIONS_MODEL, COMPOSE_MODEL, FILL_IMAGE_MODEL, FILL_VIDEO_MODEL, LAST_FRAME_MODEL, RESIZE_VIDEO_MODEL, TRIM_MODEL } from "@/lib/models";
+import { CAPTIONS_MODEL, COMPOSE_MODEL, MERGE_VIDEOS_MODEL, FILL_IMAGE_MODEL, FILL_VIDEO_MODEL, LAST_FRAME_MODEL, RESIZE_VIDEO_MODEL, TRIM_MODEL } from "@/lib/models";
 
 export type PackVersion = {
   key: string;
@@ -250,7 +250,8 @@ export async function runPack(pack: Pack, save: (p: Pack) => void, opts: Opts): 
 
   // 3. The versions, two at a time.
   put({ step: "Making the versions" });
-  const todo = p.versions.filter((v) => v.status !== "done");
+  // Quick crops go first, so they're ready while the slower AI fills are made.
+  const todo = p.versions.filter((v) => v.status !== "done").sort((a, b) => Number(a.method === "fill") - Number(b.method === "fill"));
   let next = 0;
   const worker = async () => {
     while (next < todo.length) {
@@ -310,10 +311,14 @@ export async function runPack(pack: Pack, save: (p: Pack) => void, opts: Opts): 
       extra.note = `Cut to ${Math.round(secs)} seconds, the longest this place takes.`;
     }
     if (v.method === "fill") {
-      const ratio = fillRatio(p.srcW, p.srcH, v.w, v.h, VIDEO_FILL_RATIOS);
+      const dir = fillDir(p.srcW, p.srcH, v.w, v.h);
+      const fillTargets = p.versions.filter((x) => x.method === "fill" && fillDir(p.srcW, p.srcH, x.w, x.h) === dir);
+      const expand = videoExpand(p.srcW, p.srcH, fillTargets.length ? fillTargets : [v]);
       try {
-        let filled = await once(`vid-${ratio}`, "fills", async () => {
-          const made = await tool({ tool: "fill-video", videoUrl: base, aspectRatio: ratio, seconds: secs, prompt: p.prompt.slice(0, 500) }, FILL_VIDEO_MODEL.id, 1);
+        if (!expand) throw new Error("no fill needed");
+        let filled = await once(`vid-${dir}`, "fills", async () => {
+          const f16 = await tool({ tool: "to-16fps", urls: [base] }, MERGE_VIDEOS_MODEL.id, 3);
+          const made = await tool({ tool: "fill-video", videoUrl: f16, level: expand.ratio, position: dir, seconds: secs, prompt: p.prompt.slice(0, 500) }, FILL_VIDEO_MODEL.id, 1);
           return p.hasAudio && opts.live ? tool({ tool: "sound-back", videoUrl: made, audioUrl: base, seconds: secs }, COMPOSE_MODEL.id, 3) : made;
         });
         if (opts.live) {
