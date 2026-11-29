@@ -152,13 +152,14 @@ export default function PostPack({ item, mode }: { item: Post; mode: AppMode }) 
             </label>
           ))}
         </div>
-        <label className="postpack-option">
-          <input type="checkbox" checked={allowFill && fillPossible} disabled={!fillPossible} onChange={(e) => setAllowFill(e.target.checked)} />
-          <span>
-            If a crop would cut something off, let AI fill in the edges instead
-            {!fillPossible && size?.seconds ? <span className="muted small"> (only for videos of 5 to 15 seconds)</span> : null}
-          </span>
-        </label>
+        {fillPossible && (
+          <label className="postpack-option">
+            <input type="checkbox" checked={allowFill && fillPossible} disabled={!fillPossible} onChange={(e) => setAllowFill(e.target.checked)} />
+            <span>
+              If a crop would cut something off, let AI fill in the edges instead
+            </span>
+          </label>
+        )}
         {item.kind === "video" && (
           <label className="postpack-option">
             <input type="checkbox" checked={captions} onChange={(e) => setCaptions(e.target.checked)} />

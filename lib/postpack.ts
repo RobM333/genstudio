@@ -197,8 +197,15 @@ export function chooseMethod(
 
 /** The video filler makes 5 to 15 seconds. */
 export function canFillVideo(seconds: number): boolean {
-  return seconds >= 4.5 && seconds <= 15;
+  return VIDEO_FILL_READY && seconds >= 4.5 && seconds <= 15;
 }
+
+/**
+ * AI fill for videos is switched off for now: in the paid test (2026-11-28) the
+ * filler gave back the video at its old shape instead of adding to its edges.
+ * Videos are cropped (with a warning where a crop cuts something) until it's fixed.
+ */
+export const VIDEO_FILL_READY = false;
 
 /** Prices checked on fal.ai 2026-11-28. */
 export const PACK_PRICES = {
