@@ -6,7 +6,7 @@ import { AD_VOICES, DEFAULT_VOICE, lineSeconds, SCENE_AVOID } from "@/lib/adplan
 import { makeDemoMedia } from "@/lib/demo";
 import { payForStep } from "@/lib/accounts/current";
 import { toolUsd } from "@/lib/accounts/credits";
-import { CAPTIONS_MODEL, CARD_MOTION_MODEL, COMPOSE_MODEL, isFalMediaUrl, isStockVideoUrl, MERGE_AUDIO_MODEL, TRIM_MODEL, LOUDNORM_MODEL, TRANSCRIBE_MODEL, LAST_FRAME_MODEL, MERGE_VIDEOS_MODEL, MUSIC_MODEL, NATIVE_TALK_MODELS, TALK_VIDEO_MODEL, VOICE_MODEL, type ModelInfo } from "@/lib/models";
+import { CAPTIONS_MODEL, CARD_MOTION_MODEL, FILL_IMAGE_MODEL, FILL_VIDEO_MODEL, RESIZE_VIDEO_MODEL, COMPOSE_MODEL, isFalMediaUrl, isStockVideoUrl, MERGE_AUDIO_MODEL, TRIM_MODEL, LOUDNORM_MODEL, TRANSCRIBE_MODEL, LAST_FRAME_MODEL, MERGE_VIDEOS_MODEL, MUSIC_MODEL, NATIVE_TALK_MODELS, TALK_VIDEO_MODEL, VOICE_MODEL, type ModelInfo } from "@/lib/models";
 import { submitWithBackups } from "@/lib/backups";
 import { MAX_BEATS } from "@/lib/script";
 
@@ -32,6 +32,11 @@ export const dynamic = "force-dynamic";
 // - script-mix: the whole video, its voice track, music repeated under it, and the sound of the person's own clips they kept
 // - captions: burns captions into the finished video
 // - transcribe: hears the person's own recording, with the time of every word
+// One post becomes ten (lib/postpack.ts):
+// - frame: one frame from the middle of a video, for the quick look
+// - resize-video: crops a video from the middle to an exact size
+// - fill-image / fill-video: AI adds to the edges so a new shape cuts nothing off
+// - sound-back: puts the original sound back on an AI-filled video (the filler makes none)
 type Body = {
   audioUrls?: unknown;
   keep?: { url?: string; at?: number; seconds?: number }[];
@@ -52,6 +57,11 @@ type Body = {
   durations?: unknown;
   aspectRatio?: string;
   model?: string;
+  width?: number;
+  height?: number;
+  position?: string;
+  srcWidth?: number;
+  srcHeight?: number;
 };
 
 export async function POST(req: Request) {
@@ -190,7 +200,9 @@ export async function POST(req: Request) {
       const secs = Math.max(0.5, Math.min(3600, Number(body.seconds) || 5));
       if (!url) return bad();
       modelId = TRIM_MODEL.id;
-      input = { video_url: url, start_time: 0, duration: Math.round(secs * 100) / 100 };
+      // "at" starts the cut later (Make every size cuts a video in two halves to change its frame rate).
+      const start = Math.max(0, Math.min(3600, Number((body as { at?: unknown }).at) || 0));
+      input = { video_url: url, start_time: Math.round(start * 100) / 100, duration: Math.round(secs * 100) / 100 };
       stockUrls.push(url);
       demoUrl = url;
       break;
@@ -278,11 +290,107 @@ export async function POST(req: Request) {
       demoUrl = videoUrl;
       break;
     }
+    case "frame": {
+      if (urls.length !== 1) return bad();
+      modelId = LAST_FRAME_MODEL.id;
+      input = { video_url: urls[0], frame_type: "middle" };
+      allUrls.push(urls[0]);
+      demoUrl = urls[0];
+      break;
+    }
+    case "resize-video": {
+      const url = String(body.url ?? "");
+      const w = evenPx(body.width);
+      const h = evenPx(body.height);
+      if (!url || !w || !h) return bad();
+      modelId = RESIZE_VIDEO_MODEL.id;
+      input = { video_url: url, width: w, height: h, mode: "crop", crf: 20 };
+      allUrls.push(url);
+      scriptSeconds = Math.max(1, Math.min(3600, Number(body.seconds) || 10));
+      demoUrl = url;
+      break;
+    }
+    case "fill-image": {
+      // The whole original sits in the middle of the new canvas, as big as fits; AI paints the rest.
+      const imageUrl = String(body.imageUrl ?? "");
+      const w = evenPx(body.width);
+      const h = evenPx(body.height);
+      const sw = Math.round(Number(body.srcWidth) || 0);
+      const sh = Math.round(Number(body.srcHeight) || 0);
+      if (!imageUrl || !w || !h || sw < 16 || sh < 16) return bad();
+      const k = Math.min(w / sw, h / sh);
+      const ow = Math.round(sw * k);
+      const oh = Math.round(sh * k);
+      modelId = FILL_IMAGE_MODEL.id;
+      input = { image_url: imageUrl, canvas_size: [w, h], original_image_size: [ow, oh], original_image_location: [Math.round((w - ow) / 2), Math.round((h - oh) / 2)] };
+      allUrls.push(imageUrl);
+      demoUrl = imageUrl;
+      break;
+    }
+    case "to-16fps": {
+      // The video filler reads its input frame by frame at 16 a second, so the video is first made 16 a second.
+      // The joiner needs at least two videos, so it gets the video's two halves.
+      if (urls.length !== 2) return bad();
+      modelId = MERGE_VIDEOS_MODEL.id;
+      input = { video_urls: urls, target_fps: 16, resolution_aspect_ratio_video_index: 0 };
+      allUrls.push(...urls);
+      demoUrl = urls[0];
+      break;
+    }
+    case "fill-video": {
+      // Adds up to 100% on two opposite sides: top and bottom for taller shapes, left and right for wider ones.
+      const videoUrl = String(body.videoUrl ?? "");
+      const secs = Math.max(5, Math.min(15, Number(body.seconds) || 5));
+      const ratio = Math.max(0.05, Math.min(1, Number(body.level) || 0));
+      const tall = body.position !== "wide";
+      if (!videoUrl || !ratio) return bad();
+      const prompt = String(body.prompt ?? "").trim().slice(0, 600);
+      if (prompt && !checkPrompt(prompt).ok) return bad();
+      modelId = FILL_VIDEO_MODEL.id;
+      input = {
+        video_url: videoUrl,
+        prompt: `${prompt ? `${prompt}. ` : ""}Extend the scene naturally beyond its edges. Keep everything already in the video exactly as it is.`,
+        aspect_ratio: "auto",
+        resolution: "720p",
+        match_input_frames_per_second: true,
+        match_input_num_frames: true,
+        expand_ratio: ratio,
+        expand_left: !tall,
+        expand_right: !tall,
+        expand_top: tall,
+        expand_bottom: tall,
+      };
+      allUrls.push(videoUrl);
+      scriptSeconds = secs;
+      demoUrl = videoUrl;
+      break;
+    }
+    case "sound-back": {
+      // The filled video has no sound, so the original video's own sound goes back under it.
+      const videoUrl = String(body.videoUrl ?? "");
+      const audioUrl = String(body.audioUrl ?? "");
+      const secs = Math.max(1, Math.min(60, Number(body.seconds) || 5));
+      if (!videoUrl || !audioUrl) return bad();
+      const ms = Math.round(secs * 1000);
+      modelId = COMPOSE_MODEL.id;
+      input = {
+        tracks: [
+          { id: "video", type: "video", keyframes: [{ url: videoUrl, timestamp: 0, duration: ms }] },
+          { id: "sound", type: "audio", keyframes: [{ url: audioUrl, timestamp: 0, duration: ms }] },
+        ],
+      };
+      allUrls.push(videoUrl, audioUrl);
+      scriptSeconds = secs;
+      demoUrl = videoUrl;
+      break;
+    }
     case "captions": {
       const videoUrl = String(body.videoUrl ?? "");
       if (!videoUrl) return bad();
       modelId = CAPTIONS_MODEL.id;
-      input = { video_url: videoUrl, language: captionLanguage(body.language), font_size: 70, words_per_subtitle: 4, position: "bottom", highlight_color: "yellow" };
+      // Tall posts (TikTok, Reels, Shorts) cover the bottom with buttons, so their captions sit just under the middle.
+      const tall = body.position === "tall";
+      input = { video_url: videoUrl, language: captionLanguage(body.language), font_size: 70, words_per_subtitle: 4, position: tall ? "center" : "bottom", ...(tall ? { y_offset: 200 } : {}), highlight_color: "yellow" };
       allUrls.push(videoUrl);
       scriptSeconds = Math.max(1, Math.min(3600, Number(body.seconds) || 60));
       demoUrl = videoUrl;
@@ -344,7 +452,19 @@ const TOOL_NAMES: Record<string, string> = {
   "script-mix": "Mixing the video",
   captions: "Captions",
   transcribe: "Lining up your recording",
+  frame: "A frame to look at",
+  "resize-video": "Resizing for each place",
+  "fill-image": "Filling in the edges",
+  "fill-video": "Filling in the video's edges",
+  "to-16fps": "Getting the video ready to fill",
+  "sound-back": "Putting the sound back",
 };
+
+/** A video size in pixels: even (video files need it) and within what the resizer takes. */
+function evenPx(v: unknown): number {
+  const n = Math.round(Number(v) / 2) * 2;
+  return n >= 64 && n <= 3840 ? n : 0;
+}
 
 /** The captions and transcription language code, from the language name. */
 function captionLanguage(l: unknown): string {

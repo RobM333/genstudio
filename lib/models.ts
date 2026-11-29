@@ -455,6 +455,38 @@ export const CAPTIONS_MODEL: ModelInfo = {
   buildInput: () => ({}),
 };
 
+/** One post becomes ten (lib/postpack.ts). Prices checked on fal.ai 2026-11-28. */
+export const RESIZE_VIDEO_MODEL: ModelInfo = {
+  id: "fal-ai/workflow-utilities/scale-video",
+  typicalSeconds: 20,
+  name: "Resize video",
+  kind: "video",
+  tagline: "Crops a video from the middle to an exact size.",
+  approxCost: "~$0.002 / second",
+  aspectRatios: ["1:1", "16:9", "9:16"],
+  buildInput: () => ({}),
+};
+export const FILL_IMAGE_MODEL: ModelInfo = {
+  id: "fal-ai/bria/expand",
+  typicalSeconds: 15,
+  name: "Fill in the edges",
+  kind: "image",
+  tagline: "Changes a picture's shape by adding to its edges; the original stays whole in the middle.",
+  approxCost: "~$0.04",
+  aspectRatios: ["1:1", "16:9", "9:16"],
+  buildInput: () => ({}),
+};
+export const FILL_VIDEO_MODEL: ModelInfo = {
+  id: "fal-ai/wan-vace-14b/outpainting",
+  typicalSeconds: 240,
+  name: "Fill in the video's edges",
+  kind: "video",
+  tagline: "Changes a video's shape by adding to its edges with AI (5 to 15 seconds).",
+  approxCost: "~$0.08 / second",
+  aspectRatios: ["1:1", "16:9", "9:16"],
+  buildInput: () => ({}),
+};
+
 /** Brings the ad's end card to life with a gentle, nearly still move ($0.02 per second). */
 export const CARD_MOTION_MODEL: ModelInfo = {
   id: "fal-ai/ltxv-13b-098-distilled/image-to-video",
@@ -609,7 +641,7 @@ export const BACKUP_ONLY_MODELS: ModelInfo[] = [
   },
 ];
 
-const HIDDEN = [...Object.values(NATIVE_TALK_MODELS), HD_IMAGE_MODEL, HD_VIDEO_MODEL, ADD_SOUND_MODEL, EDIT_IMAGE_MODEL, REFERENCE_IMAGE_MODEL, REFERENCE_IMAGE_PRO_MODEL, LAST_FRAME_MODEL, MERGE_VIDEOS_MODEL, VOICE_MODEL, MUSIC_MODEL, COMPOSE_MODEL, CARD_MOTION_MODEL, MERGE_AUDIO_MODEL, TRIM_MODEL, LOUDNORM_MODEL, TRANSCRIBE_MODEL, CAPTIONS_MODEL, TALK_SPEECH_MODEL, TALK_VIDEO_MODEL, ...ANIMATE_MODELS, ...BACKUP_ONLY_MODELS];
+const HIDDEN = [...Object.values(NATIVE_TALK_MODELS), HD_IMAGE_MODEL, HD_VIDEO_MODEL, ADD_SOUND_MODEL, EDIT_IMAGE_MODEL, REFERENCE_IMAGE_MODEL, REFERENCE_IMAGE_PRO_MODEL, LAST_FRAME_MODEL, MERGE_VIDEOS_MODEL, VOICE_MODEL, MUSIC_MODEL, COMPOSE_MODEL, CARD_MOTION_MODEL, MERGE_AUDIO_MODEL, TRIM_MODEL, LOUDNORM_MODEL, TRANSCRIBE_MODEL, CAPTIONS_MODEL, RESIZE_VIDEO_MODEL, FILL_IMAGE_MODEL, FILL_VIDEO_MODEL, TALK_SPEECH_MODEL, TALK_VIDEO_MODEL, ...ANIMATE_MODELS, ...BACKUP_ONLY_MODELS];
 
 /** Every model id in the catalogue, shown or not. */
 export function allModelIds(): string[] {
