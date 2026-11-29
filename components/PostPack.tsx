@@ -16,7 +16,7 @@ import { loadPacks, newPack, probeImage, renderPicture, runPack, savePack, type 
 
 type Post = { id: string; kind: "image" | "video"; url: string; prompt: string; hasAudio?: boolean; voiced?: boolean };
 
-export default function PostPack({ item, mode }: { item: Post; mode: AppMode }) {
+export default function PostPack({ item, mode, startOpen = false }: { item: Post; mode: AppMode; startOpen?: boolean }) {
   const [open, setOpen] = useState(false);
   const [pack, setPack] = useState<Pack | null>(null);
   const [size, setSize] = useState<{ w: number; h: number; seconds?: number } | null>(null);
@@ -31,12 +31,12 @@ export default function PostPack({ item, mode }: { item: Post; mode: AppMode }) 
   useEffect(() => {
     const saved = loadPacks()[item.id] ?? null;
     setPack(saved);
-    setOpen(Boolean(saved));
+    setOpen(Boolean(saved) || startOpen);
     setSize(null);
     setSizeFailed(false);
     setError("");
     setCaptions(Boolean(item.voiced));
-  }, [item.id, item.voiced]);
+  }, [item.id, item.voiced, startOpen]);
 
   // The post's own size (and length) is read in the browser, for free, to price the versions.
   useEffect(() => {
@@ -134,9 +134,11 @@ export default function PostPack({ item, mode }: { item: Post; mode: AppMode }) 
       <div className="postpack">
         <div className="postpack-head">
           <h4>One post, every size</h4>
-          <button className="btn btn-small" onClick={() => setOpen(false)}>
-            Close
-          </button>
+          {!startOpen && (
+            <button className="btn btn-small" onClick={() => setOpen(false)}>
+              Close
+            </button>
+          )}
         </div>
         <p className="muted small">
           Pick where you&apos;ll post it. Each version comes out at that place&apos;s exact size{item.kind === "video" ? " and length" : ""}, with the people, product and words kept in view, and the words to post with it.

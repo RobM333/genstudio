@@ -50,6 +50,7 @@ import { BRAND_LOGO, BRAND_LOGO_SIZE, BRAND_MARK as BRAND_MARK_FILE, BRAND_NAME,
 import FilmSet, { draftFromJob } from "./FilmSet";
 import ScriptToVideo from "./ScriptToVideo";
 import PostPack from "./PostPack";
+import EverySize from "./EverySize";
 import { buildScript } from "./scriptRunner";
 import { buildMinutes, captionsFile, newScriptJob, SCRIPT_NAME, scriptCost, scriptSeconds, type ScriptJob } from "@/lib/script";
 import { buildFilm, changeShot, freshFilm, type FilmJob } from "./filmRunner";
@@ -206,7 +207,7 @@ const BRAND_MARK = "\n\nOn brand: ";
 /** Asking for a picture in another shape, like "other shapes" or "make it vertical for TikTok". */
 const RESHAPE = /\b(other shapes?|resize|re-size|reshape|(make it|turn it into|as an?) (vertical|square|landscape|portrait|wide|tall)|9:16|1:1|16:9|(for|to fit) (tiktok|reels?|shorts|instagram|youtube))\b/i;
 const SHAPE_USES: Record<string, string> = { "9:16": "TikTok, Reels and Shorts", "1:1": "the Instagram feed", "16:9": "YouTube and websites" };
-type View = "home" | "create" | "templates" | "gallery" | "brand" | "film" | "script";
+type View = "home" | "create" | "templates" | "gallery" | "brand" | "film" | "script" | "sizes";
 const STORAGE_KEY = "genstudio.gallery.v1";
 const MAX_ITEMS = 200;
 
@@ -451,7 +452,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
     const t = TEMPLATES.find((x) => x.id === params.get("template"));
     const v = params.get("view");
     if (t) startTemplate(t);
-    else if (v === "create" || v === "templates" || v === "gallery" || v === "brand" || v === "film" || v === "script") setView(v);
+    else if (v === "create" || v === "templates" || v === "gallery" || v === "brand" || v === "film" || v === "script" || v === "sizes") setView(v);
     else return;
     window.history.replaceState(null, "", window.location.pathname);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -4356,6 +4357,12 @@ export default function Studio({ mode }: { mode: AppMode }) {
             </span>
             {SCRIPT_NAME} <span className="soon-tag new-tag">New</span>
           </button>
+          <button className={view === "sizes" ? "nav-item active" : "nav-item"} onClick={() => go("sizes")}>
+            <span className="nav-icon" aria-hidden>
+              📐
+            </span>
+            Every size <span className="soon-tag new-tag">New</span>
+          </button>
           <div className="nav-divider" />
           <button className={view === "brand" ? "nav-item active" : "nav-item"} onClick={() => go("brand")}>
             <span className="nav-icon" aria-hidden>
@@ -4437,6 +4444,15 @@ export default function Studio({ mode }: { mode: AppMode }) {
             eleven={eleven}
             language={languageFromLocale(typeof navigator === "undefined" ? undefined : navigator.language)}
             onStart={(job) => startScript(job)}
+          />
+        )}
+        {view === "sizes" && (
+          <EverySize
+            mode={mode}
+            onMake={(where) => (where === "script" ? go("script") : newCreation())}
+            posts={items
+              .filter((it) => it.status === "done" && it.url && (it.kind === "image" || it.kind === "video"))
+              .map((it) => ({ id: it.id, kind: it.kind as "image" | "video", url: it.url!, prompt: it.enhancedPrompt || it.prompt, hasAudio: it.hasAudio, voiced: Boolean(it.ad || it.script || it.talk) }))}
           />
         )}
         {view === "brand" && <BrandKit brand={brand} onChange={setBrand} mode={mode} onUseIdea={makeIdea} eleven={eleven} onEleven={setEleven} />}
