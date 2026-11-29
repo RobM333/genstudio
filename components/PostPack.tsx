@@ -69,7 +69,7 @@ export default function PostPack({ item, mode }: { item: Post; mode: AppMode }) 
   const files = useMemo(() => packFiles(places, item.kind, size?.seconds), [places, item.kind, size?.seconds]);
   const cost = size ? packCost(item.kind, size.w, size.h, files, { allowFill, captions, videoSeconds: size.seconds }) : null;
   const fillPossible = item.kind === "image" || canFillVideo(size?.seconds ?? 0);
-  const price = (c: [number, number]) => (mode === "demo" ? "Free in demo mode" : `est. ${formatRange(c)}`);
+  const price = (c: [number, number]) => (mode === "demo" ? "Free in demo mode" : `est. ${formatRange(c)} total`);
 
   function start(p: Pack) {
     running.current = p.itemId;
@@ -175,8 +175,8 @@ export default function PostPack({ item, mode }: { item: Post; mode: AppMode }) 
         </button>
         {cost && (
           <p className="muted small">
-            {places.length} places need {files.length} file{files.length === 1 ? "" : "s"}, because places with the same size share one.{" "}
-            {mode !== "demo" && cost[1] > cost[0] + 0.01 ? `The low end is if every version can be cropped; the high end is if AI has to fill in the edges for every new shape. ` : ""}
+            The price is for all {places.length} place{places.length === 1 ? "" : "s"} together, not each. {places.length} place{places.length === 1 ? " needs" : "s need"} {files.length} file{files.length === 1 ? "" : "s"}, because places with the same size share one.{" "}
+            {mode !== "demo" && cost[1] > cost[0] + 0.01 ? (allowFill && fillPossible ? `The low end is if every version can be cropped; the high end is if AI has to fill in the edges for every new shape. ` : `The high end allows for a version being made again if it comes out wrong. `) : ""}
             {COST_NOTE}
           </p>
         )}

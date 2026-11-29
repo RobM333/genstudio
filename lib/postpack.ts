@@ -237,20 +237,26 @@ export function packCost(
     // Crops are made in the browser for free. A fill is made at each file's exact size.
     const fills = files.filter((f) => !sameShape(srcW, srcH, f.w, f.h)).length;
     if (opts.allowFill) high += fills * PACK_PRICES.fillImage;
-    return [low, high];
+    return withMargin(low, high);
   }
   for (const f of files) {
     const s = f.seconds ?? secs;
     const each = s * PACK_PRICES.resizeVideoPerSecond + (s < secs ? PACK_PRICES.trim : 0) + (opts.captions ? Math.ceil(s / 60) * PACK_PRICES.captionsPerMinute : 0);
     low += each;
-    high += each;
+    // A version that comes out the wrong size or length is made once more.
+    high += each * 1.5;
   }
   if (opts.allowFill && canFillVideo(secs)) {
     // One fill per direction (taller or wider), shared by every shape that way.
     const dirs = new Set(files.filter((f) => !sameShape(srcW, srcH, f.w, f.h)).map((f) => fillDir(srcW, srcH, f.w, f.h)));
     high += dirs.size * (secs * PACK_PRICES.fillVideoPerSecond + PACK_PRICES.soundBack + PACK_PRICES.trim);
   }
-  return [low, high];
+  return withMargin(low, high);
+}
+
+/** Prices are always a range: the top end allows for a retry or two (at least a quarter more, or 2 cents). */
+function withMargin(low: number, high: number): [number, number] {
+  return [low, Math.max(high, low * 1.25, low + 0.02)];
 }
 
 /** What the quick look writes for posting: one set, shaped per place below. */
