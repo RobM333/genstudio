@@ -26,6 +26,7 @@ export default function PostPack({ item, mode, startOpen = false }: { item: Post
   const [captions, setCaptions] = useState(false);
   const [error, setError] = useState("");
   const [about, setAbout] = useState("");
+  const [ownWords, setOwnWords] = useState(false);
   const running = useRef<string | null>(null);
 
   // A pack already made (or half made) for this post comes back when it's opened again.
@@ -38,6 +39,7 @@ export default function PostPack({ item, mode, startOpen = false }: { item: Post
     setError("");
     setCaptions(Boolean(item.voiced));
     setAbout("");
+    setOwnWords(false);
   }, [item.id, item.voiced, startOpen]);
 
   // The post's own size (and length) is read in the browser, for free, to price the versions.
@@ -96,10 +98,11 @@ export default function PostPack({ item, mode, startOpen = false }: { item: Post
       srcH: size.h,
       srcSeconds: size.seconds,
       hasAudio: Boolean(item.hasAudio),
-      prompt: about.trim() ? `${about.trim()}${item.prompt ? `\n(${item.prompt})` : ""}`.slice(0, 2000) : item.prompt,
+      prompt: !ownWords && about.trim() ? `${about.trim()}${item.prompt ? `\n(${item.prompt})` : ""}`.slice(0, 2000) : item.prompt,
       places,
       allowFill: allowFill && fillPossible,
       captions: item.kind === "video" && captions,
+      ownWords,
       estimate: cost,
     });
     setPack(p);
@@ -143,7 +146,7 @@ export default function PostPack({ item, mode, startOpen = false }: { item: Post
           )}
         </div>
         <p className="muted small">
-          Pick the sizes you need. Each one comes out at that exact size{item.kind === "video" ? " and length" : ""}, with the people, product and words kept in view. Apps that use the same size share one file. Every size also comes with ready-to-post words (a caption and hashtags) for each app.
+          Pick the sizes you need. Each one comes out at that exact size{item.kind === "video" ? " and length" : ""}, with the people, product and words kept in view. Apps that use the same size share one file.
         </p>
         <div className="postpack-places">
           {SIZE_GROUPS.map((g) => {
@@ -162,10 +165,25 @@ export default function PostPack({ item, mode, startOpen = false }: { item: Post
             );
           })}
         </div>
-        <label className="postpack-about">
-          <span className="small">What&apos;s the post about? (optional, helps write the post words)</span>
-          <textarea rows={2} maxLength={500} value={about} onChange={(e) => setAbout(e.target.value)} placeholder="e.g. Our new summer menu is out. Book a table this weekend." />
-        </label>
+        <div className="postpack-caption" role="radiogroup" aria-label="Caption">
+          <span className="small">
+            <strong>Caption</strong>
+          </span>
+          <label className="postpack-option">
+            <input type="radio" name={`cap-${item.id}`} checked={!ownWords} onChange={() => setOwnWords(false)} />
+            <span>Write a caption for me (with hashtags, made to fit each app)</span>
+          </label>
+          <label className="postpack-option">
+            <input type="radio" name={`cap-${item.id}`} checked={ownWords} onChange={() => setOwnWords(true)} />
+            <span>I&apos;ll use my own caption</span>
+          </label>
+        </div>
+        {!ownWords && (
+          <label className="postpack-about">
+            <span className="small">What&apos;s the post about? (optional, helps write the caption)</span>
+            <textarea rows={2} maxLength={500} value={about} onChange={(e) => setAbout(e.target.value)} placeholder="e.g. Our new summer menu is out. Book a table this weekend." />
+          </label>
+        )}
         {fillPossible && (
           <label className="postpack-option">
             <input type="checkbox" checked={allowFill && fillPossible} disabled={!fillPossible} onChange={(e) => setAllowFill(e.target.checked)} />

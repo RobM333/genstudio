@@ -1620,3 +1620,4 @@ select.text-input { appearance: auto; }
 .postpack-about { display: flex; flex-direction: column; gap: 6px; margin: 10px 0; }
 .postpack-about textarea { width: 100%; resize: vertical; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line-strong); background: rgba(255,255,255,0.03); color: var(--text); font: inherit; font-size: 14px; }
 .postpack-words-head { margin-top: 4px; font-weight: 600; }
+.postpack-caption { display: flex; flex-direction: column; gap: 6px; margin: 12px 0 4px; }
