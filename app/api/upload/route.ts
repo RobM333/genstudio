@@ -11,6 +11,8 @@ export const dynamic = "force-dynamic";
 // The fal key never leaves the server. Uploading is free.
 
 const VIDEO_TYPES = ["video/mp4", "video/quicktime", "video/webm"];
+const PICTURE_TYPES = ["image/png", "image/jpeg", "image/webp"];
+const MAX_PICTURE_BYTES = 30 * 1024 * 1024;
 const AUDIO_TYPES = ["audio/mpeg", "audio/mp3", "audio/mp4", "audio/x-m4a", "audio/m4a", "audio/wav", "audio/x-wav", "audio/wave", "audio/webm", "audio/ogg"];
 
 export async function POST(req: Request) {
@@ -23,10 +25,13 @@ export async function POST(req: Request) {
   const mode = getMode();
   if (mode === "locked") return NextResponse.json({ error: "Real generation is switched off." }, { status: 403 });
   const clip = body.kind === "clip";
+  const picture = body.kind === "picture"; // Every size: the person's own picture
   const type = String(body.type ?? "").toLowerCase();
   const size = Number(body.size) || 0;
-  if (!(clip ? VIDEO_TYPES : AUDIO_TYPES).includes(type)) return NextResponse.json({ error: clip ? "Please use an MP4, MOV or WebM video." : "Please use an MP3, M4A, WAV or WebM recording." }, { status: 400 });
-  const max = clip ? MAX_CLIP_BYTES : MAX_RECORDING_BYTES;
+  const types = clip ? VIDEO_TYPES : picture ? PICTURE_TYPES : AUDIO_TYPES;
+  if (!types.includes(type))
+    return NextResponse.json({ error: clip ? "Please use an MP4, MOV or WebM video." : picture ? "Please use a JPG, PNG or WebP picture." : "Please use an MP3, M4A, WAV or WebM recording." }, { status: 400 });
+  const max = clip ? MAX_CLIP_BYTES : picture ? MAX_PICTURE_BYTES : MAX_RECORDING_BYTES;
   if (size <= 0 || size > max) return NextResponse.json({ error: `That file is too big. Please keep it under ${Math.round(max / 1024 / 1024)} MB.` }, { status: 400 });
   if (mode === "demo") return NextResponse.json({ demo: true });
   // Signed-in people only (when accounts are on), so strangers can't fill our storage.
@@ -36,7 +41,7 @@ export async function POST(req: Request) {
     const res = await fetch("https://rest.fal.ai/storage/upload/initiate?storage_type=fal-cdn-v3", {
       method: "POST",
       headers: { Authorization: `Key ${process.env.FAL_KEY}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ content_type: type, file_name: `${clip ? "clip" : "recording"}-${Date.now()}.${extFor(type)}` }),
+      body: JSON.stringify({ content_type: type, file_name: `${clip ? "clip" : picture ? "picture" : "recording"}-${Date.now()}.${extFor(type)}` }),
       signal: AbortSignal.timeout(8000),
     });
     const data = (await res.json().catch(() => ({}))) as { upload_url?: string; file_url?: string };
@@ -49,6 +54,9 @@ export async function POST(req: Request) {
 }
 
 function extFor(type: string): string {
+  if (type === "image/png") return "png";
+  if (type === "image/jpeg") return "jpg";
+  if (type === "image/webp") return "webp";
   if (type.includes("quicktime")) return "mov";
   if (type.includes("webm")) return "webm";
   if (type.includes("mp4") && type.startsWith("video")) return "mp4";

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getMode } from "@/lib/config";
+import { VIDEO_FILL_READY } from "@/lib/postpack";
 import { fal } from "@/lib/fal";
 import { checkPrompt } from "@/lib/safety";
 import { AD_VOICES, DEFAULT_VOICE, lineSeconds, SCENE_AVOID } from "@/lib/adplan";
@@ -338,6 +339,7 @@ export async function POST(req: Request) {
       break;
     }
     case "fill-video": {
+      if (!VIDEO_FILL_READY) return bad(); // switched off until a working filler is found
       // Adds up to 100% on two opposite sides: top and bottom for taller shapes, left and right for wider ones.
       const videoUrl = String(body.videoUrl ?? "");
       const secs = Math.max(5, Math.min(15, Number(body.seconds) || 5));

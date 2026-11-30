@@ -476,6 +476,12 @@ export const FILL_IMAGE_MODEL: ModelInfo = {
   aspectRatios: ["1:1", "16:9", "9:16"],
   buildInput: () => ({}),
 };
+/**
+ * Switched off (VIDEO_FILL_READY in lib/postpack.ts), so it is left out of the
+ * catalogue and the daily check. fal retires wan-vace outpainting early January
+ * 2027 and suggests minimax/h3-max/reframe-video; try that (after a paid test)
+ * when video fill is picked up again.
+ */
 export const FILL_VIDEO_MODEL: ModelInfo = {
   id: "fal-ai/wan-vace-14b/outpainting",
   typicalSeconds: 240,
@@ -641,7 +647,7 @@ export const BACKUP_ONLY_MODELS: ModelInfo[] = [
   },
 ];
 
-const HIDDEN = [...Object.values(NATIVE_TALK_MODELS), HD_IMAGE_MODEL, HD_VIDEO_MODEL, ADD_SOUND_MODEL, EDIT_IMAGE_MODEL, REFERENCE_IMAGE_MODEL, REFERENCE_IMAGE_PRO_MODEL, LAST_FRAME_MODEL, MERGE_VIDEOS_MODEL, VOICE_MODEL, MUSIC_MODEL, COMPOSE_MODEL, CARD_MOTION_MODEL, MERGE_AUDIO_MODEL, TRIM_MODEL, LOUDNORM_MODEL, TRANSCRIBE_MODEL, CAPTIONS_MODEL, RESIZE_VIDEO_MODEL, FILL_IMAGE_MODEL, FILL_VIDEO_MODEL, TALK_SPEECH_MODEL, TALK_VIDEO_MODEL, ...ANIMATE_MODELS, ...BACKUP_ONLY_MODELS];
+const HIDDEN = [...Object.values(NATIVE_TALK_MODELS), HD_IMAGE_MODEL, HD_VIDEO_MODEL, ADD_SOUND_MODEL, EDIT_IMAGE_MODEL, REFERENCE_IMAGE_MODEL, REFERENCE_IMAGE_PRO_MODEL, LAST_FRAME_MODEL, MERGE_VIDEOS_MODEL, VOICE_MODEL, MUSIC_MODEL, COMPOSE_MODEL, CARD_MOTION_MODEL, MERGE_AUDIO_MODEL, TRIM_MODEL, LOUDNORM_MODEL, TRANSCRIBE_MODEL, CAPTIONS_MODEL, RESIZE_VIDEO_MODEL, FILL_IMAGE_MODEL, TALK_SPEECH_MODEL, TALK_VIDEO_MODEL, ...ANIMATE_MODELS, ...BACKUP_ONLY_MODELS];
 
 /** Every model id in the catalogue, shown or not. */
 export function allModelIds(): string[] {

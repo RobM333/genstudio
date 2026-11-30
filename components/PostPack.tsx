@@ -16,7 +16,7 @@ import { loadPacks, newPack, probeImage, renderPicture, runPack, savePack, type 
 
 type Post = { id: string; kind: "image" | "video"; url: string; prompt: string; hasAudio?: boolean; voiced?: boolean };
 
-export default function PostPack({ item, mode }: { item: Post; mode: AppMode }) {
+export default function PostPack({ item, mode, startOpen = false }: { item: Post; mode: AppMode; startOpen?: boolean }) {
   const [open, setOpen] = useState(false);
   const [pack, setPack] = useState<Pack | null>(null);
   const [size, setSize] = useState<{ w: number; h: number; seconds?: number } | null>(null);
@@ -31,12 +31,12 @@ export default function PostPack({ item, mode }: { item: Post; mode: AppMode }) 
   useEffect(() => {
     const saved = loadPacks()[item.id] ?? null;
     setPack(saved);
-    setOpen(Boolean(saved));
+    setOpen(Boolean(saved) || startOpen);
     setSize(null);
     setSizeFailed(false);
     setError("");
     setCaptions(Boolean(item.voiced));
-  }, [item.id, item.voiced]);
+  }, [item.id, item.voiced, startOpen]);
 
   // The post's own size (and length) is read in the browser, for free, to price the versions.
   useEffect(() => {
@@ -69,7 +69,7 @@ export default function PostPack({ item, mode }: { item: Post; mode: AppMode }) 
   const files = useMemo(() => packFiles(places, item.kind, size?.seconds), [places, item.kind, size?.seconds]);
   const cost = size ? packCost(item.kind, size.w, size.h, files, { allowFill, captions, videoSeconds: size.seconds }) : null;
   const fillPossible = item.kind === "image" || canFillVideo(size?.seconds ?? 0);
-  const price = (c: [number, number]) => (mode === "demo" ? "Free in demo mode" : `est. ${formatRange(c)}`);
+  const price = (c: [number, number]) => (mode === "demo" ? "Free in demo mode" : `est. ${formatRange(c)} total`);
 
   function start(p: Pack) {
     running.current = p.itemId;
@@ -123,7 +123,7 @@ export default function PostPack({ item, mode }: { item: Post; mode: AppMode }) 
     return (
       <div className="postpack-closed">
         <button className="btn" onClick={() => setOpen(true)}>
-          📐 Make every size
+          📣 Post everywhere
         </button>
         <span className="muted small">TikTok, Reels, Stories, YouTube and more, from this {item.kind === "video" ? "video" : "picture"}</span>
       </div>
@@ -133,10 +133,12 @@ export default function PostPack({ item, mode }: { item: Post; mode: AppMode }) 
     return (
       <div className="postpack">
         <div className="postpack-head">
-          <h4>One post, every size</h4>
-          <button className="btn btn-small" onClick={() => setOpen(false)}>
-            Close
-          </button>
+          <h4>Post Everywhere</h4>
+          {!startOpen && (
+            <button className="btn btn-small" onClick={() => setOpen(false)}>
+              Close
+            </button>
+          )}
         </div>
         <p className="muted small">
           Pick where you&apos;ll post it. Each version comes out at that place&apos;s exact size{item.kind === "video" ? " and length" : ""}, with the people, product and words kept in view, and the words to post with it.
@@ -175,8 +177,8 @@ export default function PostPack({ item, mode }: { item: Post; mode: AppMode }) 
         </button>
         {cost && (
           <p className="muted small">
-            {places.length} places need {files.length} file{files.length === 1 ? "" : "s"}, because places with the same size share one.{" "}
-            {mode !== "demo" && cost[1] > cost[0] + 0.01 ? `The low end is if every version can be cropped; the high end is if AI has to fill in the edges for every new shape. ` : ""}
+            The price is for all {places.length} place{places.length === 1 ? "" : "s"} together, not each. {places.length} place{places.length === 1 ? " needs" : "s need"} {files.length} file{files.length === 1 ? "" : "s"}, because places with the same size share one.{" "}
+            {mode !== "demo" && cost[1] > cost[0] + 0.01 ? (allowFill && fillPossible ? `The low end is if every version can be cropped; the high end is if AI has to fill in the edges for every new shape. ` : `The high end allows for a version being made again if it comes out wrong. `) : ""}
             {COST_NOTE}
           </p>
         )}
@@ -188,7 +190,7 @@ export default function PostPack({ item, mode }: { item: Post; mode: AppMode }) 
   return (
     <div className="postpack">
       <div className="postpack-head">
-        <h4>One post, every size</h4>
+        <h4>Post Everywhere</h4>
         <div className="postpack-head-actions">
           {done.length > 1 && (
             <button className="btn btn-light btn-small" onClick={() => downloadAll(pack, done)}>

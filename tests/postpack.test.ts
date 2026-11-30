@@ -51,9 +51,10 @@ const v10 = packFiles(all, "video", 10);
 const [vlo, vhi] = packCost("video", 1920, 1080, v10, { allowFill: true, captions: false, videoSeconds: 10 });
 assert.ok(vlo < 0.2, `low ${vlo}`);
 if (VIDEO_FILL_READY) assert.ok(vhi > 0.8 && vhi < 1.2, `high ${vhi}`); // one tall fill serves 9:16, 4:5, 1:1 and 2:3
-else assert.equal(vhi, vlo);
-const [, noFill] = packCost("video", 1920, 1080, v10, { allowFill: false, captions: false, videoSeconds: 10 });
-assert.equal(noFill, vlo);
+else assert.ok(vhi >= vlo * 1.25 - 1e-9 && vhi < vlo * 2, `range ${vlo}-${vhi}`); // always a range, never one figure
+const [nflo, noFill] = packCost("video", 1920, 1080, v10, { allowFill: false, captions: false, videoSeconds: 10 });
+assert.equal(nflo, vlo);
+assert.ok(noFill > nflo);
 
 // The quick look's answer.
 const look = parseLook('Here: {"box":[0.2,0.1,0.8,0.9],"hook":"Fresh bread daily","caption":"Our sourdough is out of the oven.","hashtags":["#bakery","sourdough","x"],"title":"Fresh sourdough"}');
