@@ -71,6 +71,15 @@ export function logFreeRemake(itemId: string, what: string) {
   tellServer({ itemId, kind: "free_remake", credits, what });
 }
 
+/**
+ * The final check found a clear fault and remade the result before it was shown.
+ * The remake is charged like any step, so what it cost comes straight back.
+ */
+export function logAutoRemake(itemId: string, credits: number, what: string) {
+  write([...readLog(), { at: Date.now(), itemId, type: "free_remake", credits: 0, what }]);
+  tellServer({ itemId, kind: "free_remake", credits, what: `checked and remade: ${what}`.slice(0, 120) });
+}
+
 export function usedThisMonth(): number {
   const here = usedInMonth(readLog(), Date.now());
   return accountMode ? Math.max(here, serverUsed) : here;

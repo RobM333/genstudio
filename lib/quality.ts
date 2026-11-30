@@ -18,6 +18,14 @@ import type { Quality } from "./router";
 /** One look at a picture by the checker (openrouter/router/vision with Gemini Flash). */
 export const CHECK_PICTURE_USD = 0.01;
 
+/** Pictures cheaper than this are quick drafts: the check would cost more than the picture, so they skip it. */
+export const CHECKED_PICTURE_MIN_USD = 0.02;
+
+/** A new picture that gets the final check before it's shown (lib/finalcheck.ts). */
+export function checksPicture(m: ModelInfo | undefined): boolean {
+  return Boolean(m && isNewImage(m) && estimateCost(m) >= CHECKED_PICTURE_MIN_USD);
+}
+
 /** Models that are premium on their own; any job made "higher quality" counts too. */
 export const PREMIUM_MODEL_IDS = ["kling/v4/text-to-video", "fal-ai/veo3/fast", "fal-ai/flux-pro/v1.1-ultra"];
 
@@ -44,6 +52,8 @@ export function isNewImage(m: ModelInfo | undefined): boolean {
  * The extra a job costs for the work behind the scenes, in USD.
  * Videos: each first-frame picture and its check (a rare remake of the picture fits inside the price range).
  * Premium pictures: the second take and a check of each.
+ * Other new pictures: the final check (not quick drafts). A rare remake is on us.
+ * A finished video's own check is on us too, as it always was.
  */
 export function extraCost(m: ModelInfo | undefined, quality?: Quality): number {
   if (!m) return 0;
@@ -54,6 +64,7 @@ export function extraCost(m: ModelInfo | undefined, quality?: Quality): number {
     return takes * still;
   }
   if (isNewImage(m) && takes > 1) return (takes - 1) * estimateCost(m) + takes * CHECK_PICTURE_USD;
+  if (checksPicture(m)) return CHECK_PICTURE_USD;
   return 0;
 }
 

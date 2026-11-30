@@ -8,7 +8,7 @@ import { cleanFaults, type FaultCode } from "./promise";
 export const IMAGE_ANALYZER = "openrouter/router/vision";
 export const VIDEO_ANALYZER = "fal-ai/video-understanding";
 
-export type Analysis = { problems: string[]; fix: string; prompt: string; serious?: boolean; faults?: FaultCode[] };
+export type Analysis = { problems: string[]; fix: string; prompt: string; serious?: boolean; faults?: FaultCode[]; technical?: boolean };
 
 /** Speech-to-text, used to catch a voice talking in a video when nobody asked for speech (a fraction of a cent). */
 export const SPEECH_CHECKER = "fal-ai/whisper";
