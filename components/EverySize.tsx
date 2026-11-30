@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import type { AppMode } from "@/lib/config";
 import PostPack from "./PostPack";
 
-// "Every size" in the studio's menu: one post becomes every size, starting from
+// "Post Everywhere" in the studio's menu: one post becomes every size, starting from
 // something already made here or from the person's own picture or video. The
 // same panel also sits under every finished result.
 
@@ -54,8 +54,8 @@ export default function EverySize({ mode, posts, onMake }: { mode: AppMode; post
   return (
     <div className="page everysize">
       <div className="page-head">
-        <h1>📐 Every size</h1>
-        <p className="muted">One post, made the right size and length for TikTok, Reels, Stories, the Instagram feed, Shorts, YouTube, Facebook, X, LinkedIn and Pinterest. Upload a post you already made (even one that's already on Instagram or TikTok), pick something you made here, or make a new one.</p>
+        <h1>📣 Post Everywhere</h1>
+        <p className="muted">Already have a post? Upload it (even one that&apos;s already on Instagram or TikTok) and get it at the right size and length for TikTok, Reels, Stories, the Instagram feed, Shorts, YouTube, Facebook, X, LinkedIn and Pinterest. You can also pick something you made here, or make a new one.</p>
       </div>
 
       {picked ? (
@@ -80,7 +80,7 @@ export default function EverySize({ mode, posts, onMake }: { mode: AppMode; post
           {error && <p className="error small">{error}</p>}
           <div className="everysize-make">
             <strong>Don&apos;t have one yet?</strong>
-            <span className="muted small">Make it here first. When it&apos;s finished, press &quot;📐 Make every size&quot; under it.</span>
+            <span className="muted small">Make it here first. When it&apos;s finished, press &quot;📣 Post everywhere&quot; under it.</span>
             <div className="everysize-make-actions">
               <button className="btn btn-small" onClick={() => onMake("script")}>
                 📜 Turn a script into a video

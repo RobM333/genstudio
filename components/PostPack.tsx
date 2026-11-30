@@ -123,7 +123,7 @@ export default function PostPack({ item, mode, startOpen = false }: { item: Post
     return (
       <div className="postpack-closed">
         <button className="btn" onClick={() => setOpen(true)}>
-          📐 Make every size
+          📣 Post everywhere
         </button>
         <span className="muted small">TikTok, Reels, Stories, YouTube and more, from this {item.kind === "video" ? "video" : "picture"}</span>
       </div>
@@ -133,7 +133,7 @@ export default function PostPack({ item, mode, startOpen = false }: { item: Post
     return (
       <div className="postpack">
         <div className="postpack-head">
-          <h4>One post, every size</h4>
+          <h4>Post Everywhere</h4>
           {!startOpen && (
             <button className="btn btn-small" onClick={() => setOpen(false)}>
               Close
@@ -190,7 +190,7 @@ export default function PostPack({ item, mode, startOpen = false }: { item: Post
   return (
     <div className="postpack">
       <div className="postpack-head">
-        <h4>One post, every size</h4>
+        <h4>Post Everywhere</h4>
         <div className="postpack-head-actions">
           {done.length > 1 && (
             <button className="btn btn-light btn-small" onClick={() => downloadAll(pack, done)}>

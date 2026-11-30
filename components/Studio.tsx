@@ -4418,11 +4418,12 @@ export default function Studio({ mode }: { mode: AppMode }) {
             </span>
             {SCRIPT_NAME} <span className="soon-tag new-tag">New</span>
           </button>
-          <button className={view === "sizes" ? "nav-item active" : "nav-item"} onClick={() => go("sizes")}>
+          <div className="nav-divider" />
+          <button className={view === "sizes" ? "nav-item active" : "nav-item"} onClick={() => go("sizes")} title="Already have a post? Make it the right size for every app">
             <span className="nav-icon" aria-hidden>
-              📐
+              📣
             </span>
-            Every size <span className="soon-tag new-tag">New</span>
+            Post Everywhere <span className="soon-tag new-tag">New</span>
           </button>
           <div className="nav-divider" />
           <button className={view === "brand" ? "nav-item active" : "nav-item"} onClick={() => go("brand")}>
