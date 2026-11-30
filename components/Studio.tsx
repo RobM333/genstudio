@@ -2,7 +2,9 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ADD_SOUND_MODEL, animateModelFor, costRange, EDIT_IMAGE_MODEL, estimateCost, HD_IMAGE_MODEL, HD_VIDEO_MODEL, hdScaleFor, KEYFRAME_MODEL_ID, REFERENCE_IMAGE_MODEL, formatCost, COST_NOTE, getModel, MODELS, type AspectRatio, type MediaKind } from "@/lib/models";
-import { allClearlyWrong, extraCost, isNewImage, isTextToVideo, jobCost, pickBest, takesFor } from "@/lib/quality";
+import { allClearlyWrong, CHECK_PICTURE_USD, checksPicture, extraCost, isNewImage, isTextToVideo, jobCost, pickBest, takesFor } from "@/lib/quality";
+import { checkedNote, lengthProblem, remakePrompt, shapeProblem, shouldRemake, withTechnical, type FinalCheck } from "@/lib/finalcheck";
+import { probeVideo } from "./scriptCheck";
 import { autoAspectRatios, pickModel, type Quality } from "@/lib/router";
 import { brandValues, coverCrop, fillTemplate, sizeLabel, TEMPLATE_CATEGORIES, templateByName, templatesIn, TEMPLATES, type Template, type TemplateCategory, type TemplateSize } from "@/lib/templates";
 import type { AppMode } from "@/lib/config";
@@ -34,7 +36,7 @@ import { AD_T2V, buildAd, cardWords, changedAdJob, checkPart, drawCardText, newA
 import { ADVERTISE_PROMISE, asksForSpeech, decide, MONTHLY_CAP, promiseNote, type PromiseOutcome } from "@/lib/promise";
 import type { Analysis } from "@/lib/analyze";
 import { creditsFor } from "@/lib/pricing";
-import { logFreeRemake, logReturned, logUsed, usedThisMonth } from "./creditLog";
+import { logAutoRemake, logFreeRemake, logReturned, logUsed, usedThisMonth } from "./creditLog";
 import AccountChip from "./account/AccountChip";
 import { loadTalk, saveTalk, TalkForm, type TalkSetup } from "./TalkingVideo";
 import { buildTalk, type TalkJob } from "./talkRunner";
@@ -103,7 +105,8 @@ type Item = {
   creditUsd?: number; // what an ad version costs to make, worked out when it starts
   charged?: boolean; // its credits were counted (only once it finished, so failed jobs never use any)
   free?: boolean; // a remake given under the no wasted credits promise
-  promiseCheck?: "running" | "done"; // the automatic check for clear faults
+  promiseCheck?: "running" | "done"; // the automatic check for clear faults (results made before the final check)
+  finalCheck?: FinalCheck; // looked over before it's shown, and remade once if clearly wrong (lib/finalcheck.ts)
   promise?: { type: PromiseOutcome["type"]; note: string }; // what the promise did for this result
   design?: { from: "canva"; name: string; colors: string[]; token: string }; // a design the user brought in, not made here
   lessons?: string[]; // the rules learned from past fixes that the prompt booster used for this result
@@ -558,6 +561,24 @@ export default function Studio({ mode }: { mode: AppMode }) {
       submitStep(next, ADD_SOUND_MODEL.id, url);
       return;
     }
+    const finalUrl = item.stage === "sound" && demo ? item.url : url;
+    if (finalUrl && !item.finalCheck && wantsFinalCheck({ ...item, url: finalUrl, demo })) {
+      // Looked over before it's shown. The result stays hidden behind the progress bar until then.
+      const next: Item = { ...item, url: finalUrl, demo, hasAudio: item.hasAudio || item.stage === "sound", soundError: undefined };
+      update(item.id, {
+        url: finalUrl,
+        demo,
+        hasAudio: next.hasAudio,
+        soundError: undefined,
+        enhancedPrompt: item.enhancedPrompt,
+        enhanceNote: item.enhanceNote,
+        lessons: item.lessons,
+        finalCheck: { state: "checking" },
+        stepStartedAt: Date.now(),
+      });
+      runFinalCheck(next);
+      return;
+    }
     update(item.id, {
       status: "done",
       // Demo mode has no real audio, so keep the same placeholder.
@@ -587,6 +608,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
           purpose: item.stage !== "sound" ? item.purpose : undefined,
           scale: item.scale,
           refs: item.stage !== "sound" && item.refs?.length ? item.refs.map(({ url, kind, token }) => ({ url, kind, token })) : undefined,
+          check: wantsFinalCheck(item) && item.kind === "image" ? true : undefined,
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -617,7 +639,9 @@ export default function Studio({ mode }: { mode: AppMode }) {
   // Resume any jobs that were still running when the page was closed.
   useEffect(() => {
     if (!loaded) return;
-    items.filter((it) => it.status === "pending" && it.requestId && !it.story).forEach(poll);
+    // A result that was being looked over when the page closed is simply shown.
+    items.filter((it) => it.status === "pending" && it.finalCheck && it.finalCheck.state !== "done" && it.url).forEach((it) => update(it.id, { status: "done", finalCheck: undefined }));
+    items.filter((it) => it.status === "pending" && it.requestId && !it.story && !(it.finalCheck && it.url)).forEach(poll);
     items.filter((it) => it.status === "pending" && it.takes && !it.requestId && !it.story).forEach(runTakes);
     // Storyboards that were running when the page closed carry on from the first unfinished shot.
     items.filter((it) => it.status === "pending" && it.story).forEach(runStory);
@@ -657,6 +681,118 @@ export default function Studio({ mode }: { mode: AppMode }) {
     else submitStep(item, spec.modelId, spec.sourceUrl);
   }
 
+  /**
+   * Which results get the final check: single pictures and videos made in the
+   * studio, for real. Ads, films, scripts, talking videos and storyboards have
+   * their own checks. Fixes and HD versions of a result aren't checked again.
+   */
+  function wantsFinalCheck(it: Item): boolean {
+    if (mode !== "live" || it.demo || it.charged || it.design || it.ad || it.talk || it.film || it.script || it.story) return false;
+    if (it.url?.startsWith("data:")) return false;
+    if (it.kind === "image") return checksPicture(getModel(it.modelId)) && !it.takes && !it.sourceUrl && !it.refs?.length && !it.editPrompt;
+    return !it.scale;
+  }
+
+  /** One look at a result: the checking AI, a listen for unwanted speech, and the free shape and length checks. */
+  async function lookOver(it: Item, url: string): Promise<Analysis | null> {
+    const video = it.kind === "video";
+    const words = basePrompt(it);
+    const listen = video && it.hasAudio && !asksForSpeech(words);
+    const [a, speech, tech] = await Promise.all([
+      checkPart(it.kind, url, words),
+      listen ? speechCheck(url) : Promise.resolve(false),
+      freeChecks(it, url),
+    ]);
+    return withSpeech(withTechnical(a, tech, it.kind), speech);
+  }
+
+  /** The model that made the picture or video itself (not the sound added afterwards). */
+  function makerModelId(it: Item): string {
+    if (it.kind === "image") return it.modelId;
+    if (it.stage !== "sound") return it.jobModelId ?? it.modelId;
+    return it.takes?.best ? (it.takes.animateModelId ?? animateModelFor(it.modelId).id) : it.modelId;
+  }
+
+  /** One step of a remake, waited for. */
+  async function remakeStep(body: Record<string, unknown>): Promise<string> {
+    const res = await fetch("/api/generate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error ?? "Something went wrong.");
+    return waitFor(data.modelId ?? String(body.modelId), data);
+  }
+
+  /**
+   * Remakes a result once, with the checker's fix, the same model and settings
+   * as the first time. A silent video model's sound is added again afterwards.
+   * Returns the new result and what its steps cost, so it can be given back.
+   */
+  async function remakeOnce(it: Item, prompt: string): Promise<{ url: string; usd: number }> {
+    const video = it.kind === "video";
+    const m = getModel(makerModelId(it))!;
+    const url = await remakeStep({
+      modelId: m.id,
+      prompt,
+      aspectRatio: it.aspectRatio,
+      duration: it.duration,
+      sound: it.wantSound,
+      sourceUrl: video ? (it.takes?.best ?? it.sourceUrl) : undefined,
+      enhance: it.enhance !== false,
+      purpose: video ? (it.purpose === "animate" ? "animate" : undefined) : undefined,
+      check: video ? undefined : true,
+    });
+    let usd = estimateCost(m, it.duration, Boolean(it.wantSound)) + (video ? 0 : CHECK_PICTURE_USD);
+    if (!video || !it.wantSound || m.audio) return { url, usd };
+    const withSound = await remakeStep({ modelId: ADD_SOUND_MODEL.id, prompt: it.prompt, aspectRatio: it.aspectRatio, duration: it.duration, sound: true, sourceUrl: url, enhance: false });
+    usd += estimateCost(ADD_SOUND_MODEL, it.duration, true);
+    return { url: withSound, usd };
+  }
+
+  /** Whether a remake can be made: once per result, never for a free remake, and within the monthly limit. */
+  function canRemake(it: Item): boolean {
+    if (it.free || usedThisMonth() >= MONTHLY_CAP || it.editPrompt || it.purpose === "refix") return false;
+    const m = getModel(makerModelId(it));
+    return Boolean(m && m.kind === it.kind && !m.needsSource);
+  }
+
+  /**
+   * The final check (lib/finalcheck.ts). Looks the result over before it's
+   * shown; if it's clearly wrong, makes it once more with the fix, on us, and
+   * shows the better of the two. A failed check never holds a result back.
+   */
+  async function runFinalCheck(it: Item) {
+    const first = it.url!;
+    let found: Analysis | null = null;
+    let result: Analysis | null = null;
+    let shown = first;
+    let fixed = false;
+    let remade = false;
+    try {
+      found = await lookOver(it, first);
+      result = found;
+      if (found?.problems.length) learn(it, "auto_check", { problems: found.problems, faults: found.faults });
+      if (shouldRemake(found, it.kind) && canRemake(it)) {
+        update(it.id, { finalCheck: { state: "fixing", found: found!.problems }, stepStartedAt: Date.now() });
+        try {
+          const again = await remakeOnce(it, remakePrompt(basePrompt(it), found!, it.kind));
+          remade = true;
+          // The remake is on us: what it cost comes straight back.
+          logAutoRemake(it.id, creditsFor(again.usd), found!.problems[0]);
+          const second = await lookOver(it, again.url);
+          if (pickBest([found, second]) === 1) {
+            shown = again.url;
+            result = second;
+            fixed = true;
+          }
+        } catch {
+          // keep the first one; the promise still covers it
+        }
+      }
+    } catch {
+      // a check that fails never stops the result being shown
+    }
+    update(it.id, { status: "done", url: shown, finalCheck: { state: "done", found: found?.problems, fixed, remade, result } });
+  }
+
   /** Makes one picture for the takes step and waits for it. */
   async function makeTake(it: Item, modelId: string, prompt: string, video: boolean) {
     const res = await fetch("/api/generate", {
@@ -668,6 +804,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
         aspectRatio: it.aspectRatio,
         enhance: it.enhance !== false,
         purpose: video ? "keyframe" : undefined,
+        check: video ? undefined : true, // every take of a picture is checked
       }),
     });
     const data = await res.json().catch(() => ({}));
@@ -1445,9 +1582,12 @@ export default function Studio({ mode }: { mode: AppMode }) {
       if (it.status === "done" && !it.charged) {
         if (!it.free && mode === "live") logUsed(it.id, creditsFor(itemCost(it)), it.modelName);
         if (!it.design) learn(it, "made");
-        const check = mode === "live" && it.kind === "video" && Boolean(it.url) && !it.ad && !it.talk && !it.film && !it.script && !it.demo;
+        // Results that had the final check already have their check's result; older ones are checked now.
+        const fc = it.finalCheck?.state === "done" ? it.finalCheck : undefined;
+        const check = !fc && mode === "live" && it.kind === "video" && Boolean(it.url) && !it.ad && !it.talk && !it.film && !it.script && !it.demo;
         update(it.id, { charged: true, promise: undefined, promiseCheck: check ? "running" : undefined });
         if (check) autoCheck(it);
+        if (fc) afterFinalCheck(it, fc.result ?? null);
         if (it.ad?.check?.faultsLeft?.length) adPromise(it);
         if (it.script?.check?.problems.length) scriptPromise(it);
       } else if (it.status === "failed" && !it.promise) {
@@ -1471,6 +1611,29 @@ export default function Studio({ mode }: { mode: AppMode }) {
     const found = withSpeech(a, speech);
     if (found?.problems.length) learn(it, "auto_check", { problems: found.problems, faults: found.faults });
     applyPromise(it, found, rootOf(it.id), true);
+  }
+
+  /**
+   * What happens after the final check, once the result is shown. A video still
+   * clearly wrong is covered by the promise. A picture still clearly wrong gets
+   * an offer to fix it in the chat, with its price, and nothing more.
+   */
+  function afterFinalCheck(it: Item, a: Analysis | null) {
+    if (!a?.problems.length) return;
+    const thread = rootOf(it.id);
+    if (it.kind === "video") {
+      applyPromise(it, a, thread);
+      return;
+    }
+    if (!a.serious || a.technical) return;
+    const note = a.fix || a.problems.join(" ");
+    const how = suggestFixMode(note);
+    say(thread, it.id, {
+      text: "Our checker still spotted something in this one. Want me to fix it?",
+      problems: a.problems,
+      offers: [{ label: "🔧 Fix it", cost: fixCost(it, how), act: { type: "fix", note, how } }],
+      state: "open",
+    });
   }
 
   /**
@@ -4047,6 +4210,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
         {selected.enhanceNote && <p className="enhance-note">💡 {selected.enhanceNote}</p>}
         {selected.status === "done" && selected.takes?.best && <p className="muted small">🎯 {takesNote(selected.kind, selected.takes)}</p>}
         {selected.promiseCheck === "running" && <p className="muted small promise-note">🔍 Checking it for clear faults…</p>}
+        {selected.status === "done" && checkedNote(selected.finalCheck) && <p className="muted small">✅ {checkedNote(selected.finalCheck)}</p>}
         {selected.promise && <p className="promise-note">🛡️ {selected.promise.note}</p>}
         {selected.status === "done" && selected.url && !selected.design && (
           <p className="rate-row muted small">
@@ -4784,6 +4948,26 @@ function PendingTile({ item }: { item: Item }) {
       </div>
     );
   }
+  if (item.finalCheck && item.finalCheck.state !== "done") {
+    const fixing = item.finalCheck.state === "fixing";
+    const view = progressView({
+      phase: "working",
+      elapsedSec: (now - (item.stepStartedAt ?? now)) / 1000,
+      typicalSec: fixing ? typicalSeconds(item) + (item.kind === "video" ? 45 : 10) : item.kind === "video" ? 45 : 10,
+      step: 1,
+      steps: 1,
+      stepLabel: fixing ? "Fixing something our checker spotted" : "Final check",
+    });
+    return (
+      <div className="tile-state">
+        <span className="progress-label">{view.label}</span>
+        <div className="progress" role="progressbar" aria-valuenow={Math.round(view.percent)} aria-valuemin={0} aria-valuemax={100}>
+          <div className="progress-fill" style={{ width: `${view.percent}%` }} />
+        </div>
+        <span className="muted small">{view.timeLeft}</span>
+      </div>
+    );
+  }
   const silentNeedsSound = item.kind === "video" && item.wantSound && !getModel(item.modelId)?.audio;
   // A video's checked first picture is its own step, before the video.
   const pre = item.kind === "video" && item.takes ? 1 : 0;
@@ -4868,6 +5052,40 @@ function suggestFixMode(note: string): FixMode {
   )
     ? "remake"
     : "edit";
+}
+
+/** The free checks, done by the browser: the shape, and a video's length. Problems in plain words. */
+async function freeChecks(it: Item, url: string): Promise<string[]> {
+  const video = it.kind === "video" ? await probeVideo(url) : null;
+  const info = video ?? (it.kind === "image" ? await probeImage(url) : null);
+  if (!info) return [];
+  const out: string[] = [];
+  // The shape is only checked when the model offers the shape asked for, and isn't following the person's own picture.
+  const m = getModel(it.jobModelId ?? it.modelId);
+  const ownPicture = Boolean(it.sourceUrl) && !it.takes?.best;
+  const shape = m?.aspectRatios.includes(it.aspectRatio) && !ownPicture ? shapeProblem(info.width, info.height, it.aspectRatio) : null;
+  if (shape) out.push(shape);
+  const length = video ? lengthProblem(video.seconds, it.duration) : null;
+  if (length) out.push(length);
+  return out;
+}
+
+/** A picture's size, read by the browser. Null if it can't be read. */
+function probeImage(url: string): Promise<{ width: number; height: number } | null> {
+  if (typeof Image === "undefined" || !url || url.startsWith("data:")) return Promise.resolve(null);
+  return new Promise((ok) => {
+    const img = new Image();
+    const t = setTimeout(() => ok(null), 20000);
+    img.onload = () => {
+      clearTimeout(t);
+      ok(img.naturalWidth > 0 ? { width: img.naturalWidth, height: img.naturalHeight } : null);
+    };
+    img.onerror = () => {
+      clearTimeout(t);
+      ok(null);
+    };
+    img.src = url;
+  });
 }
 
 /** Listens for a voice saying words in a finished video. A failed listen counts as no speech. */
