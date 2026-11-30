@@ -50,6 +50,7 @@ function joinLessons(a?: string[], b?: unknown): string[] | undefined {
 import { BRAND_LOGO, BRAND_LOGO_SIZE, BRAND_MARK as BRAND_MARK_FILE, BRAND_NAME, COPYRIGHT_NOTICE, FILM_NAME, LOGO_HAS_NAME } from "@/lib/appBrand";
 import FilmSet, { draftFromJob } from "./FilmSet";
 import ScriptToVideo from "./ScriptToVideo";
+import PostPack from "./PostPack";
 import { buildScript } from "./scriptRunner";
 import { buildMinutes, captionsFile, newScriptJob, SCRIPT_NAME, scriptCost, scriptSeconds, type ScriptJob } from "@/lib/script";
 import { buildFilm, changeShot, freshFilm, type FilmJob } from "./filmRunner";
@@ -4094,6 +4095,12 @@ export default function Studio({ mode }: { mode: AppMode }) {
             Delete
           </button>
         </div>
+        {selected.status === "done" && selected.url && (selected.kind === "image" || selected.kind === "video") && (
+          <PostPack
+            item={{ id: selected.id, kind: selected.kind, url: selected.url, prompt: selected.enhancedPrompt || selected.prompt, hasAudio: selected.hasAudio, voiced: Boolean(selected.ad || selected.script || selected.talk) }}
+            mode={mode}
+          />
+        )}
         {reAsking && (
           <div className="recreate-ask">
             <p>

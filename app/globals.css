@@ -1572,3 +1572,31 @@ select.text-input { appearance: auto; }
 .brain-list { list-style: none; padding: 0; margin: 0 0 10px; display: grid; gap: 6px; }
 .brain-list li { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px; font-size: 14px; }
 .brain-list li .link-btn { margin-left: auto; }
+/* One post becomes ten */
+.postpack-closed { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 12px; }
+.postpack {
+  display: grid; gap: 12px; margin-top: 14px; padding: 14px; border-radius: var(--radius-sm);
+  border: 1px solid var(--line-strong); background: rgba(255,255,255,0.03);
+}
+.postpack p { margin: 0; }
+.postpack-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.postpack-head h4 { margin: 0; font-size: 16px; }
+.postpack-head-actions { display: flex; gap: 8px; }
+.btn-small { padding: 6px 10px; font-size: 12px; }
+.postpack-places { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 6px 14px; }
+.postpack-place, .postpack-option { display: flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer; }
+.postpack-place .muted { margin-left: auto; }
+.postpack-option { align-items: flex-start; }
+.postpack-option input { margin-top: 3px; }
+.postpack-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; align-items: start; }
+.postpack-card { min-width: 0; display: grid; gap: 8px; padding: 8px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel-solid); }
+.postpack-frame {
+  max-width: 100%; display: grid; place-items: center; overflow: hidden;
+  border-radius: 8px; background: rgba(255,255,255,0.04); margin: 0 auto;
+}
+.postpack-frame img, .postpack-frame video { width: 100%; height: 100%; object-fit: contain; display: block; }
+.postpack-card-body { display: grid; gap: 4px; }
+.postpack-card-body .btn { justify-self: start; }
+.postpack-warn { color: var(--warn); }
+.postpack-words summary { cursor: pointer; color: var(--muted); }
+.postpack-words p { white-space: pre-wrap; margin: 6px 0; padding: 8px; border-radius: 8px; background: rgba(255,255,255,0.04); }
