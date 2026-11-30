@@ -24,7 +24,7 @@ export async function POST(req: Request) {
     if (!s.ok) return NextResponse.json({ error: `This line can't be used: "${text.slice(0, 80)}". ${s.reason ?? ""}`.trim(), blocked: true }, { status: 422 });
   }
   const look = String(body.look ?? "").slice(0, 400);
-  const brand = String(body.brand ?? "").slice(0, 400);
+  const brand = String(body.brand ?? "").slice(0, 900);
   const star = String(body.star ?? "").slice(0, 200);
   const rules = () => ({ title: "", look: "", music: "", beats: lines.map((text) => ({ text, visual: ruleVisual(text), search: ruleSearch(text) })) });
 
