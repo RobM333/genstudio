@@ -1583,7 +1583,7 @@ select.text-input { appearance: auto; }
 .postpack-head h4 { margin: 0; font-size: 16px; }
 .postpack-head-actions { display: flex; gap: 8px; }
 .btn-small { padding: 6px 10px; font-size: 12px; }
-.postpack-places { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 6px 14px; }
+.postpack-places { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 8px; }
 .postpack-place, .postpack-option { display: flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer; }
 .postpack-place .muted { margin-left: auto; }
 .postpack-option { align-items: flex-start; }
@@ -1614,3 +1614,10 @@ select.text-input { appearance: auto; }
 .everysize-picked { display: flex; flex-direction: column; gap: 14px; margin-top: 16px; }
 .everysize-source { display: flex; align-items: flex-end; gap: 12px; }
 .everysize-source img, .everysize-source video { max-width: 260px; max-height: 260px; border-radius: 12px; display: block; }
+.postpack-place-text { display: flex; flex-direction: column; gap: 1px; }
+.postpack-places .postpack-place { align-items: flex-start; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; }
+.postpack-places .postpack-place input { margin-top: 3px; }
+.postpack-about { display: flex; flex-direction: column; gap: 6px; margin: 10px 0; }
+.postpack-about textarea { width: 100%; resize: vertical; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line-strong); background: rgba(255,255,255,0.03); color: var(--text); font: inherit; font-size: 14px; }
+.postpack-words-head { margin-top: 4px; font-weight: 600; }
+.postpack-caption { display: flex; flex-direction: column; gap: 6px; margin: 12px 0 4px; }
