@@ -4,7 +4,7 @@
 // It can also ask up to two questions that would make the video better.
 // About a tenth of a cent per call; simple rules when the AI can't be reached.
 
-import { brandLine, type BrandInfo } from "./brand";
+import { brandLine, brandVoiceLine, type BrandInfo } from "./brand";
 
 export type Direction = { name: string; why: string; prompt: string; seconds: number; shape: "16:9" | "9:16" | "1:1" };
 export type DirectorReply = { read: string; questions: string[]; directions: Direction[] };
@@ -14,6 +14,7 @@ const SHAPES = ["16:9", "9:16", "1:1"] as const;
 
 export function directorInstructions(kind: "image" | "video", brand?: BrandInfo): string {
   const b = brandLine(brand);
+  const v = brandVoiceLine(brand);
   const video = kind === "video";
   return `You are an award-winning creative director for short social ${video ? "videos" : "pictures"} made with AI generators. A creator or marketer gives you a rough idea.
 1. "read": one short sentence, in plain words, saying what you think they want and who it is for.
@@ -24,7 +25,7 @@ export function directorInstructions(kind: "image" | "video", brand?: BrandInfo)
    - "prompt": the full ${video ? "video" : "picture"} prompt, 60 to 120 words, keeping everything the user asked for. State the shot type and lens (for example "35mm medium shot"), the camera position${video ? " and one clear camera move" : ""}, what is in the foreground and background and which way each person or object faces, where the light comes from and its colour, the colour palette${video ? ", the pacing, the one main action in order, and the final frame (what we end on)" : ""}. Anything that breaks, spills or changes stays that way. ${video ? "If a direction needs more than one moment, describe the shots in order with timings and pick a length to fit." : ""}
    ${video ? "" : "- A picture is ONE frame from ONE camera position: never write cuts, a second shot, a sequence or things happening one after another.\n   "}${video ? `- "seconds": one of ${DIRECTOR_LENGTHS.join(", ")}. 5 for one simple moment, 10 for a moment with a reveal, 15 to 30 only when several shots are needed.` : `- "seconds": 0.`}
    - "shape": "9:16" for TikTok, Reels and Shorts, "1:1" for the Instagram feed, "16:9" for YouTube and websites. Pick what suits the direction.
-Rules: no real people, celebrities, brands, teams, jersey numbers or logos unless the user owns them (describe people generically). No words or captions inside the picture unless the user asked for them, spelled exactly. Adults only. No nudity, gore or violence.${b ? `\nThe user's brand kit: ${b}. Use its colours and style in every direction.` : ""}
+Rules: no real people, celebrities, brands, teams, jersey numbers or logos unless the user owns them (describe people generically). No words or captions inside the picture unless the user asked for them, spelled exactly. Adults only. No nudity, gore or violence.${b ? `\nThe user's brand kit: ${b}. Use its colours and style in every direction.` : ""}${v ? `\nAbout the brand: ${v}.` : ""}
 Reply with JSON only: {"read":"...","questions":["..."],"directions":[{"name":"...","why":"...","prompt":"...","seconds":5,"shape":"9:16"}]}`;
 }
 

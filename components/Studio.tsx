@@ -17,6 +17,7 @@ import { OwnVoiceOptions } from "./VoiceOptions";
 import { isOwnVoice } from "@/lib/elevenlabs";
 import BrandKit, { brandInfo, hasBrand, KIT_PICTURES, loadBrand, saveBrand, type Brand } from "./BrandKit";
 import { brandLine, colorName } from "@/lib/brand";
+import { addNote, EMPTY_BRAIN, noteChange, rememberWish, skipTaste, tasteByCode, type TasteCode } from "@/lib/brandbrain";
 import type { Direction, DirectorReply } from "@/lib/director";
 import type { Idea } from "@/lib/ideas";
 import { AdaptBox, IdeasBox } from "./IdeaHelpers";
@@ -121,7 +122,9 @@ type ChatAct =
   | { type: "shape"; aspectRatio: AspectRatio }
   | { type: "talk"; text: string }
   | { type: "film"; note: string; shot?: number } // remake one shot of a film (or all of it) with a change
-  | { type: "filmEdit" }; // open the film in Film Set
+  | { type: "filmEdit" } // open the film in Film Set
+  | { type: "remember"; taste: TasteCode } // Brand brain: remember a change asked for again and again
+  | { type: "brainSkip"; taste: TasteCode }; // ...or don't offer it again
 type ChatOffer = { label: string; cost: number; act: ChatAct; free?: boolean };
 type ChatMsg = {
   id: string;
@@ -285,7 +288,9 @@ export default function Studio({ mode }: { mode: AppMode }) {
   const [cardEdit, setCardEdit] = useState<{ itemId: string; headline: string; tagline: string; website: string } | null>(null);
   const [cardPreview, setCardPreview] = useState<string | null>(null);
   const cardEditPicture = cardEdit ? items.find((x) => x.id === cardEdit.itemId)?.ad?.cardPicture : undefined;
-  const cardEditColors = cardEdit ? items.find((x) => x.id === cardEdit.itemId)?.ad?.brief.brand?.colors : undefined;
+  const cardEditBrand = cardEdit ? items.find((x) => x.id === cardEdit.itemId)?.ad?.brief.brand : undefined;
+  const cardEditColors = cardEditBrand?.colors;
+  const cardEditFont = cardEditBrand?.font;
   useEffect(() => {
     if (!cardEdit || !cardEditPicture) {
       setCardPreview(null);
@@ -293,7 +298,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
     }
     let live = true;
     const t = setTimeout(() => {
-      drawCardText(cardEditPicture, { headline: cardEdit.headline, tagline: cardEdit.tagline, website: cardEdit.website }, cardEditColors)
+      drawCardText(cardEditPicture, { headline: cardEdit.headline, tagline: cardEdit.tagline, website: cardEdit.website }, cardEditColors, cardEditFont)
         .then((c) => live && setCardPreview(c.toDataURL("image/jpeg", 0.8)))
         .catch(() => live && setCardPreview(null));
     }, 300);
@@ -1056,7 +1061,9 @@ export default function Studio({ mode }: { mode: AppMode }) {
 
   function adBriefNow(): AdBrief {
     const use = adRefs();
-    return { ...brief, refKinds: use.map((r) => r.kind), refNames: use.map((r) => (r.kind === "character" ? (r.name ?? "") : "")), brand: brandOn ? brandInfo(brand) : undefined };
+    // Brand brain: with no audience typed, the brand's own audience is used.
+    const audience = brief.audience.trim() || (brandOn ? (brand.audience?.trim() ?? "") : "");
+    return { ...brief, audience, refKinds: use.map((r) => r.kind), refNames: use.map((r) => (r.kind === "character" ? (r.name ?? "") : "")), brand: brandOn ? brandInfo(brand) : undefined };
   }
 
   /** Reads the user's product page: fills in the brief and offers its pictures (free, no AI). */
@@ -2388,6 +2395,30 @@ export default function Studio({ mode }: { mode: AppMode }) {
     if (!up) say(rootOf(it.id), it.id, { text: "Sorry it missed. Tell me what's off and I'll fix it, or tap 🔍 Find what's wrong and I'll look for you." });
   }
 
+  /**
+   * Brand brain: notes the kind of change asked for (brighter, warmer, simpler...). When the same kind comes up on a
+   * second result, offers to remember it for everything. Free, and nothing is remembered without a yes.
+   */
+  function brainNotice(it: Item, thread: string, note: string) {
+    if (!hasBrand(brand) && !brand.brain) return;
+    const r = noteChange(brand.brain ?? EMPTY_BRAIN, note, rootOf(it.id));
+    const t = r.offer ? tasteByCode(r.offer) : undefined;
+    setBrand((b) => ({ ...b, brain: r.brain }));
+    if (!t || (t.videoOnly && it.kind !== "video")) return;
+    setTimeout(
+      () =>
+        say(thread, it.id, {
+          text: `🧠 You've asked for ${t.label} more than once. Want your Brand brain to remember it, so every new picture and video starts that way?`,
+          offers: [
+            { label: "🧠 Remember this", cost: 0, free: true, act: { type: "remember", taste: t.code } },
+            { label: "Don't ask again", cost: 0, free: true, act: { type: "brainSkip", taste: t.code } },
+          ],
+          state: "open",
+        }),
+      400,
+    );
+  }
+
   function say(thread: string, itemId: string, msg: Partial<ChatMsg> & { text: string }): string {
     const id = crypto.randomUUID();
     setChat((prev) => [...prev, { id, thread, itemId, from: "ai", at: Date.now(), ...msg }]);
@@ -2568,6 +2599,22 @@ export default function Studio({ mode }: { mode: AppMode }) {
     setChat((prev) => [...prev, { id: crypto.randomUUID(), thread, itemId: it.id, from: "you", text, at: Date.now() }]);
     setChatText("");
     const reply = (msg: Partial<ChatMsg> & { text: string }) => say(thread, it.id, msg);
+    // Brand brain: "remember: always on a wooden table" saves a standing wish (free), from any result.
+    const wish = rememberWish(text);
+    if (wish) {
+      if (!wish.ok) {
+        reply({ text: wish.reason ?? "I can't remember that." });
+        return;
+      }
+      setBrand((b) => ({ ...b, brain: addNote(b.brain ?? EMPTY_BRAIN, wish.note, "you") }));
+      if (!useBrand) setUseBrand(true);
+      reply({
+        text: `🧠 Remembered: “${wish.note}”. Your Brand brain adds it to every new picture, video and ad. You can see or remove it on the Brand kit page.${
+          it.status === "done" && !it.talk && !it.script ? " To change this one too, tell me the change." : ""
+        }`,
+      });
+      return;
+    }
     if (it.status === "pending") {
       reply({ text: "I'm still making this one. Ask me again once it's ready, or press ＋ New to start something else." });
       return;
@@ -2767,8 +2814,22 @@ export default function Studio({ mode }: { mode: AppMode }) {
       patchMsg(msg.id, { state: "done" });
       return;
     }
+    if (a.type === "remember" || a.type === "brainSkip") {
+      // Brand brain: free, and only ever on the user's yes.
+      const t = tasteByCode(a.taste);
+      setBrand((b) => ({ ...b, brain: a.type === "remember" ? addNote(b.brain ?? EMPTY_BRAIN, t.note, "learned", a.taste) : skipTaste(b.brain ?? EMPTY_BRAIN, a.taste) }));
+      patchMsg(msg.id, { state: "done" });
+      say(msg.thread, it.id, {
+        text:
+          a.type === "remember"
+            ? `Remembered: ${t.note}. Your Brand brain adds it to everything you make from now on${useBrand ? "" : " when your brand kit is on"}. You can remove it on the Brand kit page.`
+            : "No problem, I won't ask about that again.",
+      });
+      return;
+    }
     if (offer.free) nextFree.current = true;
     if (a.type === "fix" || a.type === "ad") learn(it, msg.problems?.length ? "find" : "fix", { note: a.note, problems: msg.problems });
+    if (a.type === "fix" || a.type === "ad" || a.type === "film") brainNotice(it, msg.thread, a.note);
     if (a.type === "fix") err = fixItem(it, a.note, a.newPrompt, a.how);
     else if (a.type === "length") doLength(it, a.seconds);
     else if (a.type === "final") makeFinal(it);
@@ -2880,8 +2941,8 @@ export default function Studio({ mode }: { mode: AppMode }) {
             {m.offers && m.state === "open" && (
               <div className="chat-offers">
                 {m.offers.map((o, i) => (
-                  <button key={o.label} className={i === 0 ? "pill active" : "pill"} onClick={() => acceptOffer(m, o)} disabled={mode === "locked"}>
-                    {o.label} · {mode === "demo" || o.free ? "Free" : `est. ${formatCost(o.cost)}`}
+                  <button key={o.label} className={i === 0 ? "pill active" : "pill"} onClick={() => acceptOffer(m, o)} disabled={mode === "locked" && o.act.type !== "remember" && o.act.type !== "brainSkip"}>
+                    {o.act.type === "brainSkip" ? o.label : `${o.label} · ${mode === "demo" || o.free ? "Free" : `est. ${formatCost(o.cost)}`}`}
                   </button>
                 ))}
                 <button className="link-btn" onClick={() => patchMsg(m.id, { state: "cancelled" })}>

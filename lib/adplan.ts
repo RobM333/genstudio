@@ -35,7 +35,7 @@ export type AdPlan = {
   allowText?: boolean;
 };
 
-import { brandLine, type BrandInfo } from "./brand";
+import { brandLine, brandVoiceLine, type BrandInfo } from "./brand";
 import { isOwnVoice } from "./elevenlabs";
 
 export type AdBrief = { product: string; audience: string; seconds: number; tone: string; refKinds?: string[]; refNames?: string[]; brand?: BrandInfo; language?: string };
@@ -127,9 +127,11 @@ export function adPlanInstructions(brief: AdBrief): string {
     .join(" ");
   const allowText = wantsOnScreenText(`${brief.product} ${brief.audience}`);
   const brand = brandLine(brief.brand);
+  const talks = brandVoiceLine(brief.brand);
+  const music = brief.brand?.music;
   return `You are an award-winning ad creative director. Plan a ${brief.seconds}-second video ad.
 Tone: ${brief.tone}. ${refs}
-Language: write every "voice" line, every "text", and the end card "headline", "tagline" and "voice" in ${adLanguage(brief.language)}, natural for native speakers (keep a brand or product name as it is). Write everything else ("visual", "camera", "look", "music", "title", "concept") in English.${brand ? `\nThe brand kit: ${brand}. Use the brand colours in the look line (setting, props, light) and on the end card, follow the brand style, and use the brand name on the end card.` : ""}
+Language: write every "voice" line, every "text", and the end card "headline", "tagline" and "voice" in ${adLanguage(brief.language)}, natural for native speakers (keep a brand or product name as it is). Write everything else ("visual", "camera", "look", "music", "title", "concept") in English.${brand ? `\nThe brand kit: ${brand}. Use the brand colours in the look line (setting, props, light) and on the end card, follow the brand style, and use the brand name on the end card.` : ""}${talks ? `\nHow the brand speaks: ${talks}. Write every "voice" line, "text" and the end card words that way.` : ""}${music ? `\nThe brand's music feel: ${music}. Base "music" on it.` : ""}
 Write exactly ${n} scenes of ${SCENE_SECONDS} seconds each, then an end card of ${card} seconds.
 Rules:
 - Open with a hook in scene 1 (a striking moment, a problem the audience feels, or a surprising visual). Show the product in use, the benefit, then the payoff. The end card has the product name and a short call to action.
@@ -245,7 +247,7 @@ export function adPlanWithRules(brief: AdBrief): AdPlan {
     title: `${name} ad`,
     concept: `A short ${brief.tone.toLowerCase()} ad that shows a problem ${who} know well, then ${product} as the simple answer.`,
     look: `${product} looks the same in every scene; same person, same outfit; warm natural colours; bright modern home setting`,
-    music: brief.tone === "Energetic" ? "upbeat electronic pop instrumental, punchy drums, fast tempo" : brief.tone === "Premium" ? "minimal cinematic piano and strings, slow tempo" : "warm acoustic guitar and light percussion, medium tempo",
+    music: brief.brand?.music ? `${brief.brand.music}, instrumental, no vocals` : brief.tone === "Energetic" ? "upbeat electronic pop instrumental, punchy drums, fast tempo" : brief.tone === "Premium" ? "minimal cinematic piano and strings, slow tempo" : "warm acoustic guitar and light percussion, medium tempo",
     voice: brief.tone === "Energetic" ? "Aria" : DEFAULT_VOICE,
     scenes,
     endCard: { headline: name, tagline: "Try it today", voice: `${name}. Try it today.` },

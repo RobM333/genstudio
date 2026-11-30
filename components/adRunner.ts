@@ -9,6 +9,7 @@
 // Progress is saved on the item, so a closed page carries on where it stopped.
 
 import { cardLines, contentBox, coverCrop, inkFor } from "@/lib/endcard";
+import { FONT_CSS, type BrandFont } from "@/lib/brand";
 import { finishReference } from "@/components/ReferencesBox";
 import { endCardPrompt, endCardSeconds, frameLead, lineSeconds, maxRedos, nativeTalk, SCENE_SECONDS, sceneVideoCost, scenePrompt, speaksOnScreen, talkScenePrompt, withoutDialogue, type AdBrief, type AdPlan } from "@/lib/adplan";
 import type { Analysis } from "@/lib/analyze";
@@ -272,7 +273,8 @@ async function cardImage(job: AdJob, aspectRatio: string): Promise<string> {
 export type CardWords = { headline: string; tagline?: string; website?: string };
 
 /** The end card picture with its words typed on, as a canvas (also used for the free preview in Edit end card). */
-export async function drawCardText(url: string, words: CardWords, colors: string[] = []): Promise<HTMLCanvasElement> {
+export async function drawCardText(url: string, words: CardWords, colors: string[] = [], brandFont?: BrandFont): Promise<HTMLCanvasElement> {
+  const face = FONT_CSS[brandFont ?? "modern"] ?? FONT_CSS.modern;
   const img = new Image();
   img.crossOrigin = "anonymous";
   await new Promise<void>((ok, bad) => {
@@ -281,7 +283,7 @@ export async function drawCardText(url: string, words: CardWords, colors: string
     img.src = url;
   });
   try {
-    await document.fonts?.load('800 40px "Inter Tight"');
+    await document.fonts?.load(`${face.weight ?? 800} 40px ${face.family.split(",")[0]}`);
   } catch {
     // the fallback sans-serif font is used
   }
@@ -305,12 +307,14 @@ export async function drawCardText(url: string, words: CardWords, colors: string
   const inset = box.w < sw || box.h < sh ? 1 : 0;
   const src = coverCrop({ x: (box.x + inset) * k, y: (box.y + inset) * (h / sh), w: (box.w - inset * 2) * k, h: (box.h - inset * 2) * (h / sh) }, w, h);
   ctx.drawImage(img, src.x, src.y, src.w, src.h, 0, 0, w, h);
-  const font = (size: number, weight: number) => `${weight} ${size}px "Inter Tight", ui-sans-serif, system-ui, sans-serif`;
+  // The Brand brain's lettering choice; one-weight fonts keep their own weight.
+  const font = (size: number, weight: number) => `${face.weight ?? weight} ${size}px ${face.family}`;
   const measure = (t: string, size: number, weight: number) => {
     ctx.font = font(size, weight);
     return ctx.measureText(t).width;
   };
-  const lines = cardLines(w, h, words, measure);
+  const shown = face.upper ? { ...words, headline: words.headline.toUpperCase(), tagline: words.tagline?.toUpperCase() } : words;
+  const lines = cardLines(w, h, shown, measure);
   const last = lines[lines.length - 1];
   // A soft dark fade behind the words keeps them readable on any background.
   const fade = ctx.createLinearGradient(0, 0, 0, Math.min(h, (last?.y ?? 0) + h * 0.12));
@@ -349,9 +353,9 @@ export async function drawCardText(url: string, words: CardWords, colors: string
 }
 
 /** Types the words onto the card picture and uploads it through the usual picture safety check. */
-export async function withCardText(url: string, words: CardWords, colors: string[] = []): Promise<string> {
+export async function withCardText(url: string, words: CardWords, colors: string[] = [], brandFont?: BrandFont): Promise<string> {
   if (typeof document === "undefined") return url;
-  const c = await drawCardText(url, words, colors);
+  const c = await drawCardText(url, words, colors, brandFont);
   const blob = await new Promise<Blob | null>((ok) => c.toBlob(ok, "image/jpeg", 0.92));
   if (!blob) throw new Error("We couldn't finish the end card. Please try again.");
   const form = new FormData();
@@ -574,7 +578,7 @@ export async function buildAd(
         save(job);
       }
       step("Writing the end card words", "fal-ai/nano-banana");
-      job.cardImage = await withCardText(job.cardPicture, words, job.brief.brand?.colors);
+      job.cardImage = await withCardText(job.cardPicture, words, job.brief.brand?.colors, job.brief.brand?.font);
     }
     step("Finishing the end card", "fal-ai/ltxv-13b-098-distilled/image-to-video");
     job.cardClip = await cardClip(job, cardSecs);
