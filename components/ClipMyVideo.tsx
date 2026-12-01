@@ -43,7 +43,11 @@ export const CLIPS_NAME = "Clip My Video";
 const KEY = "toastyfly.clips.v1";
 const VIDEO_TYPES = ["video/mp4", "video/quicktime", "video/webm"];
 
-type ClipState = { status: "making" | "done" | "failed" | "stopped"; step?: string; url?: string; error?: string };
+// parts: what each finished step made, so a clip that stopped (page closed, or a failure) carries on from there and nothing is paid twice.
+type ClipState = { status: "making" | "done" | "failed" | "stopped"; step?: string; url?: string; error?: string; n?: number; total?: number; parts?: { cut?: string; sized?: string } };
+
+/** About how long one step of one clip takes, in seconds (from the first real tests). */
+const STEP_SECONDS = 40;
 type Job = {
   name: string;
   sourceUrl: string;
@@ -69,7 +73,7 @@ function load(): Job | null {
     const j = JSON.parse(localStorage.getItem(KEY) ?? "null") as Job | null;
     if (!j || !j.sourceUrl || !Array.isArray(j.moments) || j.sourceUrl.startsWith("blob:")) return null;
     // A clip that was being made when the page closed can be made again.
-    for (const id of Object.keys(j.clips ?? {})) if (j.clips[id].status === "making") j.clips[id] = { status: "stopped" };
+    for (const id of Object.keys(j.clips ?? {})) if (j.clips[id].status === "making") j.clips[id] = { status: "stopped", parts: j.clips[id].parts };
     return j;
   } catch {
     return null;
@@ -176,7 +180,7 @@ async function whoIsWhere(url: string, at: number): Promise<ViewBox | null> {
     const put = await fetch(up.uploadUrl, { method: "PUT", body: frame, headers: { "Content-Type": "image/jpeg" } });
     if (!put.ok) return null;
     const prompt = "One frame from a talking video (a podcast, vlog or interview). Everyone talking must stay in view: every person's whole head and face.";
-    const r = await fetch("/api/postpack", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url: up.fileUrl, prompt, kind: "video" }) });
+    const r = await fetch("/api/postpack", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url: up.fileUrl, prompt, kind: "video", find: "people" }) });
     let data = (await r.json().catch(() => ({}))) as { status?: string; requestId?: string; look?: { box: ViewBox } | null };
     const started = Date.now();
     while (data.status !== "COMPLETED" && data.requestId && Date.now() - started < 90000) {
@@ -230,6 +234,25 @@ export default function ClipMyVideo({
   const player = useRef<HTMLVideoElement>(null);
   const stopAt = useRef(0);
   const jobRef = useRef<Job | null>(null);
+
+  // Closing or refreshing the page pauses the work, so the browser asks first while anything is running.
+  const running = !!busy || Object.values(job?.clips ?? {}).some((c) => c.status === "making");
+  useEffect(() => {
+    if (!running) return;
+    const warn = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [running]);
+  const [busySince, setBusySince] = useState(0);
+  const [, tick] = useState(0);
+  useEffect(() => {
+    if (!running) return;
+    const t = setInterval(() => tick((n) => n + 1), 1000);
+    return () => clearInterval(t);
+  }, [running]);
 
   useEffect(() => {
     const j = load();
@@ -286,7 +309,8 @@ export default function ClipMyVideo({
           setBusy("Getting your video ready…");
           heard = await tool({ tool: "script-trim", url: up.url, at: 0, seconds }, TRIM_MODEL.id);
         }
-        setBusy(`Listening to your video… (about ${Math.max(1, Math.round(seconds / 600))} min)`);
+        setBusySince(Date.now());
+        setBusy(`Listening to your video…`);
         segs = await listen(heard, seconds, lang);
       }
       if (segs.length < 2) throw new Error("We couldn't hear enough talking in this video to pick moments. Clip My Video works best with people talking, like a podcast, vlog or talk.");
@@ -329,15 +353,21 @@ export default function ClipMyVideo({
     const format = j.format ?? "tall";
     const size = CLIP_FORMATS[format];
     const whole = j.fit === "whole" || (j.fit === "auto" && j.decided === "whole");
+    const total = 1 + (format !== "original" ? 1 : 0) + (j.captions ? 1 : 0);
+    const parts = { ...(jobRef.current?.clips[m.id]?.parts ?? {}) };
+    let n = 0;
+    const step = (label: string) => setClip(m.id, { status: "making", step: label, n: n++, total, parts: { ...parts } });
     try {
-      setClip(m.id, { status: "making", step: "Cutting out the moment" });
-      let url = await tool({ tool: "script-trim", url: j.sourceUrl, at: m.start, seconds: secs }, TRIM_MODEL.id);
+      step("Cutting out the moment");
+      let url = parts.cut ?? (await tool({ tool: "script-trim", url: j.sourceUrl, at: m.start, seconds: secs }, TRIM_MODEL.id));
+      parts.cut = url;
       if (format !== "original") {
-        setClip(m.id, { status: "making", step: `Making it ${size.hint}` });
-        url = await tool({ tool: "resize-video", url, width: size.w, height: size.h, seconds: secs, position: whole ? "whole" : undefined }, RESIZE_VIDEO_MODEL.id);
+        step(`Making it ${size.hint}`);
+        url = parts.sized ?? (await tool({ tool: "resize-video", url, width: size.w, height: size.h, seconds: secs, position: whole ? "whole" : undefined }, RESIZE_VIDEO_MODEL.id));
+        parts.sized = url;
       }
       if (j.captions) {
-        setClip(m.id, { status: "making", step: "Adding captions" });
+        step("Adding captions");
         // Tall and 4:5 posts have app buttons over the bottom, so their captions sit just under the middle.
         const tallish = format === "tall" || format === "portrait" || (format === "original" && (j.srcH ?? 0) > (j.srcW ?? 0));
         url = await tool({ tool: "captions", videoUrl: url, seconds: secs, position: tallish ? "tall" : undefined, language: j.language }, CAPTIONS_MODEL.id);
@@ -345,7 +375,7 @@ export default function ClipMyVideo({
       setClip(m.id, { status: "done", url });
       onSaved({ url, title: m.title, seconds: secs });
     } catch (e) {
-      setClip(m.id, { status: "failed", error: e instanceof Error ? e.message : "Something went wrong." });
+      setClip(m.id, { status: "failed", error: e instanceof Error ? e.message : "Something went wrong.", parts });
     }
   }
 
@@ -460,6 +490,12 @@ export default function ClipMyVideo({
             <div className="progress-fill" style={{ width: `${Math.round(progress * 100)}%` }} />
           </div>
         )}
+        {busy.startsWith("Listening") && busySince > 0 && (
+          <div className="progress clips-progress">
+            <div className="progress-fill" style={{ width: `${Math.min(95, Math.round(((Date.now() - busySince) / 1000 / listenSeconds(fileSecs || 600)) * 100))}%` }} />
+          </div>
+        )}
+        {busy && <KeepOpen what="Finding the moments" left={busy.startsWith("Listening") && busySince ? Math.max(10, listenSeconds(fileSecs || 600) - (Date.now() - busySince) / 1000) : 0} />}
         {file && !busy && <p className="muted small">This listens to the whole video and picks about {momentCount(fileSecs || 600)} moments. Making the clips is priced next, once you&apos;ve picked them.</p>}
         {error && <p className="notice warn">{error}</p>}
       </div>
@@ -488,6 +524,12 @@ export default function ClipMyVideo({
           : job.decided === "whole"
             ? "Auto checked: a crop would cut people off, so the whole picture shows, with bars."
             : "Auto checks who's in the picture first (about 1 cent a look). It fills the frame only if nobody gets cut off; otherwise the whole picture shows, with bars.";
+  const runningClips = Object.values(job.clips).filter((c) => c.status === "making");
+  const stepsAll = runningClips.reduce((a, c) => a + (c.total ?? 3), 0);
+  const stepsDone = runningClips.reduce((a, c) => a + (c.n ?? 0), 0);
+  const batchDone = stepsAll ? Math.max(0.03, stepsDone / stepsAll) : 0;
+  const batchLeft = Math.max(20, ((stepsAll - stepsDone) * STEP_SECONDS) / 2);
+  const stopped = job.moments.filter((m) => job.clips[m.id]?.status === "stopped");
   const toggle = (id: string) => patch((j) => ({ ...j, picked: j.picked.includes(id) ? j.picked.filter((x) => x !== id) : [...j.picked, id] }));
 
   async function copy(m: Moment) {
@@ -649,6 +691,22 @@ export default function ClipMyVideo({
         </div>
       </div>
 
+      {making && (
+        <div className="clips-running">
+          <div className="progress clips-progress">
+            <div className="progress-fill" style={{ width: `${Math.round(batchDone * 100)}%` }} />
+          </div>
+          <KeepOpen what="Making your clips" left={batchLeft} />
+        </div>
+      )}
+      {!making && stopped.length > 0 && (
+        <div className="notice warn">
+          {stopped.length === 1 ? "A clip" : `${stopped.length} clips`} paused because the page was closed or refreshed. Steps already done are kept and won&apos;t be paid for again.{" "}
+          <button className="btn btn-small" onClick={() => make(stopped.map((m) => m.id))}>
+            Carry on making {stopped.length === 1 ? "it" : "them"}
+          </button>
+        </div>
+      )}
       <div className="generate-bar">
         <button className="generate" onClick={() => make(toMake.map((m) => m.id))} disabled={!toMake.length || mode === "locked"}>
           <span className="generate-label">{making ? "Making your clips…" : toMake.length ? `✂️ Make ${toMake.length} clip${toMake.length === 1 ? "" : "s"}` : picked.length ? "✓ Your clips are made" : "Tick the moments you want"}</span>
@@ -692,5 +750,21 @@ function FitPills({ fit, onFit, disabled }: { fit: ClipFit; onFit: (f: ClipFit) 
         </button>
       ))}
     </div>
+  );
+}
+
+/** About how long listening to a video takes, in seconds (a 5-minute video took about a minute). */
+function listenSeconds(videoSeconds: number): number {
+  return Math.max(45, Math.round(videoSeconds / 5));
+}
+
+/** While work runs in this page: what's happening, about how long is left, and to keep the page open. */
+function KeepOpen({ what, left }: { what: string; left: number }) {
+  const mins = Math.round(left / 60);
+  return (
+    <p className="clips-keep small">
+      ⏳ <strong>{what}</strong>
+      {left > 0 ? ` · about ${mins >= 1 ? `${mins} min` : "under a minute"} left` : ""}. This takes a few minutes. Please keep this page open (you can use other tabs). If it&apos;s closed or refreshed, the work pauses, and you can carry on from where it stopped.
+    </p>
   );
 }

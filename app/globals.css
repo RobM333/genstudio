@@ -1632,6 +1632,8 @@ select.text-input { appearance: auto; }
 .clips-mark { position: absolute; top: 2px; height: 8px; min-width: 6px; padding: 0; border: 0; border-radius: 4px; background: var(--line-strong); cursor: pointer; z-index: 2; }
 .clips-mark.on { background: var(--cyan); }
 .clips-scrub-times { display: flex; justify-content: space-between; }
+.clips-running { margin: 10px 0; }
+.clips-keep { margin: 8px 0 0; padding: 10px 12px; border-radius: 10px; background: var(--panel-2); line-height: 1.5; }
 .clips-list { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .clip-card { padding: 14px 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel-solid); }
 .clip-card.on { border-color: var(--cyan); }
