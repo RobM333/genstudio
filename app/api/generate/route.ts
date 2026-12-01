@@ -10,6 +10,7 @@ import { lessonKind } from "@/lib/learn";
 import { lessonsFor } from "@/lib/learnStore";
 import { payForStep } from "@/lib/accounts/current";
 import { generateUsd } from "@/lib/accounts/credits";
+import { CHECK_PICTURE_USD, checksPicture } from "@/lib/quality";
 import { SCENE_AVOID } from "@/lib/adplan";
 import { submitWithBackups } from "@/lib/backups";
 
@@ -18,7 +19,7 @@ export const dynamic = "force-dynamic";
 const MAX_PROMPT = 2000;
 
 export async function POST(req: Request) {
-  let body: { modelId?: string; prompt?: string; aspectRatio?: string; duration?: number; sourceUrl?: string; sound?: boolean; enhance?: boolean; purpose?: string; scale?: number; refs?: { url?: string; kind?: string; token?: string; name?: string }[]; productUrl?: string; productToken?: string; lessons?: boolean; sameScene?: boolean; noText?: boolean };
+  let body: { modelId?: string; prompt?: string; aspectRatio?: string; duration?: number; sourceUrl?: string; sound?: boolean; enhance?: boolean; purpose?: string; scale?: number; refs?: { url?: string; kind?: string; token?: string; name?: string }[]; productUrl?: string; productToken?: string; lessons?: boolean; sameScene?: boolean; noText?: boolean; check?: boolean };
   try {
     body = await req.json();
   } catch {
@@ -135,7 +136,9 @@ export async function POST(req: Request) {
   if (body.noText === true && model.kind === "video") avoid = [avoid, SCENE_AVOID].filter(Boolean).join(", ").slice(0, 400);
 
   // With accounts on, the credits for this step come off the person's balance first.
-  const pay = await payForStep(req, generateUsd(model, duration, body.sound !== false), duration ? `${model.name}, ${duration}s` : model.name);
+  // A new picture made straight from words is looked over before it's shown (lib/finalcheck.ts), so the check is part of its price.
+  const checked = body.check === true && refs.length === 0 && checksPicture(model);
+  const pay = await payForStep(req, generateUsd(model, duration, body.sound !== false) + (checked ? CHECK_PICTURE_USD : 0), duration ? `${model.name}, ${duration}s` : model.name);
   if (pay.error) return pay.error;
 
   try {

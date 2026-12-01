@@ -51,6 +51,8 @@ export type Pack = {
   places: PlaceId[];
   allowFill: boolean;
   captions: boolean;
+  /** The person brings their own caption: no post words are written. */
+  ownWords?: boolean;
   estimate: [number, number];
   look?: { box: Box; words: PostWords | null } | null;
   frameUrl?: string;
@@ -238,7 +240,8 @@ export async function runPack(pack: Pack, save: (p: Pack) => void, opts: Opts): 
         lookAt = "";
       }
     }
-    put({ look: lookAt ? await quickLook(lookAt, p.prompt, p.kind) : null });
+    const look = lookAt ? await quickLook(lookAt, p.prompt, p.kind) : null;
+    put({ look: look && p.ownWords ? { ...look, words: null } : look });
   }
   // Without a look, the main subject is taken to be the middle of the picture.
   const box = p.look?.box ?? cleanBox(undefined);

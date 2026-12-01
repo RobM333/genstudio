@@ -41,6 +41,29 @@ export const PLACES: Place[] = [
   { id: "pinterest", name: "Pinterest", w: 1000, h: 1500, maxSeconds: 300, tall: false, tip: "Pinterest, +, then Pin." },
 ];
 
+/** A size everyone shares: one checkbox (and one file) covers every place that uses it. */
+export type SizeGroup = { key: string; label: string; w: number; h: number; places: PlaceId[] };
+
+/** The name of a shape, e.g. "Tall 9:16". */
+export function shapeLabel(w: number, h: number): string {
+  const r = w / h;
+  if (Math.abs(r - 9 / 16) < 0.02) return "Tall 9:16";
+  if (Math.abs(r - 4 / 5) < 0.02) return "Portrait 4:5";
+  if (Math.abs(r - 16 / 9) < 0.02) return "Wide 16:9";
+  if (Math.abs(r - 1) < 0.02) return "Square 1:1";
+  if (Math.abs(r - 2 / 3) < 0.02) return "Pin 2:3";
+  return `${w}×${h}`;
+}
+
+/** The places grouped by size, in the order they first appear. */
+export const SIZE_GROUPS: SizeGroup[] = PLACES.reduce<SizeGroup[]>((out, p) => {
+  const key = `${p.w}x${p.h}`;
+  const g = out.find((x) => x.key === key);
+  if (g) g.places.push(p.id);
+  else out.push({ key, label: shapeLabel(p.w, p.h), w: p.w, h: p.h, places: [p.id] });
+  return out;
+}, []);
+
 export function getPlace(id: string): Place | undefined {
   return PLACES.find((p) => p.id === id);
 }

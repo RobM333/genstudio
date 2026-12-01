@@ -5,7 +5,7 @@ import type { AppMode } from "@/lib/config";
 import { COST_NOTE } from "@/lib/models";
 import { languageFromLocale } from "@/lib/adplan";
 import { formatRange } from "@/lib/script";
-import { canFillVideo, fileName, getPlace, packCost, packFiles, PLACES, postText, type PlaceId } from "@/lib/postpack";
+import { canFillVideo, fileName, getPlace, packCost, packFiles, PLACES, postText, shapeLabel, SIZE_GROUPS, type PlaceId } from "@/lib/postpack";
 import { probeVideo } from "./scriptCheck";
 import { loadPacks, newPack, probeImage, renderPicture, runPack, savePack, type Pack, type PackVersion } from "./postPackRunner";
 
@@ -25,6 +25,8 @@ export default function PostPack({ item, mode, startOpen = false }: { item: Post
   const [allowFill, setAllowFill] = useState(true);
   const [captions, setCaptions] = useState(false);
   const [error, setError] = useState("");
+  const [about, setAbout] = useState("");
+  const [ownWords, setOwnWords] = useState(false);
   const running = useRef<string | null>(null);
 
   // A pack already made (or half made) for this post comes back when it's opened again.
@@ -36,6 +38,8 @@ export default function PostPack({ item, mode, startOpen = false }: { item: Post
     setSizeFailed(false);
     setError("");
     setCaptions(Boolean(item.voiced));
+    setAbout("");
+    setOwnWords(false);
   }, [item.id, item.voiced, startOpen]);
 
   // The post's own size (and length) is read in the browser, for free, to price the versions.
@@ -94,10 +98,11 @@ export default function PostPack({ item, mode, startOpen = false }: { item: Post
       srcH: size.h,
       srcSeconds: size.seconds,
       hasAudio: Boolean(item.hasAudio),
-      prompt: item.prompt,
+      prompt: !ownWords && about.trim() ? `${about.trim()}${item.prompt ? `\n(${item.prompt})` : ""}`.slice(0, 2000) : item.prompt,
       places,
       allowFill: allowFill && fillPossible,
       captions: item.kind === "video" && captions,
+      ownWords,
       estimate: cost,
     });
     setPack(p);
@@ -141,19 +146,44 @@ export default function PostPack({ item, mode, startOpen = false }: { item: Post
           )}
         </div>
         <p className="muted small">
-          Pick where you&apos;ll post it. Each version comes out at that place&apos;s exact size{item.kind === "video" ? " and length" : ""}, with the people, product and words kept in view, and the words to post with it.
+          Pick the sizes you need. Each one comes out at that exact size{item.kind === "video" ? " and length" : ""}, with the people, product and words kept in view. Apps that use the same size share one file.
         </p>
         <div className="postpack-places">
-          {PLACES.map((p) => (
-            <label key={p.id} className="postpack-place">
-              <input type="checkbox" checked={places.includes(p.id)} onChange={(e) => setPlaces((cur) => (e.target.checked ? PLACES.map((x) => x.id).filter((id) => id === p.id || cur.includes(id)) : cur.filter((id) => id !== p.id)))} />
-              <span>{p.name}</span>
-              <span className="muted small">
-                {p.w}×{p.h}
-              </span>
-            </label>
-          ))}
+          {SIZE_GROUPS.map((g) => {
+            const on = g.places.every((id) => places.includes(id));
+            return (
+              <label key={g.key} className="postpack-place">
+                <input type="checkbox" checked={on} onChange={(e) => setPlaces((cur) => PLACES.map((x) => x.id).filter((id) => (g.places.includes(id) ? e.target.checked : cur.includes(id))))} />
+                <span className="postpack-place-text">
+                  <strong>{g.label}</strong>
+                  <span className="muted small">{g.places.map((id) => getPlace(id)?.name).join(", ")}</span>
+                </span>
+                <span className="muted small">
+                  {g.w}×{g.h}
+                </span>
+              </label>
+            );
+          })}
         </div>
+        <div className="postpack-caption" role="radiogroup" aria-label="Caption">
+          <span className="small">
+            <strong>Caption</strong>
+          </span>
+          <label className="postpack-option">
+            <input type="radio" name={`cap-${item.id}`} checked={!ownWords} onChange={() => setOwnWords(false)} />
+            <span>Write a caption for me (with hashtags, made to fit each app)</span>
+          </label>
+          <label className="postpack-option">
+            <input type="radio" name={`cap-${item.id}`} checked={ownWords} onChange={() => setOwnWords(true)} />
+            <span>I&apos;ll use my own caption</span>
+          </label>
+        </div>
+        {!ownWords && (
+          <label className="postpack-about">
+            <span className="small">What&apos;s the post about? (optional, helps write the caption)</span>
+            <textarea rows={2} maxLength={500} value={about} onChange={(e) => setAbout(e.target.value)} placeholder="e.g. Our new summer menu is out. Book a table this weekend." />
+          </label>
+        )}
         {fillPossible && (
           <label className="postpack-option">
             <input type="checkbox" checked={allowFill && fillPossible} disabled={!fillPossible} onChange={(e) => setAllowFill(e.target.checked)} />
@@ -171,13 +201,13 @@ export default function PostPack({ item, mode, startOpen = false }: { item: Post
         {sizeFailed && <p className="error small">Couldn&apos;t read this {item.kind}&apos;s size. Try again in a moment.</p>}
         <button className="generate" onClick={make} disabled={!cost || places.length === 0 || mode === "locked"}>
           <span>
-            Make {places.length} version{places.length === 1 ? "" : "s"}
+            Make {files.length} {item.kind === "video" ? "version" : "size"}{files.length === 1 ? "" : "s"}
           </span>
           <span className="generate-cost">{cost ? price(cost) : "…"}</span>
         </button>
         {cost && (
           <p className="muted small">
-            The price is for all {places.length} place{places.length === 1 ? "" : "s"} together, not each. {places.length} place{places.length === 1 ? " needs" : "s need"} {files.length} file{files.length === 1 ? "" : "s"}, because places with the same size share one.{" "}
+            The price is for all {files.length} size{files.length === 1 ? "" : "s"} together, not each, covering {places.length} app{places.length === 1 ? "" : "s"}.{" "}
             {mode !== "demo" && cost[1] > cost[0] + 0.01 ? (allowFill && fillPossible ? `The low end is if every version can be cropped; the high end is if AI has to fill in the edges for every new shape. ` : `The high end allows for a version being made again if it comes out wrong. `) : ""}
             {COST_NOTE}
           </p>
@@ -276,7 +306,8 @@ function VersionCard({ pack, v }: { pack: Pack; v: PackVersion }) {
         )}
       </div>
       <div className="postpack-card-body">
-        <strong className="small">{names.join(" · ")}</strong>
+        <strong className="small">{shapeLabel(v.w, v.h)}</strong>
+        <span className="small">For {names.join(", ")}</span>
         <span className="muted small">
           {v.w}×{v.h}
           {v.seconds ? `, ${Math.round(v.seconds)}s` : ""}
@@ -289,10 +320,11 @@ function VersionCard({ pack, v }: { pack: Pack; v: PackVersion }) {
             Download
           </button>
         )}
+        {pack.look?.words && <span className="small postpack-words-head">Post words</span>}
         {pack.look?.words &&
-          v.places.map((id) => (
-            <details key={id} className="postpack-words">
-              <summary className="small">Words for {getPlace(id)?.name}</summary>
+          v.places.map((id, i) => (
+            <details key={id} className="postpack-words" open={i === 0}>
+              <summary className="small">For {getPlace(id)?.name}</summary>
               <p className="small">{postText(id, pack.look?.words)}</p>
               <button className="btn btn-small" onClick={() => copy(id)}>
                 {copied === id ? "Copied" : "Copy"}
