@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
-import { checkedNote, lengthProblem, remakePrompt, shapeProblem, shouldRemake, withTechnical } from "../lib/finalcheck";
+import { checkedNote, lengthProblem, quotedWords, remakePrompt, shapeProblem, shouldRemake, trustText, withTechnical } from "../lib/finalcheck";
 import { checksPicture, extraCost, jobCost } from "../lib/quality";
 import { estimateCost, getModel } from "../lib/models";
-import type { Analysis } from "../lib/analyze";
+import { parseAnalysis, type Analysis } from "../lib/analyze";
 
 const m = (id: string) => getModel(id)!;
 
@@ -38,10 +38,32 @@ assert.ok(shouldRemake(garbled, "video"));
 assert.ok(shouldRemake(garbled, "image"));
 assert.ok(shouldRemake(hands, "image"));
 assert.ok(!shouldRemake(hands, "video"), "a video remake costs more, so only clear faults");
+// From the real test (1 Dec 2026): "serious" alone isn't enough for a remake.
+const piano: Analysis = { problems: ["The image only shows one pair of hands (from one person) playing the piano, not two hands from two separate people."], fix: "", prompt: "", serious: true, faults: [] };
+assert.ok(!shouldRemake(piano, "image"));
+assert.ok(shouldRemake({ ...piano, problems: ["The left hand has six fingers."] }, "image"));
+assert.ok(shouldRemake({ ...piano, problems: ["The woman's face is distorted."] }, "image"));
 assert.ok(!shouldRemake(small, "image"));
 assert.ok(!shouldRemake(null, "image"));
 assert.ok(!shouldRemake(v, "video"), "the same model would repeat a length problem");
 assert.ok(!shouldRemake(withTechnical(garbled, ["It came out in the wrong shape (1024×1024, not 9:16)."], "image"), "image"));
+
+// Words: trust what the checker itself read.
+assert.deepEqual(quotedWords('A sign that reads "FRESH CROISSANTS $3" and “OPEN”'), ["FRESH CROISSANTS $3", "OPEN"]);
+const croissant: Analysis = { problems: ['The word "CROISSANTS" is misspelled as "CROISSANTS".', "The light is flat."], fix: "Fix the spelling.", prompt: "", serious: true, faults: ["garbled_text"], seen: "FRESH\nCROISSANTS\n$3" };
+const trusted = trustText(croissant, 'A bakery sign that reads "FRESH CROISSANTS $3"')!;
+assert.deepEqual(trusted.problems, ["The light is flat."]);
+assert.deepEqual(trusted.faults, []);
+assert.ok(!shouldRemake(trusted, "image"));
+const banner: Analysis = { problems: ["The balloons look flat."], fix: "", prompt: "", serious: false, faults: [], seen: "GRAND OPENING" };
+const missingWord = trustText(banner, 'A banner that says "GRAND OPENING SATURDAY"')!;
+assert.deepEqual(missingWord.faults, ["garbled_text"]);
+assert.match(missingWord.problems[0], /should read "GRAND OPENING SATURDAY"/);
+assert.ok(shouldRemake(missingWord, "image"));
+assert.equal(trustText(banner, 'A banner that says "GRAND OPENING SATURDAY"', "video"), banner, "video readings are too rough to add faults");
+const unread = { ...banner, seen: undefined };
+assert.equal(trustText(unread, 'A banner that says "X"'), unread, "nothing read, nothing changed");
+assert.equal(trustText(croissant, "no quotes here"), croissant);
 
 // The remake's words.
 assert.equal(remakePrompt("a sale sign", garbled, "video"), "Better prompt");
@@ -64,5 +86,9 @@ assert.ok(!checksPicture(m("fal-ai/kling-video/v2.5-turbo/pro/text-to-video")));
 assert.ok(Math.abs(extraCost(m("fal-ai/nano-banana")) - 0.01) < 1e-9);
 assert.ok(Math.abs(jobCost(m("fal-ai/nano-banana")) - (estimateCost(m("fal-ai/nano-banana")) + 0.01)) < 1e-9);
 assert.equal(extraCost(m("fal-ai/flux/schnell")), 0);
+
+// A clean answer with no improved prompt is still a clean check, not a failed one.
+assert.deepEqual(parseAnalysis('{"problems": [], "seen_text": "", "faults": [], "serious": false}')?.problems, []);
+assert.equal(parseAnalysis('{"fix": ""}'), null);
 
 console.log("finalcheck tests passed");
