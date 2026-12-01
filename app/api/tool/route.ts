@@ -10,6 +10,7 @@ import { toolUsd } from "@/lib/accounts/credits";
 import { CAPTIONS_MODEL, CARD_MOTION_MODEL, FILL_IMAGE_MODEL, FILL_VIDEO_MODEL, RESIZE_VIDEO_MODEL, COMPOSE_MODEL, isFalMediaUrl, isStockVideoUrl, MERGE_AUDIO_MODEL, TRIM_MODEL, LOUDNORM_MODEL, TRANSCRIBE_MODEL, LAST_FRAME_MODEL, MERGE_VIDEOS_MODEL, MUSIC_MODEL, NATIVE_TALK_MODELS, TALK_VIDEO_MODEL, VOICE_MODEL, type ModelInfo } from "@/lib/models";
 import { submitWithBackups } from "@/lib/backups";
 import { MAX_BEATS } from "@/lib/script";
+import { MAX_LONG_SECONDS } from "@/lib/clips";
 
 export const dynamic = "force-dynamic";
 
@@ -33,6 +34,7 @@ export const dynamic = "force-dynamic";
 // - script-mix: the whole video, its voice track, music repeated under it, and the sound of the person's own clips they kept
 // - captions: burns captions into the finished video
 // - transcribe: hears the person's own recording, with the time of every word
+// Clip my video (lib/clips.ts) uses transcribe, script-trim, resize-video and captions.
 // One post becomes ten (lib/postpack.ts):
 // - frame: one frame from the middle of a video, for the quick look
 // - resize-video: crops a video from the middle to an exact size
@@ -198,11 +200,12 @@ export async function POST(req: Request) {
       // Each shot is cut to its line's length first (stock videos come straight from Pexels or Pixabay),
       // and the mixed video is cut to the script's length, since the music bed can run past the end.
       const url = String(body.url ?? "");
-      const secs = Math.max(0.5, Math.min(3600, Number(body.seconds) || 5));
+      // Clip my video cuts moments from videos up to 90 minutes long (and copies a whole MOV to MP4 so it can be heard).
+      const secs = Math.max(0.5, Math.min(MAX_LONG_SECONDS, Number(body.seconds) || 5));
       if (!url) return bad();
       modelId = TRIM_MODEL.id;
       // "at" starts the cut later (Make every size cuts a video in two halves to change its frame rate).
-      const start = Math.max(0, Math.min(3600, Number((body as { at?: unknown }).at) || 0));
+      const start = Math.max(0, Math.min(MAX_LONG_SECONDS, Number((body as { at?: unknown }).at) || 0));
       input = { video_url: url, start_time: Math.round(start * 100) / 100, duration: Math.round(secs * 100) / 100 };
       stockUrls.push(url);
       demoUrl = url;
@@ -305,7 +308,8 @@ export async function POST(req: Request) {
       const h = evenPx(body.height);
       if (!url || !w || !h) return bad();
       modelId = RESIZE_VIDEO_MODEL.id;
-      input = { video_url: url, width: w, height: h, mode: "crop", crf: 20 };
+      // "whole" (Clip my video) keeps the whole picture with bars above and below instead of cutting the sides.
+      input = { video_url: url, width: w, height: h, mode: body.position === "whole" ? "pad" : "crop", crf: 20 };
       allUrls.push(url);
       scriptSeconds = Math.max(1, Math.min(3600, Number(body.seconds) || 10));
       demoUrl = url;
@@ -404,7 +408,8 @@ export async function POST(req: Request) {
       modelId = TRANSCRIBE_MODEL.id;
       input = { audio_url: audioUrl, task: "transcribe", chunk_level: "word", language: captionLanguage(body.language) };
       allUrls.push(audioUrl);
-      scriptSeconds = Math.max(1, Math.min(3600, Number(body.seconds) || 60));
+      // Clip my video sends the whole long video (the transcriber takes MP4 and WebM as they are).
+      scriptSeconds = Math.max(1, Math.min(MAX_LONG_SECONDS, Number(body.seconds) || 60));
       break;
     }
     default:
