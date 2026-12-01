@@ -369,9 +369,9 @@ export function fileName(f: Pick<PackFile, "w" | "h" | "places">, kind: "image" 
 /** Clip My Video: only where the people's heads and faces are, so a crop never cuts anyone off. */
 export function peopleInstructions(): string {
   return `The picture is one frame from a talking video (a podcast, vlog, interview or talk).
-Find the smallest box that holds the whole head and face of every person in it who is part of the conversation (ignore people far in the background, objects, text and empty space). If nobody is in it, give the middle third: [0.33, 0.1, 0.67, 0.9].
+Find one bounding box that holds the whole head and face of every person in it who is part of the conversation (ignore people far in the background, objects, text and empty space). If nobody is in it, box the middle third of the picture.
 
-The box is four numbers: left edge, top edge, right edge, bottom edge, each a fraction of the picture's width or height from 0 to 1. For example one person in the middle is about [0.4, 0.1, 0.6, 0.6], and two people at a table, one on each side, is about [0.1, 0.15, 0.85, 0.6].
+Give the box as box_2d: [ymin, xmin, ymax, xmax], each from 0 to 1000 (fractions of the picture's height and width times 1000). For example one person in the middle is about [100, 400, 600, 600], and two people at a table, one on each side, is about [150, 100, 600, 850].
 
-Reply with JSON only: {"box": [left, top, right, bottom]}`;
+Reply with JSON only, exactly four numbers: {"box_2d": [ymin, xmin, ymax, xmax]}`;
 }

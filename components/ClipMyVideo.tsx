@@ -181,7 +181,7 @@ async function whoIsWhere(url: string, at: number): Promise<ViewBox | null> {
     if (!put.ok) return null;
     const prompt = "One frame from a talking video (a podcast, vlog or interview). Everyone talking must stay in view: every person's whole head and face.";
     const r = await fetch("/api/postpack", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url: up.fileUrl, prompt, kind: "video", find: "people" }) });
-    let data = (await r.json().catch(() => ({}))) as { status?: string; requestId?: string; look?: { box: ViewBox } | null };
+    let data = (await r.json().catch(() => ({}))) as { status?: string; requestId?: string; look?: { box: ViewBox } | null; unread?: string };
     const started = Date.now();
     while (data.status !== "COMPLETED" && data.requestId && Date.now() - started < 90000) {
       await new Promise((ok) => setTimeout(ok, 2500));
@@ -189,7 +189,8 @@ async function whoIsWhere(url: string, at: number): Promise<ViewBox | null> {
       data = { ...(await r2.json().catch(() => ({}))), requestId: data.requestId };
       if (!r2.ok) return null;
     }
-    return data.status === "COMPLETED" && data.look?.box ? data.look.box : null;
+    // An answer we couldn't read counts as no look, so the whole picture is used (nobody gets cut off).
+    return data.status === "COMPLETED" && data.look?.box && !data.unread ? data.look.box : null;
   } catch {
     return null;
   }
