@@ -8,7 +8,7 @@ import { cleanFaults, type FaultCode } from "./promise";
 export const IMAGE_ANALYZER = "openrouter/router/vision";
 export const VIDEO_ANALYZER = "fal-ai/video-understanding";
 
-export type Analysis = { problems: string[]; fix: string; prompt: string; serious?: boolean; faults?: FaultCode[]; technical?: boolean };
+export type Analysis = { problems: string[]; fix: string; prompt: string; serious?: boolean; faults?: FaultCode[]; technical?: boolean; seen?: string };
 
 /** Speech-to-text, used to catch a voice talking in a video when nobody asked for speech (a fraction of a cent). */
 export const SPEECH_CHECKER = "fal-ai/whisper";
@@ -51,7 +51,9 @@ export function parseAnalysis(raw: string): Analysis | null {
       : [];
     const fix = typeof j.fix === "string" ? j.fix.trim().slice(0, 400) : "";
     const prompt = typeof j.prompt === "string" ? j.prompt.trim().slice(0, 1500) : "";
-    if (!prompt && problems.length === 0) return null;
+    // A clean result: the checker answered and found nothing. (Real test, 1 Dec 2026: a clean video came back with no
+    // improved prompt and was treated as a failed check.)
+    if (!prompt && problems.length === 0) return Array.isArray(j.problems) ? { problems: [], fix: "", prompt: "", serious: false, faults: [] } : null;
     // Checkers sometimes "see" garbled words where there are no letters at all. Without the letters it read, a
     // garbled-words finding is dropped, so nothing is remade or refunded over text that isn't there.
     const seen = typeof j.seen_text === "string" ? j.seen_text.replace(/[\s"'.,-]+/g, "") : "";
@@ -61,7 +63,8 @@ export function parseAnalysis(raw: string): Analysis | null {
     const faults = kept.length ? cleanFaults(j.faults).filter((f) => !(noLetters && f === "garbled_text")) : [];
     if (!prompt && kept.length === 0) return { problems: [], fix: "", prompt: "", serious: false, faults: [] };
     const droppedAll = kept.length === 0 && problems.length > 0;
-    return { problems: kept, fix: droppedAll ? "" : fix, prompt, serious: kept.length > 0 && (j.serious === true || faults.length > 0), faults };
+    const seenRaw = typeof j.seen_text === "string" ? j.seen_text.trim().slice(0, 300) : "";
+    return { problems: kept, fix: droppedAll ? "" : fix, prompt, serious: kept.length > 0 && (j.serious === true || faults.length > 0), faults, seen: seenRaw || undefined };
   } catch {
     return null;
   }

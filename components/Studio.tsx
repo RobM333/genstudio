@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ADD_SOUND_MODEL, animateModelFor, costRange, EDIT_IMAGE_MODEL, estimateCost, HD_IMAGE_MODEL, HD_VIDEO_MODEL, hdScaleFor, KEYFRAME_MODEL_ID, REFERENCE_IMAGE_MODEL, formatCost, COST_NOTE, getModel, MODELS, type AspectRatio, type MediaKind } from "@/lib/models";
 import { allClearlyWrong, CHECK_PICTURE_USD, checksPicture, extraCost, isNewImage, isTextToVideo, jobCost, pickBest, takesFor } from "@/lib/quality";
-import { checkedNote, lengthProblem, remakePrompt, shapeProblem, shouldRemake, withTechnical, type FinalCheck } from "@/lib/finalcheck";
+import { checkedNote, lengthProblem, remakePrompt, shapeProblem, shouldRemake, trustText, withTechnical, type FinalCheck } from "@/lib/finalcheck";
 import { probeVideo } from "./scriptCheck";
 import { autoAspectRatios, pickModel, type Quality } from "@/lib/router";
 import { brandValues, coverCrop, fillTemplate, sizeLabel, TEMPLATE_CATEGORIES, templateByName, templatesIn, TEMPLATES, type Template, type TemplateCategory, type TemplateSize } from "@/lib/templates";
@@ -704,7 +704,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
       listen ? speechCheck(url) : Promise.resolve(false),
       freeChecks(it, url),
     ]);
-    return withSpeech(withTechnical(a, tech, it.kind), speech);
+    return withSpeech(withTechnical(trustText(a, words, it.kind), tech, it.kind), speech);
   }
 
   /** The model that made the picture or video itself (not the sound added afterwards). */
@@ -1626,7 +1626,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
       applyPromise(it, a, thread);
       return;
     }
-    if (!a.serious || a.technical) return;
+    if (!shouldRemake(a, "image")) return; // only clear faults are worth a nudge
     const note = a.fix || a.problems.join(" ");
     const how = suggestFixMode(note);
     say(thread, it.id, {
