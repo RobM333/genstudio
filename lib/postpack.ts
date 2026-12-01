@@ -365,3 +365,13 @@ export function fileName(f: Pick<PackFile, "w" | "h" | "places">, kind: "image" 
   const who = f.places.length > 2 ? `${f.places[0]}-and-more` : f.places.join("-");
   return `toastyfly-${who}-${f.w}x${f.h}.${kind === "video" ? "mp4" : "jpg"}`;
 }
+
+/** Clip My Video: only where the people's heads and faces are, so a crop never cuts anyone off. */
+export function peopleInstructions(): string {
+  return `The picture is one frame from a talking video (a podcast, vlog, interview or talk).
+Find one bounding box that holds the whole head and face of every person in it who is part of the conversation (ignore people far in the background, objects, text and empty space). If nobody is in it, box the middle third of the picture.
+
+Give the box as box_2d: [ymin, xmin, ymax, xmax], each from 0 to 1000 (fractions of the picture's height and width times 1000). For example one person in the middle is about [100, 400, 600, 600], and two people at a table, one on each side, is about [150, 100, 600, 850].
+
+Reply with JSON only, exactly four numbers: {"box_2d": [ymin, xmin, ymax, xmax]}`;
+}

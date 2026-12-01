@@ -4,7 +4,7 @@ import { isFalMediaUrl } from "@/lib/models";
 import { checkPrompt } from "@/lib/safety";
 import { IMAGE_ANALYZER } from "@/lib/analyze";
 import { fal, submitCheck } from "@/lib/fal";
-import { lookInstructions, parseLook } from "@/lib/postpack";
+import { lookInstructions, parseLook, peopleInstructions } from "@/lib/postpack";
 
 export const dynamic = "force-dynamic";
 
@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
 // in view when the post is cropped to other shapes, and writes the words to
 // post with it. POST starts it, GET checks on it, like /api/analyze.
 export async function POST(req: Request) {
-  let body: { url?: string; prompt?: string; kind?: string };
+  let body: { url?: string; prompt?: string; kind?: string; find?: string };
   try {
     body = await req.json();
   } catch {
@@ -44,7 +44,7 @@ export async function POST(req: Request) {
   if (mode === "locked") return NextResponse.json({ error: "Real generation is switched off." }, { status: 403 });
   if (!isFalMediaUrl(url)) return NextResponse.json({ error: "Only results made in ToastyFly can be used." }, { status: 400 });
   try {
-    const { request_id } = await submitCheck(IMAGE_ANALYZER, { model: "google/gemini-2.5-flash", prompt: lookInstructions(prompt, kind), image_urls: [url] });
+    const { request_id } = await submitCheck(IMAGE_ANALYZER, { model: "google/gemini-2.5-flash", prompt: body.find === "people" ? peopleInstructions() : lookInstructions(prompt, kind), image_urls: [url] });
     return NextResponse.json({ status: "IN_QUEUE", requestId: request_id });
   } catch (err) {
     console.error("postpack look submit failed", err);

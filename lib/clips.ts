@@ -28,11 +28,54 @@ export const CLIP_LENGTHS: Record<ClipLength, { label: string; min: number; max:
   long: { label: "Long, 60 to 90 seconds", min: 60, max: 90, aim: 75 },
 };
 
-/** Fill the tall screen (the sides are cut) or show the whole picture with bars above and below. */
-export type ClipFit = "fill" | "whole";
+/**
+ * How the video sits in the new shape: "fill" crops the middle, "whole" shows the
+ * whole picture with bars, "auto" looks first and fills only if nobody gets cut off.
+ */
+export type ClipFit = "auto" | "fill" | "whole";
 
-/** The tall size every clip is made at (TikTok, Reels and Shorts all take it). */
-export const CLIP_SIZE = { w: 1080, h: 1920 };
+/** What the clips are for. Every clip in a batch comes out at the same shape. */
+export type ClipFormat = "tall" | "portrait" | "square" | "wide" | "original";
+export const CLIP_FORMATS: Record<ClipFormat, { label: string; hint: string; w: number; h: number }> = {
+  tall: { label: "TikTok, Reels, Shorts", hint: "tall 9:16", w: 1080, h: 1920 },
+  portrait: { label: "Instagram feed", hint: "4:5", w: 1080, h: 1350 },
+  square: { label: "Square post", hint: "1:1", w: 1080, h: 1080 },
+  wide: { label: "YouTube", hint: "wide 16:9", w: 1920, h: 1080 },
+  original: { label: "Keep as is", hint: "same shape as your video", w: 0, h: 0 },
+};
+
+/** The part of a frame that must stay in view (0-1), from the quick look. */
+export type ViewBox = { x0: number; y0: number; x1: number; y1: number };
+
+/**
+ * Auto fit, decided once for the whole batch so every clip matches: the middle
+ * crop is used only if it keeps everyone in every frame looked at; otherwise the
+ * whole picture with bars. No look (or the same shape) means no cut, so "fill".
+ */
+export function chooseFit(srcW: number, srcH: number, format: ClipFormat, boxes: (ViewBox | null)[]): "fill" | "whole" {
+  if (format === "original" || !srcW || !srcH) return "fill";
+  const { w, h } = CLIP_FORMATS[format];
+  const want = w / h;
+  const have = srcW / srcH;
+  if (Math.abs(want - have) < 0.02) return "fill";
+  if (boxes.some((b) => !b)) return "whole"; // couldn't look: never risk cutting people off
+  // The middle window of the new shape, as fractions of the frame.
+  const keepW = have > want ? want / have : 1;
+  const keepH = have > want ? 1 : have / want;
+  const x0 = (1 - keepW) / 2;
+  const y0 = (1 - keepH) / 2;
+  const slack = 0.02;
+  return boxes.every((b) => b!.x0 >= x0 - slack && b!.x1 <= x0 + keepW + slack && b!.y0 >= y0 - slack && b!.y1 <= y0 + keepH + slack) ? "fill" : "whole";
+}
+
+/** Whether the batch needs the quick look before its clips are made. */
+export function needsLook(fit: ClipFit, format: ClipFormat, srcW: number, srcH: number): boolean {
+  if (fit !== "auto" || format === "original" || !srcW || !srcH) return false;
+  const { w, h } = CLIP_FORMATS[format];
+  return Math.abs(w / h - srcW / srcH) >= 0.02;
+}
+export const LOOK_FRAMES = 3;
+export const LOOK_USD = 0.01;
 
 export type Word = { text: string; start: number; end: number };
 export type Segment = { start: number; end: number; text: string };
@@ -245,8 +288,11 @@ export function clipCost(seconds: number, captions: boolean): number {
   return unitPrice(TRIM_MODEL) + s * unitPrice(RESIZE_VIDEO_MODEL) + (captions ? Math.ceil(s / 60) * unitPrice(CAPTIONS_MODEL) : 0);
 }
 
-export function clipsCost(moments: Pick<Moment, "start" | "end">[], captions: boolean): [number, number] {
-  const low = moments.reduce((n, m) => n + clipCost(m.end - m.start, captions), 0);
+export function clipsCost(moments: Pick<Moment, "start" | "end">[], captions: boolean, opts: { look?: boolean; resize?: boolean } = {}): [number, number] {
+  const resize = opts.resize ?? true;
+  const low =
+    moments.reduce((n, m) => n + clipCost(m.end - m.start, captions) - (resize ? 0 : Math.max(1, m.end - m.start) * unitPrice(RESIZE_VIDEO_MODEL)), 0) +
+    (opts.look ? Math.min(LOOK_FRAMES, moments.length) * LOOK_USD : 0);
   return [low, Math.max(low * 1.5, low + 0.02)];
 }
 
