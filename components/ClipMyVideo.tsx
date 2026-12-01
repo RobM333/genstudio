@@ -6,8 +6,11 @@ import type { BrandInfo } from "@/lib/brand";
 import { AD_LANGUAGES } from "@/lib/adplan";
 import { formatRange } from "@/lib/script";
 import {
+  CLIP_FORMATS,
   CLIP_LENGTHS,
-  CLIP_SIZE,
+  chooseFit,
+  LOOK_FRAMES,
+  needsLook,
   clipMinutes,
   clipPostText,
   clipsCost,
@@ -21,7 +24,9 @@ import {
   timeLabel,
   wordsFrom,
   type ClipFit,
+  type ClipFormat,
   type ClipLength,
+  type ViewBox,
   type Moment,
   type Segment,
 } from "@/lib/clips";
@@ -45,6 +50,10 @@ type Job = {
   seconds: number;
   length: ClipLength;
   fit: ClipFit;
+  format?: ClipFormat; // older saved jobs were all tall
+  srcW?: number;
+  srcH?: number;
+  decided?: "fill" | "whole"; // auto fit, decided once so every clip in the batch matches
   captions: boolean;
   language: string;
   moments: Moment[];
@@ -114,6 +123,74 @@ async function listen(url: string, seconds: number, language: string): Promise<S
   throw new Error("Listening to your video took too long. Please try again.");
 }
 
+/** A video's width and height, read by the browser (free). */
+function videoSize(url: string): Promise<{ w: number; h: number }> {
+  return new Promise((ok) => {
+    const v = document.createElement("video");
+    const t = setTimeout(() => ok({ w: 0, h: 0 }), 15000);
+    v.preload = "metadata";
+    v.onloadedmetadata = () => (clearTimeout(t), ok({ w: v.videoWidth, h: v.videoHeight }));
+    v.onerror = () => (clearTimeout(t), ok({ w: 0, h: 0 }));
+    v.src = url;
+  });
+}
+
+/** One frame of the video as a small JPEG, grabbed in the browser (free). Null if the browser can't. */
+async function grabFrame(url: string, at: number): Promise<Blob | null> {
+  try {
+    const v = document.createElement("video");
+    v.crossOrigin = "anonymous";
+    v.muted = true;
+    v.preload = "auto";
+    v.src = url;
+    await new Promise<void>((ok, fail) => {
+      v.onloadeddata = () => ok();
+      v.onerror = () => fail(new Error("load"));
+      setTimeout(() => fail(new Error("load timeout")), 20000);
+    });
+    v.currentTime = at;
+    await new Promise<void>((ok, fail) => {
+      v.onseeked = () => ok();
+      setTimeout(() => fail(new Error("seek timeout")), 20000);
+    });
+    const scale = Math.min(1, 960 / Math.max(v.videoWidth, v.videoHeight));
+    const c = document.createElement("canvas");
+    c.width = Math.round(v.videoWidth * scale);
+    c.height = Math.round(v.videoHeight * scale);
+    c.getContext("2d")!.drawImage(v, 0, 0, c.width, c.height);
+    v.removeAttribute("src");
+    return await new Promise((ok) => c.toBlob((b) => ok(b), "image/jpeg", 0.85));
+  } catch {
+    return null;
+  }
+}
+
+/** Where the people are in one frame: uploads the frame (free) and takes the quick look (about a cent). */
+async function whoIsWhere(url: string, at: number): Promise<ViewBox | null> {
+  const frame = await grabFrame(url, at);
+  if (!frame) return null;
+  try {
+    const res = await fetch("/api/upload", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind: "picture", type: "image/jpeg", size: frame.size }) });
+    const up = await res.json().catch(() => ({}));
+    if (!res.ok || !up.uploadUrl) return null;
+    const put = await fetch(up.uploadUrl, { method: "PUT", body: frame, headers: { "Content-Type": "image/jpeg" } });
+    if (!put.ok) return null;
+    const prompt = "One frame from a talking video (a podcast, vlog or interview). Everyone talking must stay in view: every person's whole head and face.";
+    const r = await fetch("/api/postpack", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url: up.fileUrl, prompt, kind: "video" }) });
+    let data = (await r.json().catch(() => ({}))) as { status?: string; requestId?: string; look?: { box: ViewBox } | null };
+    const started = Date.now();
+    while (data.status !== "COMPLETED" && data.requestId && Date.now() - started < 90000) {
+      await new Promise((ok) => setTimeout(ok, 2500));
+      const r2 = await fetch(`/api/postpack?requestId=${encodeURIComponent(data.requestId)}`);
+      data = { ...(await r2.json().catch(() => ({}))), requestId: data.requestId };
+      if (!r2.ok) return null;
+    }
+    return data.status === "COMPLETED" && data.look?.box ? data.look.box : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Demo mode has no AI: sample moments spread through the video so the page can be tried. */
 function demoSegments(seconds: number): Segment[] {
   const lines = ["Here's the one mistake almost everyone makes.", "Nobody tells you this when you start.", "So what actually works?", "The secret is simpler than you think.", "I learned this the hard way.", "Let me show you exactly how."];
@@ -137,7 +214,8 @@ export default function ClipMyVideo({
   const [file, setFile] = useState<File | null>(null);
   const [fileSecs, setFileSecs] = useState(0);
   const [length, setLength] = useState<ClipLength>("medium");
-  const [fit, setFit] = useState<ClipFit>("fill");
+  const [fit, setFit] = useState<ClipFit>("auto");
+  const [format, setFormat] = useState<ClipFormat>("tall");
   const [captions, setCaptions] = useState(true);
   const [lang, setLang] = useState(language);
   const [busy, setBusy] = useState("");
@@ -225,7 +303,8 @@ export default function ClipMyVideo({
       }
       if (!moments.length) throw new Error(`We couldn't find whole moments of that length. Try ${length === "long" ? "Medium" : "Short"} clips.`);
       const best = [...moments].sort((a, b) => b.score - a.score).slice(0, 3).map((m) => m.id);
-      save({ name: file.name, sourceUrl: up.url, seconds, length, fit, captions, language: lang, moments, picked: best, clips: {}, by });
+      const size = preview ? await videoSize(preview) : { w: 0, h: 0 };
+      save({ name: file.name, sourceUrl: up.url, seconds, length, fit, format, srcW: size.w, srcH: size.h, captions, language: lang, moments, picked: best, clips: {}, by });
       setFile(null);
       if (preview) URL.revokeObjectURL(preview);
       setPreview("");
@@ -247,14 +326,21 @@ export default function ClipMyVideo({
 
   async function makeOne(m: Moment, j: Job) {
     const secs = Math.round((m.end - m.start) * 100) / 100;
+    const format = j.format ?? "tall";
+    const size = CLIP_FORMATS[format];
+    const whole = j.fit === "whole" || (j.fit === "auto" && j.decided === "whole");
     try {
       setClip(m.id, { status: "making", step: "Cutting out the moment" });
       let url = await tool({ tool: "script-trim", url: j.sourceUrl, at: m.start, seconds: secs }, TRIM_MODEL.id);
-      setClip(m.id, { status: "making", step: "Making it tall for phones" });
-      url = await tool({ tool: "resize-video", url, width: CLIP_SIZE.w, height: CLIP_SIZE.h, seconds: secs, position: j.fit === "whole" ? "whole" : undefined }, RESIZE_VIDEO_MODEL.id);
+      if (format !== "original") {
+        setClip(m.id, { status: "making", step: `Making it ${size.hint}` });
+        url = await tool({ tool: "resize-video", url, width: size.w, height: size.h, seconds: secs, position: whole ? "whole" : undefined }, RESIZE_VIDEO_MODEL.id);
+      }
       if (j.captions) {
         setClip(m.id, { status: "making", step: "Adding captions" });
-        url = await tool({ tool: "captions", videoUrl: url, seconds: secs, position: "tall", language: j.language }, CAPTIONS_MODEL.id);
+        // Tall and 4:5 posts have app buttons over the bottom, so their captions sit just under the middle.
+        const tallish = format === "tall" || format === "portrait" || (format === "original" && (j.srcH ?? 0) > (j.srcW ?? 0));
+        url = await tool({ tool: "captions", videoUrl: url, seconds: secs, position: tallish ? "tall" : undefined, language: j.language }, CAPTIONS_MODEL.id);
       }
       setClip(m.id, { status: "done", url });
       onSaved({ url, title: m.title, seconds: secs });
@@ -267,10 +353,18 @@ export default function ClipMyVideo({
     const j = jobRef.current;
     if (!j) return;
     const list = j.moments.filter((m) => ids.includes(m.id));
+    // Auto fit: look at a few of the moments first, once for the batch, so nobody is cut off and every clip matches.
+    if (needsLook(j.fit, j.format ?? "tall", j.srcW ?? 0, j.srcH ?? 0) && !j.decided) {
+      for (const m of list) setClip(m.id, { status: "making", step: "Checking who's in the picture" });
+      const boxes = demo ? [{ x0: 0.1, y0: 0.15, x1: 0.9, y1: 0.85 }] : await Promise.all(list.slice(0, LOOK_FRAMES).map((m) => whoIsWhere(j.sourceUrl, (m.start + m.end) / 2)));
+      const decided = chooseFit(j.srcW ?? 0, j.srcH ?? 0, j.format ?? "tall", boxes);
+      patch((x) => ({ ...x, decided }));
+    }
+    const ready = jobRef.current ?? j;
     // Two at a time.
     let next = 0;
     const worker = async () => {
-      while (next < list.length) await makeOne(list[next++], j);
+      while (next < list.length) await makeOne(list[next++], ready);
     };
     await Promise.all([worker(), worker()]);
   }
@@ -287,7 +381,7 @@ export default function ClipMyVideo({
           <h1>
             One long video, <em>lots of short clips</em>
           </h1>
-          <p className="muted">Drop in a podcast, vlog, talk or webinar. We find the best moments, make each one tall for TikTok, Reels and Shorts, and add captions. You watch every moment and see the price before anything is made.</p>
+          <p className="muted">Drop in a podcast, vlog, talk or webinar. We find the best moments, make each one the right shape for where you'll post it, and add captions. You watch every moment and see the price before anything is made.</p>
         </div>
 
         <section className="g-step">
@@ -322,16 +416,21 @@ export default function ClipMyVideo({
               </button>
             ))}
           </div>
-          <div className="sub-label">Fit on a tall phone screen</div>
+          <div className="sub-label">What are the clips for?</div>
           <div className="pills">
-            <button className={fit === "fill" ? "pill active" : "pill"} onClick={() => setFit("fill")}>
-              Fill the screen (sides are cut)
-            </button>
-            <button className={fit === "whole" ? "pill active" : "pill"} onClick={() => setFit("whole")}>
-              Show the whole picture (bars above and below)
-            </button>
+            {(Object.keys(CLIP_FORMATS) as ClipFormat[]).map((f) => (
+              <button key={f} className={format === f ? "pill active" : "pill"} onClick={() => setFormat(f)}>
+                {CLIP_FORMATS[f].label} · {CLIP_FORMATS[f].hint}
+              </button>
+            ))}
           </div>
-          <p className="muted small g-hint">Fill the screen suits one person in the middle. Pick the whole picture for two people side by side, or slides.</p>
+          {format !== "original" && (
+            <>
+              <div className="sub-label">Fitting your video into that shape</div>
+              <FitPills fit={fit} onFit={setFit} />
+            </>
+          )}
+          <p className="muted small g-hint">Every clip comes out at the same shape. {FIT_HINT}</p>
           <div className="sub-label">Captions</div>
           <div className="pills">
             <button className={captions ? "pill active" : "pill"} onClick={() => setCaptions(true)}>
@@ -371,6 +470,24 @@ export default function ClipMyVideo({
   const picked = job.moments.filter((m) => job.picked.includes(m.id));
   const toMake = picked.filter((m) => job.clips[m.id]?.status !== "done" && job.clips[m.id]?.status !== "making");
   const making = Object.values(job.clips).some((c) => c.status === "making");
+  // Once a clip is made, the batch's shape and fit stay put so every clip matches.
+  const locked = Object.values(job.clips).some((c) => c.status === "done");
+  const jobFormat: ClipFormat = job.format ?? "tall";
+  const fmt = CLIP_FORMATS[jobFormat];
+  const sameShape = jobFormat === "original" || (!!job.srcW && !!job.srcH && Math.abs(fmt.w / fmt.h - job.srcW / job.srcH) < 0.02);
+  const shownWhole = jobFormat === "original" || job.fit === "whole" || (job.fit === "auto" && job.decided !== "fill");
+  const frameRatio = jobFormat === "original" ? (job.srcW && job.srcH ? `${job.srcW} / ${job.srcH}` : "16 / 9") : `${fmt.w} / ${fmt.h}`;
+  const fitNote = sameShape
+    ? "Your video is already this shape, so nothing is cut."
+    : job.fit === "fill"
+      ? "The middle fills the frame and the edges are cut."
+      : job.fit === "whole"
+        ? "The whole picture shows, with bars where it doesn't fill the frame."
+        : job.decided === "fill"
+          ? "Auto checked: everyone fits, so the middle fills the frame."
+          : job.decided === "whole"
+            ? "Auto checked: a crop would cut people off, so the whole picture shows, with bars."
+            : "Auto checks who's in the picture first (about 1 cent a look). It fills the frame only if nobody gets cut off; otherwise the whole picture shows, with bars.";
   const toggle = (id: string) => patch((j) => ({ ...j, picked: j.picked.includes(id) ? j.picked.filter((x) => x !== id) : [...j.picked, id] }));
 
   async function copy(m: Moment) {
@@ -398,7 +515,7 @@ export default function ClipMyVideo({
 
       <div className="clips-layout">
         <div className="clips-player">
-          <div className={job.fit === "whole" ? "clips-frame whole" : "clips-frame"}>
+          <div className={shownWhole ? "clips-frame whole" : "clips-frame"} style={{ aspectRatio: frameRatio }}>
             <video
               ref={player}
               src={job.sourceUrl}
@@ -446,18 +563,29 @@ export default function ClipMyVideo({
               <span>{timeLabel(job.seconds)}</span>
             </div>
           </div>
-          <p className="muted small">Drag the bar to move through your video. The coloured marks are the moments we found. This is how the clip sits on a phone. {job.fit === "whole" ? "The whole picture shows, with bars above and below." : "The middle fills the screen and the sides are cut."}</p>
-          <div className="pills">
-            <button className={job.fit === "fill" ? "pill active" : "pill"} onClick={() => patch((j) => ({ ...j, fit: "fill" }))} disabled={making}>
-              Fill the screen
-            </button>
-            <button className={job.fit === "whole" ? "pill active" : "pill"} onClick={() => patch((j) => ({ ...j, fit: "whole" }))} disabled={making}>
-              Whole picture
-            </button>
-            <button className={job.captions ? "pill active" : "pill"} onClick={() => patch((j) => ({ ...j, captions: !j.captions }))} disabled={making}>
-              {job.captions ? "✓ Captions" : "No captions"}
-            </button>
-          </div>
+          <p className="muted small">Drag the bar to move through your video. The coloured marks are the moments we found.</p>
+          <p className="muted small">
+            <strong>{CLIP_FORMATS[jobFormat].label}</strong> ({CLIP_FORMATS[jobFormat].hint}). {fitNote}
+          </p>
+          {locked ? (
+            <p className="muted small">Every clip in this batch is made the same way, so they match. To use another shape, press &quot;Clip a different video&quot; below.</p>
+          ) : (
+            <>
+              <div className="pills">
+                {(Object.keys(CLIP_FORMATS) as ClipFormat[]).map((f) => (
+                  <button key={f} className={jobFormat === f ? "pill active" : "pill"} onClick={() => patch((j) => ({ ...j, format: f, decided: undefined }))} disabled={making}>
+                    {CLIP_FORMATS[f].label}
+                  </button>
+                ))}
+              </div>
+              {jobFormat !== "original" && <FitPills fit={job.fit} onFit={(f) => patch((j) => ({ ...j, fit: f, decided: undefined }))} disabled={making} />}
+              <div className="pills">
+                <button className={job.captions ? "pill active" : "pill"} onClick={() => patch((j) => ({ ...j, captions: !j.captions }))} disabled={making}>
+                  {job.captions ? "✓ Captions" : "No captions"}
+                </button>
+              </div>
+            </>
+          )}
         </div>
 
         <div className="clips-list">
@@ -524,7 +652,7 @@ export default function ClipMyVideo({
       <div className="generate-bar">
         <button className="generate" onClick={() => make(toMake.map((m) => m.id))} disabled={!toMake.length || mode === "locked"}>
           <span className="generate-label">{making ? "Making your clips…" : toMake.length ? `✂️ Make ${toMake.length} clip${toMake.length === 1 ? "" : "s"}` : picked.length ? "✓ Your clips are made" : "Tick the moments you want"}</span>
-          <span className="generate-cost">{toMake.length ? `${price(clipsCost(toMake, job.captions))} total · about ${clipMinutes(toMake.length)} min` : ""}</span>
+          <span className="generate-cost">{toMake.length ? `${price(clipsCost(toMake, job.captions, { look: needsLook(job.fit, jobFormat, job.srcW ?? 0, job.srcH ?? 0) && !job.decided, resize: jobFormat !== "original" }))} total · about ${clipMinutes(toMake.length)} min` : ""}</span>
         </button>
       </div>
       <p className="muted small">Finished clips also go to your Gallery. Failed steps never use your credits.</p>
@@ -548,3 +676,21 @@ export default function ClipMyVideo({
   );
 }
 
+const FIT_HINT = "Auto looks at who's in the picture first and only fills the frame if nobody gets cut off.";
+
+function FitPills({ fit, onFit, disabled }: { fit: ClipFit; onFit: (f: ClipFit) => void; disabled?: boolean }) {
+  const opts: [ClipFit, string][] = [
+    ["auto", "Auto: keep everyone in view (recommended)"],
+    ["fill", "Fill the frame (edges are cut)"],
+    ["whole", "Whole picture (with bars)"],
+  ];
+  return (
+    <div className="pills">
+      {opts.map(([f, label]) => (
+        <button key={f} className={fit === f ? "pill active" : "pill"} onClick={() => onFit(f)} disabled={disabled}>
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+}
