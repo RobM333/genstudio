@@ -146,6 +146,8 @@ export default function ClipMyVideo({
   const [openPack, setOpenPack] = useState("");
   const [copied, setCopied] = useState("");
   const [sure, setSure] = useState(false);
+  const [pos, setPos] = useState(0); // where the main video is, for our own scrub bar
+  const [preview, setPreview] = useState(""); // the picked file, playable here before it's uploaded
   const fileRef = useRef<HTMLInputElement>(null);
   const player = useRef<HTMLVideoElement>(null);
   const stopAt = useRef(0);
@@ -180,9 +182,11 @@ export default function ClipMyVideo({
     if (f.size > MAX_LONG_BYTES) return setError("That video is over 2 GB. Please export it at 1080p or 720p and try again.");
     const local = URL.createObjectURL(f);
     const secs = (await mediaSeconds(local, "video")) ?? 0;
-    URL.revokeObjectURL(local);
-    if (secs && secs < MIN_LONG_SECONDS) return setError("That video is under a minute. Clip My Video is for longer videos, like a podcast, vlog or talk.");
-    if (secs > MAX_LONG_SECONDS) return setError("That video is over 90 minutes. Please cut it into parts first.");
+    const fail = (msg: string) => (URL.revokeObjectURL(local), setError(msg));
+    if (secs && secs < MIN_LONG_SECONDS) return fail("That video is under a minute. Clip My Video is for longer videos, like a podcast, vlog or talk.");
+    if (secs > MAX_LONG_SECONDS) return fail("That video is over 90 minutes. Please cut it into parts first.");
+    if (preview) URL.revokeObjectURL(preview);
+    setPreview(local);
     setFile(f);
     setFileSecs(secs);
   }
@@ -223,6 +227,8 @@ export default function ClipMyVideo({
       const best = [...moments].sort((a, b) => b.score - a.score).slice(0, 3).map((m) => m.id);
       save({ name: file.name, sourceUrl: up.url, seconds, length, fit, captions, language: lang, moments, picked: best, clips: {}, by });
       setFile(null);
+      if (preview) URL.revokeObjectURL(preview);
+      setPreview("");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Something went wrong.");
     } finally {
@@ -294,6 +300,12 @@ export default function ClipMyVideo({
           <button className="btn btn-light" onClick={() => fileRef.current?.click()} disabled={!!busy || mode === "locked"}>
             {file ? "Pick a different video" : "⬆️ Upload your video"}
           </button>
+          {file && preview && (
+            <div className="clips-check">
+              <video src={preview} controls playsInline preload="metadata" />
+              <p className="muted small">Check it&apos;s the right video: play it or drag along the bar. Nothing is uploaded until you press Find the best moments.</p>
+            </div>
+          )}
           <p className="muted small g-hint">MP4, MOV or WebM, up to 2 GB. Uploading is free. Only use videos you own or have the right to use.</p>
         </section>
 
@@ -394,6 +406,7 @@ export default function ClipMyVideo({
               playsInline
               preload="metadata"
               onTimeUpdate={(e) => {
+                setPos(e.currentTarget.currentTime);
                 if (stopAt.current && e.currentTarget.currentTime >= stopAt.current) {
                   e.currentTarget.pause();
                   stopAt.current = 0;
@@ -401,7 +414,39 @@ export default function ClipMyVideo({
               }}
             />
           </div>
-          <p className="muted small">This is how the clip sits on a phone. {job.fit === "whole" ? "The whole picture shows, with bars above and below." : "The middle fills the screen and the sides are cut."}</p>
+          <div className="clips-scrub">
+            <div className="clips-scrub-track">
+              {job.moments.map((m) => (
+                <button
+                  key={m.id}
+                  className={job.picked.includes(m.id) ? "clips-mark on" : "clips-mark"}
+                  style={{ left: `${(m.start / job.seconds) * 100}%`, width: `${Math.max(1, ((m.end - m.start) / job.seconds) * 100)}%` }}
+                  title={`${m.title} (${timeLabel(m.start)})`}
+                  aria-label={`Watch: ${m.title}`}
+                  onClick={() => watch(m)}
+                />
+              ))}
+              <input
+                type="range"
+                min={0}
+                max={job.seconds}
+                step={0.5}
+                value={Math.min(pos, job.seconds)}
+                aria-label="Move through your video"
+                onChange={(e) => {
+                  const t = Number(e.target.value);
+                  stopAt.current = 0;
+                  setPos(t);
+                  if (player.current) player.current.currentTime = t;
+                }}
+              />
+            </div>
+            <div className="clips-scrub-times muted small">
+              <span>{timeLabel(pos)}</span>
+              <span>{timeLabel(job.seconds)}</span>
+            </div>
+          </div>
+          <p className="muted small">Drag the bar to move through your video. The coloured marks are the moments we found. This is how the clip sits on a phone. {job.fit === "whole" ? "The whole picture shows, with bars above and below." : "The middle fills the screen and the sides are cut."}</p>
           <div className="pills">
             <button className={job.fit === "fill" ? "pill active" : "pill"} onClick={() => patch((j) => ({ ...j, fit: "fill" }))} disabled={making}>
               Fill the screen
