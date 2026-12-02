@@ -18,10 +18,11 @@
   --iris: #8b7cff;
   --ember: #ff8a5b;
   --accent: var(--iris);
-  /* Was a cyan-violet-orange rainbow; now one calm deep violet so buttons read sleek and professional (Rob's pick, 2026-12-02). */
+  /* Was a cyan-violet-orange rainbow; now dark glass with a thin cyan-violet edge, sleek and professional (Rob's pick, 2026-12-02). */
   --rainbow: linear-gradient(120deg, var(--cyan) 0%, var(--iris) 50%, var(--ember) 100%);
-  --spectrum: linear-gradient(180deg, #5446c4 0%, #3d3196 100%);
-  --spectrum-text: linear-gradient(180deg, #c4bcf7 0%, #9488e8 100%);
+  --spectrum: linear-gradient(120deg, #7fe7ff 0%, #9b8cff 100%);
+  --spectrum-text: linear-gradient(120deg, #a6efff 0%, #b8adff 100%);
+  --glass: linear-gradient(rgba(22,22,32,0.9), rgba(22,22,32,0.9)) padding-box, linear-gradient(120deg, rgba(127,231,255,0.9), rgba(155,140,255,0.9)) border-box;
   --on-spectrum: #ffffff;
   --danger: #ff6b7a;
   --warn: #ffc857;
@@ -268,10 +269,10 @@ kbd {
   position: relative; width: 100%; padding: 15px 18px; border: 0; border-radius: 14px; font-weight: 700; font-size: 16px;
   background: var(--spectrum); color: var(--on-spectrum); letter-spacing: -0.01em;
   display: flex; justify-content: space-between; align-items: center; gap: 10px;
-  box-shadow: 0 10px 28px -16px rgba(84,70,196,0.7), 0 1px 0 rgba(255,255,255,0.14) inset;
+  box-shadow: 0 10px 30px -14px rgba(127,231,255,0.4), 0 1px 0 rgba(255,255,255,0.08) inset;
   transition: transform .15s, box-shadow .15s, filter .15s;
 }
-.generate:hover:not(:disabled) { transform: translateY(-1px); filter: brightness(1.06); box-shadow: 0 14px 34px -16px rgba(84,70,196,0.85), 0 1px 0 rgba(255,255,255,0.18) inset; }
+.generate:hover:not(:disabled) { transform: translateY(-1px); filter: brightness(1.06); box-shadow: 0 14px 36px -14px rgba(127,231,255,0.55), 0 1px 0 rgba(255,255,255,0.1) inset; }
 .generate:active:not(:disabled) { transform: translateY(0); }
 .generate-label { text-transform: none; }
 .generate-cost { font-size: 13px; font-weight: 600; background: rgba(255,255,255,0.14); border-radius: 999px; padding: 3px 10px; }
@@ -465,7 +466,7 @@ kbd {
 .sidebar .badge { font-size: 11px; padding: 3px 9px; }
 .new-btn {
   display: flex; align-items: center; justify-content: center; gap: 8px; padding: 11px; border-radius: 12px; font-weight: 700; font-size: 14px;
-  border: 0; background: var(--spectrum); color: var(--on-spectrum); box-shadow: 0 8px 22px -14px rgba(84,70,196,0.7), 0 1px 0 rgba(255,255,255,0.14) inset;
+  border: 0; background: var(--spectrum); color: var(--on-spectrum); box-shadow: 0 10px 30px -14px rgba(127,231,255,0.4), 0 1px 0 rgba(255,255,255,0.08) inset;
 }
 .new-btn span { font-size: 18px; line-height: 1; }
 .new-btn:hover { filter: brightness(1.06); }
@@ -1818,3 +1819,13 @@ select.text-input { appearance: auto; }
 .sidebar { scrollbar-width: none; }
 .sidebar::-webkit-scrollbar { display: none; }
 @media (min-width: 901px) { .app.menu-over .sidebar { border-right: 1px solid var(--line-strong); } }
+
+/* Glass style (Rob's pick 2026-12-02): dark glass fill with a thin cyan-to-violet edge for main buttons,
+   and quiet outlined badges. */
+.generate, .new-btn, .toasty-form button, .chat-send {
+  background: var(--glass); border: 1px solid transparent; color: #fff; backdrop-filter: blur(10px);
+}
+.generate:disabled { opacity: 0.55; }
+.g-num, .new-tag, .tag-rec, .founding-check {
+  background: rgba(255,255,255,0.05); color: #cfefff; box-shadow: inset 0 0 0 1px rgba(127,231,255,0.55);
+}
