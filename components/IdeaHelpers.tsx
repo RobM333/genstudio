@@ -33,6 +33,12 @@ function save(patch: Saved) {
   }
 }
 
+/** The last 5 ideas and the week plan, so a result can offer the rest of them. */
+export function savedIdeaLists(): Idea[][] {
+  const s = load();
+  return [s.ideas ?? [], s.week ?? []].filter((l) => l.length > 0);
+}
+
 /** What the business sells, from the brand kit or what the user typed last time. */
 export function businessFor(brand: Brand): string {
   return (brand.business || "").trim() || (load().business ?? "").trim() || (brand.name ?? "").trim();

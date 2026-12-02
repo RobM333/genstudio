@@ -23,8 +23,9 @@ import BrandKit, { brandInfo, hasBrand, KIT_PICTURES, loadBrand, saveBrand, type
 import { brandLine, colorName } from "@/lib/brand";
 import { addNote, EMPTY_BRAIN, noteChange, rememberWish, skipTaste, tasteByCode, type TasteCode } from "@/lib/brandbrain";
 import type { Direction, DirectorReply } from "@/lib/director";
-import type { Idea } from "@/lib/ideas";
-import { AdaptBox, IdeasBox } from "./IdeaHelpers";
+import type { Idea, IdeaPostWords } from "@/lib/ideas";
+import { AdaptBox, businessFor, IdeasBox, savedIdeaLists } from "./IdeaHelpers";
+import { OtherIdeas, PostWords } from "./PostHelpers";
 import { describesSeveralShots, firstShot } from "@/lib/shots";
 import { guessKind } from "@/lib/kind";
 import VoiceButton, { joinSpoken } from "./VoiceButton";
@@ -88,6 +89,7 @@ type Item = {
   soundError?: string;
   enhance?: boolean; // improve the prompt before generating
   enhancedPrompt?: string; // the improved prompt the model actually used
+  words?: IdeaPostWords; // "Write the post words": hook, caption and hashtags to paste with it
   sourceUrl?: string; // image being fixed
   editPrompt?: string; // instruction sent to the fix model
   fixNote?: string; // what the user asked to change
@@ -4495,6 +4497,35 @@ export default function Studio({ mode }: { mode: AppMode }) {
     </div>
   );
 
+  // Beside a result: the rest of the "Give me ideas" list, and the words to post with it.
+  const fromIdeas = selected ? savedIdeaLists().find((l) => l.some((i) => basePrompt(selected).startsWith(i.prompt))) : undefined;
+  const ideaHelp = selected && (
+    <div className="side-extras">
+      {fromIdeas && (
+        <OtherIdeas
+          ideas={fromIdeas}
+          current={fromIdeas.find((i) => basePrompt(selected).startsWith(i.prompt))}
+          made={(i) => items.some((it) => it.status !== "failed" && basePrompt(it).startsWith(i.prompt))}
+          onMake={makeIdea}
+        />
+      )}
+      {selected.status === "done" && selected.url && (selected.kind === "image" || selected.kind === "video") && (
+        <PostWords
+          key={selected.id}
+          itemId={selected.id}
+          kind={selected.kind}
+          about={shownPrompt(selected)}
+          title={fromIdeas?.find((i) => basePrompt(selected).startsWith(i.prompt))?.title}
+          business={businessFor(brand)}
+          brand={brandOn ? brandInfo(brand) : undefined}
+          mode={mode}
+          words={selected.words}
+          onWords={(id, w) => setItems((prev) => prev.map((it) => (it.id === id ? { ...it, words: w } : it)))}
+        />
+      )}
+    </div>
+  );
+
   const createView =
     composing || !selected ? (
       adMode && adReview ? (
@@ -4514,6 +4545,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
               </button>
             </div>
             {sideSettings}
+            {ideaHelp}
             {chatPanel}
           </section>
         </div>
@@ -4696,7 +4728,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
       <MobileNav current={view} onGo={goPlace} />
 
       <main className="main" id="top">
-        <FirstTip key={view} place={view} />
+        {(view !== "create" || composing || !selected) && <FirstTip key={view} place={view} />}
         {view === "home" && homeView}
         {view === "create" && (
           <>

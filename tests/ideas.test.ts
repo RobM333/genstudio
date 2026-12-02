@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { aboutBusiness, adaptInstructions, adaptWithRules, ideasWithRules, parseAdapt, parseIdeas, seasonFor, weekDays, weekInstructions, weekWithRules } from "../lib/ideas";
+import { aboutBusiness, adaptInstructions, adaptWithRules, ideasWithRules, parseAdapt, parseIdeas, parsePostWords, postWordsInstructions, postWordsWithRules, seasonFor, weekDays, weekInstructions, weekWithRules } from "../lib/ideas";
 
 // Five ideas: bad ones dropped, shapes and lengths kept valid.
 const five = parseIdeas(
@@ -57,3 +57,18 @@ console.log("ideas tests passed");
 assert.match(aboutBusiness("ToastyFly", "ToastyFly"), /Do not invent a product/);
 assert.match(aboutBusiness("", "ToastyFly"), /The brand: ToastyFly/);
 assert.equal(aboutBusiness("handmade candles", "Glow"), "The business:\nhandmade candles");
+
+// "Write the post words"
+{
+  const w = parsePostWords('Here: {"hook":"Fresh bread, warm hearts","caption":"Our sourdough is out of the oven. Come say hi!","hashtags":["#sourdough","bakery","x"]}');
+  assert.equal(w?.hook, "Fresh bread, warm hearts");
+  assert.deepEqual(w?.hashtags, ["sourdough", "bakery"]);
+  assert.equal(parsePostWords("no json"), null);
+  assert.equal(parsePostWords('{"hook":"only a hook"}'), null);
+  const r = postWordsWithRules("Product hero shot", { name: "Glow" } as never);
+  assert.match(r.caption, /^Fresh from Glow: product hero shot\./);
+  assert.ok(r.hashtags.includes("Glow"));
+  assert.match(postWordsWithRules("Behind the scenes").caption, /^Behind the scenes\./);
+  assert.match(postWordsInstructions("image"), /Never invent prices/);
+  console.log("post words tests passed");
+}

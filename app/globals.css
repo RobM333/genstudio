@@ -1768,3 +1768,23 @@ select.text-input { appearance: auto; }
   .toasty-btn { width: 50px; height: 50px; border-radius: 15px; }
   .toasty-panel { height: min(520px, calc(100vh - 170px)); }
 }
+
+/* ---------- Beside a result: the rest of my ideas, and the post words ---------- */
+.other-ideas, .post-words { margin: 0 0 12px; padding: 12px; border-radius: 16px; border: 1px solid var(--line); background: rgba(255,255,255,0.03); }
+.other-ideas-head { display: flex; align-items: baseline; gap: 8px; width: 100%; border: 0; background: none; color: var(--text); padding: 0; cursor: pointer; text-align: left; }
+.other-ideas-head span:last-child { margin-left: auto; color: var(--muted); }
+.other-ideas ul { list-style: none; margin: 10px 0 6px; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.other-ideas li { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 12px; background: var(--panel-2); }
+.other-ideas li.here { outline: 1px solid var(--iris); }
+.other-ideas-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.other-ideas-text strong { font-size: 14px; }
+.other-ideas li .pill { flex: none; }
+.other-ideas > p { margin: 0; }
+.post-words .director-ask { width: 100%; margin: 0; }
+.post-words-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+.post-words-head span { display: flex; gap: 6px; flex-wrap: wrap; }
+.post-words-text { margin: 0; white-space: pre-wrap; font-size: 14px; line-height: 1.5; padding: 10px 12px; border-radius: 12px; background: var(--bg-2); border: 1px solid var(--line); user-select: text; }
+.side-extras { flex: none; max-height: 46%; overflow-y: auto; margin-bottom: 6px; scrollbar-width: thin; }
+@media (max-width: 1000px) { .side-extras { max-height: none; overflow: visible; } }
+.other-ideas-head span.other-ideas-toggle { margin-left: auto; color: var(--cyan, #6fe3ff); font-size: 13px; }
+.post-words-text { max-height: 160px; overflow-y: auto; }

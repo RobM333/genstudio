@@ -281,3 +281,50 @@ export function aboutBusiness(business: string, name?: string): string {
   if (known) return `The business:\n${business}`;
   return `The brand: ${name || business}\nThey haven't said what they sell. Do not invent a product or say what the business sells; build every post on the brand name and the brand style above.`;
 }
+
+// ---------- "Write the post words": the caption to post with something made here ----------
+
+export type IdeaPostWords = { hook: string; caption: string; hashtags: string[] };
+
+/** Instructions for the words to post with a picture or video (about a tenth of a cent). */
+export function postWordsInstructions(kind: "image" | "video", brand?: BrandInfo): string {
+  const b = brandLine(brand);
+  return `You write social media posts for small businesses and creators. The user made this ${kind} and wants the words to post with it on Instagram, TikTok and Facebook.
+Write, in the language of the description:
+- "hook": one short opening line under 12 words that makes people stop scrolling.
+- "caption": 1 to 3 friendly sentences that say what it is and end with a simple call to action (like "Come say hi" or "Tap the link in our bio"). No hashtags in it.
+- "hashtags": 5 to 8 relevant hashtags without the # sign.
+No real or famous people, no other companies' brands. Never invent prices, discounts, dates, addresses or claims the description doesn't give. Never use the word "draft".${talksFor(brand)}${b ? `\nThe brand kit: ${b}. Use the brand's name where it fits.` : ""}
+Reply with JSON only: {"hook":"...","caption":"...","hashtags":["..."]}`;
+}
+
+export function parsePostWords(raw: string): IdeaPostWords | null {
+  const m = String(raw ?? "").match(/\{[\s\S]*\}/);
+  if (!m) return null;
+  try {
+    const r = JSON.parse(m[0]) as Record<string, unknown>;
+    const s = (v: unknown, n: number) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, n) : "");
+    const hashtags = (Array.isArray(r.hashtags) ? r.hashtags : [])
+      .map((t) => String(t).replace(/[^\p{L}\p{N}_]/gu, ""))
+      .filter((t) => t.length > 1)
+      .slice(0, 8);
+    const words = { hook: s(r.hook, 120), caption: s(r.caption, 600).replace(/\bdrafts?\b/gi, "first look"), hashtags };
+    return words.caption ? words : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Without the AI: simple, honest words built from the title and the brand name. */
+export function postWordsWithRules(about: string, brand?: BrandInfo): IdeaPostWords {
+  const name = brand?.name?.trim();
+  const topic = strip(about).replace(/\.$/, "") || "something new";
+  const short = topic.split(/[,.;]/)[0].split(/\s+/).slice(0, 8).join(" ");
+  const tag = (s: string) => s.replace(/[^\p{L}\p{N}]/gu, "");
+  const hashtags = [name ? tag(name) : "", "smallbusiness", "shoplocal", "newpost", "behindthescenes"].filter((t) => t.length > 1);
+  return {
+    hook: `${short.charAt(0).toUpperCase()}${short.slice(1)}`,
+    caption: `${name ? `Fresh from ${name}: ${short.charAt(0).toLowerCase()}${short.slice(1)}` : `${short.charAt(0).toUpperCase()}${short.slice(1)}`}. Tell us what you think in the comments.`,
+    hashtags,
+  };
+}
