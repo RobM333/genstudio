@@ -1810,3 +1810,7 @@ select.text-input { appearance: auto; }
   .menu-scrim { display: block; position: fixed; inset: 0; z-index: 49; background: rgba(0,0,0,0.35); }
 }
 @media (min-width: 901px) and (prefers-reduced-motion: reduce) { .app.menu-shut .sidebar, .app.menu-over .sidebar { transition: none; } }
+/* No chunky scrollbar on the slide-out menu: it still scrolls on short screens. */
+.sidebar { scrollbar-width: none; }
+.sidebar::-webkit-scrollbar { display: none; }
+@media (min-width: 901px) { .app.menu-over .sidebar { border-right: 1px solid var(--line-strong); } }
