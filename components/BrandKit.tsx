@@ -8,6 +8,7 @@ import { OwnVoiceOptions } from "./VoiceOptions";
 import { BRAND_FONTS, brandLine, brandVoiceLine, colorName, FONT_CSS, FONT_LABELS, type BrandFont, type BrandInfo } from "@/lib/brand";
 import { addNote, cleanBrain, EMPTY_BRAIN, removeNote, rememberWish, type Brain } from "@/lib/brandbrain";
 import ReferencesBox, { type RefItem } from "./ReferencesBox";
+import { useAccount } from "./account/Account";
 import { WeekPlan } from "./IdeaHelpers";
 import type { Idea } from "@/lib/ideas";
 import Characters from "./Characters";
@@ -90,6 +91,7 @@ export default function BrandKit({
   eleven: ElevenConnection | null;
   onEleven: (c: ElevenConnection | null) => void;
 }) {
+  const account = useAccount();
   const colors = brand.colors ?? [];
   // Which colour the picker is open for: "new" to add one, a number to change one, null when closed.
   const [picking, setPicking] = useState<"new" | number | null>(null);
@@ -286,7 +288,7 @@ export default function BrandKit({
           What we tell the writer for voiceovers, ideas and end cards: <em>{voiceLine}</em>
         </p>
       )}
-      <p className="muted small g-hint">Saved automatically in this browser.</p>
+      <p className="muted small g-hint">{account ? "Saved automatically to your account, so it’s there on any device you sign in on." : "Saved automatically in this browser."}</p>
     </div>
   );
 }

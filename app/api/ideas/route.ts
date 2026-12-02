@@ -10,6 +10,9 @@ import {
   ideasWithRules,
   parseAdapt,
   parseIdeas,
+  parsePostWords,
+  postWordsInstructions,
+  postWordsWithRules,
   weekInstructions,
   weekWithRules,
 } from "@/lib/ideas";
@@ -19,7 +22,7 @@ export const dynamic = "force-dynamic";
 const TIMEOUT_MS = 20000;
 
 type Body = {
-  mode?: string; // "ideas" | "week" | "adapt"
+  mode?: string; // "ideas" | "week" | "adapt" | "words"
   business?: string;
   goal?: string;
   season?: string;
@@ -51,7 +54,7 @@ export async function POST(req: Request) {
   } catch {
     return NextResponse.json({ error: "Bad request." }, { status: 400 });
   }
-  const mode = body.mode === "week" || body.mode === "adapt" ? body.mode : "ideas";
+  const mode = body.mode === "week" || body.mode === "adapt" || body.mode === "words" ? body.mode : "ideas";
   const business = String(body.business ?? "").trim().slice(0, 400);
   const goal = String(body.goal ?? "").trim().slice(0, 300);
   const season = String(body.season ?? "").trim().slice(0, 120);
@@ -72,6 +75,7 @@ export async function POST(req: Request) {
   if (mode === "week" && !business && !brand) return NextResponse.json({ error: "Add what you sell to your brand kit first." }, { status: 400 });
   if (mode === "adapt" && !business && !brand?.name) return NextResponse.json({ error: "Tell us your product or business first." }, { status: 400 });
   if (mode === "adapt" && !example) return NextResponse.json({ error: "Bad request." }, { status: 400 });
+  if (mode === "words" && !example) return NextResponse.json({ error: "Bad request." }, { status: 400 });
   for (const text of [business, goal, brand?.name ?? "", brand?.style ?? ""]) {
     const s = checkPrompt(text);
     if (text && !s.ok) return NextResponse.json({ error: s.reason, blocked: true }, { status: 422 });
@@ -79,6 +83,21 @@ export async function POST(req: Request) {
 
   const live = getMode() === "live";
   const safe = (p: string) => checkPrompt(p).ok;
+
+  if (mode === "words") {
+    // The words to post with a picture or video: example = what it shows, goal = the idea's title.
+    if (!safe(example)) return NextResponse.json({ error: "This post can't be used." }, { status: 422 });
+    if (live) {
+      try {
+        const raw = await ask(postWordsInstructions(kind, brand), `${goal ? `The post idea: ${goal}\n` : ""}${business ? `${aboutBusiness(business, brand?.name)}\n` : ""}What the ${kind} shows:\n${example}`);
+        const words = parsePostWords(raw);
+        if (words && safe(`${words.hook} ${words.caption}`)) return NextResponse.json({ words, by: "ai" });
+      } catch (err) {
+        console.warn("post words fell back to rules:", (err as Error)?.message);
+      }
+    }
+    return NextResponse.json({ words: postWordsWithRules(goal || example, brand), by: "rules" });
+  }
 
   if (mode === "adapt") {
     if (live) {

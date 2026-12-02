@@ -402,6 +402,7 @@ export default function ScriptToVideo({
               <span className="generate-label">🗒️ Plan my shots</span>
               <span className="generate-cost">{mode === "demo" ? "Free" : "under 1 cent"}</span>
             </button>
+            <p className="muted small g-hint">Nothing is made yet. Next you see every line with its shot and the price. Your own clips, voice, captions and music are further down, and you can change them any time before you make the video.</p>
           </div>
         )}
       </section>
@@ -518,7 +519,17 @@ export default function ScriptToVideo({
           <input type="checkbox" checked={clipConsent} onChange={(e) => setClipConsent(e.target.checked)} />
           <span>These are my clips, or I have the rights to use them, and anyone in them agreed.</span>
         </label>
-        <input type="file" accept="video/mp4,video/quicktime,video/webm" multiple disabled={!!busy || mode === "locked"} onChange={(e) => addClips(e.target.files)} />
+        <label className={busy || mode === "locked" ? "btn btn-light file-btn disabled" : "btn btn-light file-btn"}>
+          ⬆️ Upload my clips
+          <input
+            type="file"
+            className="sr-only"
+            accept="video/mp4,video/quicktime,video/webm"
+            multiple
+            disabled={!!busy || mode === "locked"}
+            onChange={(e) => addClips(e.target.files)}
+          />
+        </label>
         {d.clips.length > 0 && (
           <ul className="script-clips">
             {d.clips.map((c, k) => (
