@@ -6,11 +6,12 @@ import { isOwnVoice, looksLikeKey, needsConsent, voiceKind } from "@/lib/elevenl
 import { fetchVoices, saveEleven, type ElevenConnection } from "./elevenConnect";
 import { OwnVoiceOptions } from "./VoiceOptions";
 import { BRAND_FONTS, brandLine, brandVoiceLine, colorName, FONT_CSS, FONT_LABELS, type BrandFont, type BrandInfo } from "@/lib/brand";
-import { addNote, cleanBrain, colorsFromPixels, EMPTY_BRAIN, removeNote, rememberWish, type Brain } from "@/lib/brandbrain";
+import { addNote, cleanBrain, EMPTY_BRAIN, removeNote, rememberWish, type Brain } from "@/lib/brandbrain";
 import ReferencesBox, { type RefItem } from "./ReferencesBox";
 import { WeekPlan } from "./IdeaHelpers";
 import type { Idea } from "@/lib/ideas";
 import Characters from "./Characters";
+import ColourPicker from "./ColourPicker";
 import { MAX_CHARACTERS, type Character } from "@/lib/characters";
 
 // The brand kit page: save the brand once, then switch it on in any project.
@@ -72,23 +73,6 @@ export function brandInfo(b: Brand): BrandInfo | undefined {
   return Object.values(out).some((v) => v !== undefined) ? out : undefined;
 }
 
-/** The main colours of a picture, worked out in this browser (free). */
-async function pictureColors(url: string): Promise<string[]> {
-  const img = new Image();
-  img.crossOrigin = "anonymous";
-  await new Promise<void>((ok, bad) => {
-    img.onload = () => ok();
-    img.onerror = () => bad(new Error("We couldn't open that picture."));
-    img.src = url;
-  });
-  const c = document.createElement("canvas");
-  c.width = 96;
-  c.height = Math.max(1, Math.round((img.naturalHeight / Math.max(1, img.naturalWidth)) * 96));
-  const ctx = c.getContext("2d")!;
-  ctx.drawImage(img, 0, 0, c.width, c.height);
-  return colorsFromPixels(ctx.getImageData(0, 0, c.width, c.height).data);
-}
-
 type Found = { name?: string; colors?: string[]; business?: string; style?: string; tone?: string; audience?: string; music?: string; website?: string };
 
 export default function BrandKit({
@@ -107,7 +91,8 @@ export default function BrandKit({
   onEleven: (c: ElevenConnection | null) => void;
 }) {
   const colors = brand.colors ?? [];
-  const setColor = (i: number, c: string) => onChange({ ...brand, colors: colors.map((x, j) => (j === i ? c : x)) });
+  // Which colour the picker is open for: "new" to add one, a number to change one, null when closed.
+  const [picking, setPicking] = useState<"new" | number | null>(null);
   const info = brandInfo(brand);
   const line = brandLine(info);
   const voiceLine = brandVoiceLine(info);
@@ -169,21 +154,45 @@ export default function BrandKit({
         <div className="sub-label">Brand colours (up to 3)</div>
         <div className="brand-colors">
           {colors.map((c, i) => (
-            <span key={i} className="brand-color">
-              <input type="color" value={c} aria-label={`Colour ${i + 1}`} onChange={(e) => setColor(i, e.target.value)} />
+            <span key={i} className={`brand-color${picking === i ? " on" : ""}`}>
+              <button
+                className="brand-color-swatch"
+                style={{ background: c }}
+                aria-label={`Change colour ${i + 1} (${colorName(c)})`}
+                title="Change this colour"
+                onClick={() => setPicking(picking === i ? null : i)}
+              />
               <span className="small">{colorName(c)}</span>
-              <button className="link-btn" aria-label="Remove this colour" onClick={() => onChange({ ...brand, colors: colors.filter((_, j) => j !== i) })}>
+              <button
+                className="link-btn"
+                aria-label="Remove this colour"
+                onClick={() => {
+                  setPicking(null);
+                  onChange({ ...brand, colors: colors.filter((_, j) => j !== i) });
+                }}
+              >
                 ✕
               </button>
             </span>
           ))}
           {colors.length < 3 && (
-            <button className="pill" onClick={() => onChange({ ...brand, colors: [...colors, colors.length ? "#1f6feb" : "#f5a623"] })}>
+            <button className={`pill${picking === "new" ? " active" : ""}`} aria-expanded={picking === "new"} onClick={() => setPicking(picking === "new" ? null : "new")}>
               ＋ Add a colour
             </button>
           )}
-          {logo && <LogoColors url={logo.url} onColors={(c) => onChange({ ...brand, colors: c })} />}
         </div>
+        {picking !== null && (
+          <ColourPicker
+            key={String(picking)}
+            colors={colors}
+            editAt={picking === "new" ? undefined : picking}
+            onColors={(c) => onChange({ ...brand, colors: c })}
+            onClose={() => setPicking(null)}
+            website={brand.website}
+            logoUrl={logo?.url}
+            locked={mode === "locked"}
+          />
+        )}
         <label className="sub-label" htmlFor="brand-style">
           Style in a few words
         </label>
@@ -497,30 +506,6 @@ function LearnMyBrand({ brand, onChange, mode }: { brand: Brand; onChange: (b: B
 }
 
 /** Picks the brand colours from the logo in the kit, in this browser. Free. */
-function LogoColors({ url, onColors }: { url: string; onColors: (c: string[]) => void }) {
-  const [state, setState] = useState<"" | "busy" | "none">("");
-  return (
-    <button
-      className="link-btn"
-      disabled={state === "busy"}
-      onClick={async () => {
-        setState("busy");
-        try {
-          const c = await pictureColors(url);
-          if (c.length) {
-            onColors(c);
-            setState("");
-          } else setState("none");
-        } catch {
-          setState("none");
-        }
-      }}
-    >
-      {state === "busy" ? "Reading your logo..." : state === "none" ? "No clear colours in the logo" : "🎨 Take colours from my logo"}
-    </button>
-  );
-}
-
 /** The optional extras the Brand brain uses: who it's for, how it talks, what to avoid, music and lettering. */
 function MoreAboutBrand({ brand, onChange }: { brand: Brand; onChange: (b: Brand) => void }) {
   const filled = Boolean(brand.audience || brand.tone || brand.avoid || brand.music || brand.font);
