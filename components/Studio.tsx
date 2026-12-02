@@ -9,6 +9,8 @@ import { autoAspectRatios, pickModel, type Quality } from "@/lib/router";
 import { brandValues, coverCrop, fillTemplate, sizeLabel, TEMPLATE_CATEGORIES, templateByName, templatesIn, TEMPLATES, type Template, type TemplateCategory, type TemplateSize } from "@/lib/templates";
 import type { AppMode } from "@/lib/config";
 import { INSPIRATION, TEMPLATE_MEDIA, type ShowcaseMedia } from "@/lib/showcase";
+import { FirstTip, Info, MobileNav, StartCards, Toasty, useIsNewcomer } from "@/components/Help";
+import { shapeName, type Place } from "@/lib/help";
 import { checkPrompt } from "@/lib/safety";
 import AgreeModal, { hasAcceptedTerms } from "./AgreeModal";
 import Link from "next/link";
@@ -271,6 +273,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [recreateAsk, setRecreateAsk] = useState<string | null>(null); // a result waiting for "yes" before an expensive new take
   const [view, setView] = useState<View>("home");
+  const newcomer = useIsNewcomer();
   const [formError, setFormError] = useState<string | null>(null);
   const [refs, setRefs] = useState<RefItem[]>([]);
   const [refsSignal, setRefsSignal] = useState(0); // bumps when the Reference button is pressed
@@ -2153,6 +2156,26 @@ export default function Studio({ mode }: { mode: AppMode }) {
     if (typeof window !== "undefined") window.scrollTo({ top: 0 });
   }
 
+  /** Opens a place from the start cards, the phone menu or Toasty's "Take me there". */
+  function goPlace(p: Place) {
+    if (p === "pricing") {
+      window.location.href = "/pricing";
+      return;
+    }
+    if (p === "image" || p === "video" || p === "ad" || p === "talk" || p === "create") {
+      if (p !== "create") {
+        setTemplate(null);
+        setAdMode(p === "ad");
+        setTalkMode(p === "talk");
+        if (p === "image" || p === "video") pickKind(p);
+      }
+      setComposing(true);
+      go("create");
+      return;
+    }
+    go(p);
+  }
+
   function openItem(it: Item) {
     setSelectedId(it.id);
     setComposing(false);
@@ -2358,6 +2381,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
 
   const promptTools = (home: boolean) => (
     <div className="prompt-tools">
+      {home && (
       <button
         type="button"
         className={refs.length ? "tool-btn on" : "tool-btn"}
@@ -2369,6 +2393,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
       >
         <span aria-hidden>📎</span> Reference{refs.length ? ` · ${refs.length}` : ""}
       </button>
+      )}
       <button
         type="button"
         className={canvaOpen ? "tool-btn on" : "tool-btn"}
@@ -3324,6 +3349,16 @@ export default function Studio({ mode }: { mode: AppMode }) {
       />
       <span className="prompt-count">{prompt.length}/2000</span>
     </div>
+    {!template && (
+      <div className="examples">
+        <span className="examples-label">Try:</span>
+        {EXAMPLES[kind].map((ex) => (
+          <button key={ex} className="chip" onClick={() => setPrompt(ex)}>
+            {ex.length > 42 ? ex.slice(0, 40) + "..." : ex}
+          </button>
+        ))}
+      </div>
+    )}
     {promptTools(false)}
     {canvaOpen && <CanvaImport mode={mode} onDone={importDesign} onClose={() => setCanvaOpen(false)} />}
     {voiceError && <p className="notice warn small-notice">{voiceError}</p>}
@@ -3341,27 +3376,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
       </div>
     )}
     {directorPanel}
-    <label className="enhance-toggle">
-      <input type="checkbox" checked={enhance} onChange={(e) => setEnhance(e.target.checked)} />
-      <span>
-        <strong>✨ Enhance my prompt</strong>
-        <span className="muted small">
-          {" "}
-          Adds lighting, camera and style details so results look more professional. Untick to use your exact words.
-        </span>
-      </span>
-    </label>
     <ReferencesBox refs={refs} onChange={setRefs} mode={mode} kit={kitPics} kitSwitch={hasBrand(brand) ? { on: useBrand, name: brand.name, onChange: setUseBrand } : undefined} onSave={saveToKit} openSignal={refsSignal} />
-    {!template && (
-      <div className="examples">
-        <span className="examples-label">Try:</span>
-        {EXAMPLES[kind].map((ex) => (
-          <button key={ex} className="chip" onClick={() => setPrompt(ex)}>
-            {ex.length > 42 ? ex.slice(0, 40) + "..." : ex}
-          </button>
-        ))}
-      </div>
-    )}
     </>
   );
 
@@ -3466,15 +3481,28 @@ export default function Studio({ mode }: { mode: AppMode }) {
     </>
   );
 
+  const enhanceToggle = (
+    <label className="enhance-toggle">
+      <input type="checkbox" checked={enhance} onChange={(e) => setEnhance(e.target.checked)} />
+      <span>
+        <strong>✨ Enhance my prompt</strong>
+        <span className="muted small">
+          {" "}
+          Adds lighting, camera and style details so results look more professional. Untick to use your exact words.
+        </span>
+      </span>
+    </label>
+  );
+
   const settingsBlock = (
     <>
     <div className="row">
       <div>
-        <div className="sub-label">Shape</div>
+        <div className="sub-label">Shape <Info k="shape" /></div>
         <div className="pills">
           {shapes.map((ar) => (
             <button key={ar} className={ar === aspectRatio ? "pill active" : "pill"} onClick={() => setAspectRatio(ar)}>
-              <span className={`ar ar-${ar.replace(":", "x")}`} aria-hidden /> {ar}
+              <span className={`ar ar-${ar.replace(":", "x")}`} aria-hidden /> {shapeName(ar)}
             </button>
           ))}
         </div>
@@ -3583,7 +3611,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
   const modelSummary = (
     <details className="model-more">
       <summary>
-        <span className="sub-label-inline">Model</span>
+        <span className="sub-label-inline">Model <Info k="model" /></span>
         <strong>{isAuto ? "✦ Auto" : model.name}</strong>
         <span className="muted small">{isAuto ? ` uses ${model.name}` : ""}</span>
         <span className="model-more-cta">Change</span>
@@ -3698,11 +3726,11 @@ export default function Studio({ mode }: { mode: AppMode }) {
             </div>
           </div>
           <div>
-            <div className="sub-label">Shape</div>
+            <div className="sub-label">Shape <Info k="shape" /></div>
             <div className="pills">
               {(["16:9", "9:16", "1:1"] as AspectRatio[]).map((ar) => (
                 <button key={ar} className={ar === adShape ? "pill active" : "pill"} onClick={() => setAdShape(ar)}>
-                  <span className={`ar ar-${ar.replace(":", "x")}`} aria-hidden /> {ar}
+                  <span className={`ar ar-${ar.replace(":", "x")}`} aria-hidden /> {shapeName(ar)}
                 </button>
               ))}
             </div>
@@ -4082,6 +4110,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
           <span className="step-opt">already set, change if you like</span>
         </div>
         {settingsBlock}
+        {enhanceToggle}
         {modelSummary}
       </section>
 
@@ -4109,6 +4138,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
       {describeBlock}
       {template && templateFields}
       {settingsBlock}
+      {enhanceToggle}
       {modelSummary}
       {generateBar}
     </details>
@@ -4318,8 +4348,10 @@ export default function Studio({ mode }: { mode: AppMode }) {
   const homeView = (
     <div className="home">
       <h1 className="home-title">
-        What will you <em>create</em> today?
+        What do you want to <em>make</em> today?
       </h1>
+      <StartCards onGo={goPlace} />
+      <p className="home-or">Or just describe it here</p>
       {ADVERTISE_PROMISE && (
         <p className="home-promise">
           🛡️ Pay only for videos that work. <Link href="/pricing#promise">How it works</Link>
@@ -4393,7 +4425,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
             >
               {shapes.map((ar) => (
                 <option key={ar} value={ar}>
-                  {ar}
+                  {shapeName(ar)}
                 </option>
               ))}
             </select>
@@ -4547,6 +4579,20 @@ export default function Studio({ mode }: { mode: AppMode }) {
     { id: "gallery", label: "Gallery", icon: <IconImage /> },
   ];
 
+  const navButton = (n: (typeof NAV)[number]) => (
+    <button key={n.id} className={view === n.id ? "nav-item active" : "nav-item"} onClick={() => go(n.id)}>
+      <span className="nav-icon" aria-hidden>
+        {n.icon}
+      </span>
+      {n.label}
+      {n.id === "gallery" && pendingCount > 0 && (
+        <span className="nav-badge">
+          <span className="pulse" aria-hidden /> {pendingCount}
+        </span>
+      )}
+    </button>
+  );
+
   return (
     <div className="app">
       <div className="aurora" aria-hidden />
@@ -4577,45 +4623,35 @@ export default function Studio({ mode }: { mode: AppMode }) {
         </button>
 
         <nav className="side-nav" aria-label="Main">
-          {NAV.map((n) => (
-            <button key={n.id} className={view === n.id ? "nav-item active" : "nav-item"} onClick={() => go(n.id)}>
-              <span className="nav-icon" aria-hidden>
-                {n.icon}
-              </span>
-              {n.label}
-              {n.id === "gallery" && pendingCount > 0 && (
-                <span className="nav-badge">
-                  <span className="pulse" aria-hidden /> {pendingCount}
-                </span>
-              )}
-            </button>
-          ))}
-          <button className={view === "film" ? "nav-item active" : "nav-item"} onClick={() => go("film")}>
+          {NAV.filter((n) => n.id === "home" || n.id === "gallery").map(navButton)}
+          <div className="nav-group">Make</div>
+          {NAV.filter((n) => n.id === "create" || n.id === "templates").map(navButton)}
+          <button className={view === "film" ? "nav-item active" : "nav-item"} onClick={() => go("film")} title="Direct it like a film, shot by shot">
             <span className="nav-icon" aria-hidden>
               🎬
             </span>
-            {FILM_NAME} <span className="soon-tag new-tag">New</span>
+            {FILM_NAME} {newcomer && <span className="soon-tag new-tag">New</span>}
           </button>
-          <button className={view === "script" ? "nav-item active" : "nav-item"} onClick={() => go("script")}>
+          <button className={view === "script" ? "nav-item active" : "nav-item"} onClick={() => go("script")} title="Paste your script and get a full video">
             <span className="nav-icon" aria-hidden>
               📜
             </span>
-            {SCRIPT_NAME} <span className="soon-tag new-tag">New</span>
+            {SCRIPT_NAME} {newcomer && <span className="soon-tag new-tag">New</span>}
           </button>
+          <div className="nav-group">Use what I have</div>
           <button className={view === "clips" ? "nav-item active" : "nav-item"} onClick={() => go("clips")} title="Turn a long video into short clips">
             <span className="nav-icon" aria-hidden>
               ✂️
             </span>
-            {CLIPS_NAME} <span className="soon-tag new-tag">New</span>
+            {CLIPS_NAME} {newcomer && <span className="soon-tag new-tag">New</span>}
           </button>
-          <div className="nav-divider" />
           <button className={view === "sizes" ? "nav-item active" : "nav-item"} onClick={() => go("sizes")} title="Already have a post? Make it the right size for every app">
             <span className="nav-icon" aria-hidden>
               📣
             </span>
-            Post Everywhere <span className="soon-tag new-tag">New</span>
+            Post Everywhere {newcomer && <span className="soon-tag new-tag">New</span>}
           </button>
-          <div className="nav-divider" />
+          <div className="nav-group">My brand</div>
           <button className={view === "brand" ? "nav-item active" : "nav-item"} onClick={() => go("brand")}>
             <span className="nav-icon" aria-hidden>
               <IconBrand />
@@ -4629,12 +4665,6 @@ export default function Studio({ mode }: { mode: AppMode }) {
             </span>
             Pricing
           </Link>
-          <span className="nav-item soon">
-            <span className="nav-icon" aria-hidden>
-              <IconFolder />
-            </span>
-            Projects <span className="soon-tag">Soon</span>
-          </span>
         </nav>
 
         <div className="recents">
@@ -4663,7 +4693,10 @@ export default function Studio({ mode }: { mode: AppMode }) {
         </footer>
       </aside>
 
+      <MobileNav current={view} onGo={goPlace} />
+
       <main className="main" id="top">
+        <FirstTip key={view} place={view} />
         {view === "home" && homeView}
         {view === "create" && (
           <>
@@ -4712,6 +4745,8 @@ export default function Studio({ mode }: { mode: AppMode }) {
         )}
         {view === "brand" && <BrandKit brand={brand} onChange={setBrand} mode={mode} onUseIdea={makeIdea} eleven={eleven} onEleven={setEleven} />}
       </main>
+
+      <Toasty place={view === "create" ? (adMode ? "ad" : talkMode ? "talk" : kind) : view} onGo={goPlace} />
 
       {askTerms && (
         <AgreeModal
@@ -4768,14 +4803,6 @@ function IconBrand() {
       <circle cx="8.5" cy="10" r="1.5" />
       <circle cx="12" cy="7.5" r="1.5" />
       <circle cx="15.5" cy="10" r="1.5" />
-    </svg>
-  );
-}
-
-function IconFolder() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
-      <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
     </svg>
   );
 }

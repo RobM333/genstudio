@@ -1,0 +1,39 @@
+import assert from "node:assert/strict";
+import { FIRST_TIPS, helpGuide, offlineAnswer, parseHelp, PLACES, shapeName, START_CARDS, TOOLS } from "../lib/help";
+
+// The writer's JSON is read, and a place it doesn't know is dropped
+assert.deepEqual(parseHelp('{"answer":"Use Script to Video.","go":"script"}'), { answer: "Use Script to Video.", go: "script" });
+assert.deepEqual(parseHelp('Sure! {"answer":"Hi","go":"moon"}'), { answer: "Hi", go: undefined });
+assert.equal(parseHelp('```json\n{"answer":"Ok","go":null}\n```')?.answer, "Ok");
+assert.equal(parseHelp("Plain words back")?.answer, "Plain words back");
+assert.equal(parseHelp(""), null);
+// Rob's rule: no "draft" wording
+assert.ok(!/draft/i.test(parseHelp('{"answer":"Make a draft first"}')!.answer));
+
+// Without the writer, simple rules still point the right way
+assert.equal(offlineAnswer("I want to turn my podcast into reels").go, "clips");
+assert.equal(offlineAnswer("paste my script").go, "script");
+assert.equal(offlineAnswer("make an ad for my candle shop").go, "ad");
+assert.equal(offlineAnswer("resize my post for every app").go, "sizes");
+assert.match(offlineAnswer("what does 9:16 mean").answer, /Tall 9:16/);
+assert.equal(offlineAnswer("how much does it cost").go, "pricing");
+assert.ok(offlineAnswer("zzz").answer.includes("hello@toastyfly.com"));
+
+// Every card and tool goes somewhere real
+for (const c of START_CARDS) assert.ok(PLACES.includes(c.place));
+for (const t of TOOLS) assert.ok(PLACES.includes(t.place));
+for (const k of Object.keys(FIRST_TIPS)) assert.ok(PLACES.includes(k as never));
+assert.equal(START_CARDS.length, 6);
+
+// Shapes get plain names
+assert.equal(shapeName("9:16"), "Tall 9:16");
+assert.equal(shapeName("1:1"), "Square 1:1");
+assert.equal(shapeName("7:3"), "7:3");
+
+// The guide carries the price ranges and the rules
+const g = helpGuide({ image: "under 1 cent to $0.07", video: "about $0.25 to $0.40", ad: "about $0.82 to $1.06" }, "home");
+assert.match(g, /estimated ranges/);
+assert.match(g, /\$0\.82 to \$1\.06/);
+assert.match(g, /Never use the word "draft"/);
+
+console.log("help tests passed");
