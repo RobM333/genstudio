@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getMode } from "@/lib/config";
 import { checkPrompt } from "@/lib/safety";
-import { DAILY_HELP_LIMIT, HELP_MAX_QUESTION, helpGuide, offlineAnswer, parseHelp, type HelpTurn } from "@/lib/help";
+import { DAILY_HELP_LIMIT, HELP_MAX_QUESTION, HELP_SORRY, helpGuide, offlineAnswer, parseHelp, type HelpTurn } from "@/lib/help";
 import { formatCost, getModel, MODELS, estimateCost } from "@/lib/models";
 import { AD_PRICES, checkCost, sceneCount } from "@/lib/adplan";
 
@@ -35,6 +35,8 @@ export async function POST(req: Request) {
     return NextResponse.json({ answer: "That's not something ToastyFly can help make. Ask me anything else about the studio, though." });
   }
 
+  const rule = offlineAnswer(question);
+  if (rule.answer.startsWith("No famous")) return NextResponse.json({ ...rule, by: "rules" });
   if (getMode() !== "live") return NextResponse.json({ ...offlineAnswer(question), by: "rules" });
   if (!(await withinDailyLimit(req))) return NextResponse.json({ ...offlineAnswer(question), by: "rules" });
 
@@ -55,9 +57,10 @@ export async function POST(req: Request) {
     const reply = parseHelp(result?.data?.output ?? "");
     if (reply) return NextResponse.json({ ...reply, by: "ai" });
   } catch (err) {
-    console.warn("help fell back to rules:", (err as Error)?.message);
+    console.warn("help couldn't answer:", (err as Error)?.message);
   }
-  return NextResponse.json({ ...offlineAnswer(question), by: "rules" });
+  // A famous-person question gets the clear "no"; anything else gets an honest "couldn't answer", never a guess.
+  return NextResponse.json({ ...(rule.go === undefined && !rule.answer.startsWith("Good question") ? rule : HELP_SORRY), by: "rules" });
 }
 
 function prices() {

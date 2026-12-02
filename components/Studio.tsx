@@ -276,6 +276,8 @@ export default function Studio({ mode }: { mode: AppMode }) {
   const [recreateAsk, setRecreateAsk] = useState<string | null>(null); // a result waiting for "yes" before an expensive new take
   const [view, setView] = useState<View>("home");
   const newcomer = useIsNewcomer();
+  // The side menu slides shut while making something; open it again from the Menu button.
+  const [menuOpen, setMenuOpen] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [refs, setRefs] = useState<RefItem[]>([]);
   const [refsSignal, setRefsSignal] = useState(0); // bumps when the Reference button is pressed
@@ -2155,6 +2157,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
 
   function go(v: View) {
     setView(v);
+    setMenuOpen(false);
     if (typeof window !== "undefined") window.scrollTo({ top: 0 });
   }
 
@@ -4625,9 +4628,17 @@ export default function Studio({ mode }: { mode: AppMode }) {
     </button>
   );
 
+  const menuShut = view !== "home" && !menuOpen;
+
   return (
-    <div className="app">
+    <div className={menuShut ? "app menu-shut" : menuOpen && view !== "home" ? "app menu-over" : "app"}>
       <div className="aurora" aria-hidden />
+      {view !== "home" && (
+        <button className="menu-tab" onClick={() => setMenuOpen(!menuOpen)} aria-expanded={menuOpen} aria-label={menuOpen ? "Close the menu" : "Open the menu"}>
+          <span aria-hidden>{menuOpen ? "×" : "☰"}</span> {menuOpen ? "Close" : "Menu"}
+        </button>
+      )}
+      {menuOpen && view !== "home" && <div className="menu-scrim" onClick={() => setMenuOpen(false)} aria-hidden />}
 
       <aside className="sidebar">
         <div className="sidebar-top">
@@ -4647,15 +4658,11 @@ export default function Studio({ mode }: { mode: AppMode }) {
 
         <AccountChip />
 
-        <button
-          className="new-btn"
-          onClick={newCreation}
-        >
-          <span aria-hidden>+</span> New creation
+        <button className="new-btn" onClick={() => go("home")} title="Start something new">
+          New <span aria-hidden>+</span>
         </button>
 
         <nav className="side-nav" aria-label="Main">
-          {NAV.filter((n) => n.id === "home" || n.id === "gallery").map(navButton)}
           <div className="nav-group">Make</div>
           {NAV.filter((n) => n.id === "create" || n.id === "templates").map(navButton)}
           <button className={view === "film" ? "nav-item active" : "nav-item"} onClick={() => go("film")} title="Direct it like a film, shot by shot">
@@ -4697,6 +4704,8 @@ export default function Studio({ mode }: { mode: AppMode }) {
             </span>
             Pricing
           </Link>
+          <div className="nav-divider" />
+          {NAV.filter((n) => n.id === "gallery").map(navButton)}
         </nav>
 
         <div className="recents">

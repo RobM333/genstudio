@@ -37,3 +37,4 @@ assert.match(g, /\$0\.82 to \$1\.06/);
 assert.match(g, /Never use the word "draft"/);
 
 console.log("help tests passed");
+assert.match(offlineAnswer("Can you make a video of Taylor Swift holding my product?").answer, /No famous or real people/);

@@ -103,7 +103,7 @@ RULES
 - You can't make, change, buy or spend anything yourself. You only explain and point the way.
 - Never promise results, refunds or features that aren't in the guide. Never mention other AI apps by name.
 - Don't help with sexual content, real or famous people without permission, children, or anything harmful. Say kindly that ToastyFly doesn't do that.
-- Never use the word "draft".
+- Never use the word "draft". Never use em dashes.
 - If one place in the app is the answer, set "go" to it. Places: ${PLACES.join(", ")}.
 
 Reply ONLY with JSON: {"answer": "...", "go": "<place or null>"}
@@ -174,6 +174,7 @@ function cleanAnswer(s: string): string {
 }
 
 const RULES: { test: RegExp; reply: HelpReply }[] = [
+  { test: /\b(celebrit|famous|taylor swift|elon|kardashian|beyonc|real person|real people|lookalike|look like (a )?(famous|real))/i, reply: { answer: "No famous or real people, sorry. Not even if they'd look great with your product. You can use an invented person, a saved character, or yourself (or an adult who agreed) from a photo." } },
   { test: /\b(9\s*:\s*16|16\s*:\s*9|1\s*:\s*1|4\s*:\s*5|shape|aspect|size for)\b/i, reply: { answer: "Shapes, quick version: Square 1:1 for the Instagram feed, Tall 9:16 for TikTok, Reels and Shorts, Wide 16:9 for YouTube and websites. Pick it in the Options step." } },
   { test: /\b(script|voiceover|narrat)/i, reply: { answer: "Script to Video is your spot. Paste your script, pick a look and a voice, and you'll see every line with its shot and the price before anything is made.", go: "script" } },
   { test: /\b(clip|podcast|long video|webinar|vlog|shorts? from)\b/i, reply: { answer: "Clip My Video turns a long video into short clips. Upload it, pick where they'll be posted, and choose your favourite moments.", go: "clips" } },
@@ -190,7 +191,12 @@ const RULES: { test: RegExp; reply: HelpReply }[] = [
   { test: /\b(where|find|saved|download|gallery)\b/i, reply: { answer: "Everything you make is in the Gallery. Open one to download it or ask for changes.", go: "gallery" } },
 ];
 
-/** A simple answer without the AI writer (demo mode, or if the writer is down). */
+/** When the AI writer couldn't answer: honest, and never guesses. */
+export const HELP_SORRY: HelpReply = {
+  answer: "I couldn't toast up a good answer to that one. Try asking another way, or email hello@toastyfly.com and a real human will help.",
+};
+
+/** A simple answer without the AI writer (demo mode, or after the daily limit). */
 export function offlineAnswer(question: string): HelpReply {
   for (const r of RULES) if (r.test.test(question)) return r.reply;
   return {
