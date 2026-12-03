@@ -1,5 +1,6 @@
 "use client";
 
+import { GlassIcon } from "@/components/GlassIcon";
 import { useState } from "react";
 import type { AppMode } from "@/lib/config";
 import { FILM_NAME } from "@/lib/appBrand";
@@ -139,7 +140,7 @@ export default function FilmSet({
   return (
     <div className="guided film-set" aria-label={FILM_NAME}>
       <div className="guided-head">
-        <span className="film-badge">🎬 {FILM_NAME}</span>
+        <span className="film-badge"><GlassIcon name="film" size={15} /> {FILM_NAME}</span>
         <h1>
           Direct it <em>like a film</em>
         </h1>
@@ -148,11 +149,11 @@ export default function FilmSet({
 
       <div className="film-switch" role="tablist" aria-label="What are you directing?">
         <button role="tab" aria-selected={d.still} className={d.still ? "film-switch-btn active" : "film-switch-btn"} onClick={() => set({ still: true })}>
-          <strong>🖼️ One frame</strong>
+          <strong className="with-glass"><GlassIcon name="frame" size={26} tile /> One frame</strong>
           <span>A single picture, like a still from a film</span>
         </button>
         <button role="tab" aria-selected={!d.still} className={!d.still ? "film-switch-btn active" : "film-switch-btn"} onClick={() => set({ still: false })}>
-          <strong>🎞️ A scene</strong>
+          <strong className="with-glass"><GlassIcon name="scene" size={26} tile /> A scene</strong>
           <span>A short video made of shots, with moving cameras</span>
         </button>
       </div>

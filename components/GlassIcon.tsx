@@ -6,7 +6,7 @@
 import { useId } from "react";
 import type { Place } from "@/lib/help";
 
-export type GlassName = Place | "spark" | "more";
+export type GlassName = Place | "spark" | "more" | "sound" | "mute" | "frame" | "scene";
 
 const DARK = "#14151c";
 
@@ -122,6 +122,38 @@ function Shape({ name, g }: { name: GlassName; g: string }) {
         <>
           <path d="M3 11 12 3l9 8v9a1.5 1.5 0 0 1-1.5 1.5H4.5A1.5 1.5 0 0 1 3 20z" fill={fill} />
           <rect x="9.6" y="14" width="4.8" height="7.5" rx="1" fill={DARK} />
+        </>
+      );
+    case "sound":
+    case "mute":
+      return (
+        <>
+          <path d="M3 9.5h3.5L11.5 5v14l-5-4.5H3z" fill={fill} />
+          {name === "sound" ? (
+            <path d="M15 9a4.2 4.2 0 0 1 0 6M17.6 6.4a8 8 0 0 1 0 11.2" stroke={fill} strokeWidth="2" strokeLinecap="round" fill="none" />
+          ) : (
+            <path d="m15 9.5 5 5m0-5-5 5" stroke={fill} strokeWidth="2.2" strokeLinecap="round" />
+          )}
+        </>
+      );
+    case "frame":
+      return (
+        <>
+          <rect x="2.5" y="4.5" width="19" height="15" rx="2.5" fill={fill} />
+          <rect x="4.6" y="6.6" width="14.8" height="10.8" rx="1.2" fill={DARK} />
+          <circle cx="15.4" cy="9.6" r="1.4" fill={fill} />
+          <path d="M5.8 16.2 9.6 11.5l2.7 3.1 1.8-2 3.3 3.6z" fill={fill} />
+        </>
+      );
+    case "scene":
+      return (
+        <>
+          <circle cx="7" cy="7" r="4" fill={fill} />
+          <circle cx="15" cy="6.5" r="3.4" fill={fill} />
+          <circle cx="7" cy="7" r="1.3" fill={DARK} />
+          <circle cx="15" cy="6.5" r="1.1" fill={DARK} />
+          <rect x="3" y="11.5" width="13.5" height="9" rx="2" fill={fill} />
+          <path d="M17.5 14.5 22 12v8l-4.5-2.5z" fill={fill} />
         </>
       );
     case "more":
