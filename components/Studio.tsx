@@ -40,7 +40,9 @@ import { AD_T2V, buildAd, cardWords, changedAdJob, checkPart, drawCardText, newA
 import { ADVERTISE_PROMISE, asksForSpeech, decide, MONTHLY_CAP, promiseNote, type PromiseOutcome } from "@/lib/promise";
 import type { Analysis } from "@/lib/analyze";
 import { creditsFor } from "@/lib/pricing";
-import { logAutoRemake, logFreeRemake, logReturned, logUsed, usedThisMonth } from "./creditLog";
+import { logAutoRemake, logFreeRemake, logReturned, logTurnedDownRemake, logUsed, remakeCreditsLeft, usedThisMonth } from "./creditLog";
+import { canFreeRemake, fitsAllowance } from "@/lib/remake";
+import { creditsForUsd } from "@/lib/accounts/credits";
 import AccountChip from "./account/AccountChip";
 import { loadTalk, saveTalk, TalkForm, type TalkSetup } from "./TalkingVideo";
 import { buildTalk, type TalkJob } from "./talkRunner";
@@ -117,6 +119,8 @@ type Item = {
   design?: { from: "canva"; name: string; colors: string[]; token: string }; // a design the user brought in, not made here
   lessons?: string[]; // the rules learned from past fixes that the prompt booster used for this result
   rated?: "up" | "down"; // the person's thumbs up or down
+  turnedDownOf?: string; // this is the free remake of a result the person turned down (👎)
+  remakeUsed?: boolean; // this result was turned down and already had its free remake
 };
 
 /** Something the chat offers to do, always shown with its price first. */
@@ -134,7 +138,7 @@ type ChatAct =
   | { type: "filmEdit" } // open the film in Film Set
   | { type: "remember"; taste: TasteCode } // Brand brain: remember a change asked for again and again
   | { type: "brainSkip"; taste: TasteCode }; // ...or don't offer it again
-type ChatOffer = { label: string; cost: number; act: ChatAct; free?: boolean };
+type ChatOffer = { label: string; cost: number; act: ChatAct; free?: boolean; turnedDown?: boolean };
 type ChatMsg = {
   id: string;
   thread: string; // the first version this conversation is about
@@ -373,6 +377,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
   const takeRuns = useRef(new Set<string>());
   const madeHere = useRef(new Set<string>()); // jobs started on this page visit, so old gallery items are never counted again
   const nextFree = useRef(false); // the next job is a free remake under the promise
+  const nextTurnedDown = useRef<string | null>(null); // ...of this result, which the person turned down
 
   const isAuto = choice === AUTO;
   const brandOn = useBrand && hasBrand(brand);
@@ -674,8 +679,10 @@ export default function Studio({ mode }: { mode: AppMode }) {
       hasAudio: spec.hasAudio ?? Boolean(m.audio && wantSound),
       stage: "video",
       free: nextFree.current || undefined,
+      turnedDownOf: (nextFree.current && nextTurnedDown.current) || undefined,
     };
     nextFree.current = false;
+    nextTurnedDown.current = null;
     madeHere.current.add(item.id);
     // Behind the scenes: a video made from words starts as a checked picture; premium pictures get two takes.
     const plain = !spec.sourceUrl && !spec.purpose && !spec.refs?.length;
@@ -1117,8 +1124,10 @@ export default function Studio({ mode }: { mode: AppMode }) {
           : "uses your own pictures",
       story,
       free: nextFree.current || undefined,
+      turnedDownOf: (nextFree.current && nextTurnedDown.current) || undefined,
     };
     nextFree.current = false;
+    nextTurnedDown.current = null;
     madeHere.current.add(item.id);
     setItems((prev) => [item, ...prev]);
     setSelectedId(item.id);
@@ -1590,6 +1599,8 @@ export default function Studio({ mode }: { mode: AppMode }) {
       if (!madeHere.current.has(it.id)) continue;
       if (it.status === "done" && !it.charged) {
         if (!it.free && mode === "live") logUsed(it.id, creditsFor(itemCost(it)), it.modelName);
+        // A free remake of a result the person turned down: what it was charged comes back now it's made.
+        if (it.free && it.turnedDownOf && mode === "live") logTurnedDownRemake(it.turnedDownOf, it.id, creditsForUsd(itemCost(it)), it.fixNote ?? it.modelName);
         if (!it.design) learn(it, "made");
         // Results that had the final check already have their check's result; older ones are checked now.
         const fc = it.finalCheck?.state === "done" ? it.finalCheck : undefined;
@@ -2606,7 +2617,48 @@ export default function Studio({ mode }: { mode: AppMode }) {
     if (it.rated) return;
     update(it.id, { rated: up ? "up" : "down" });
     learn(it, up ? "thumbs_up" : "thumbs_down");
-    if (!up) say(rootOf(it.id), it.id, { text: "Sorry it missed. Tell me what's off and I'll fix it, or tap 🔍 Find what's wrong and I'll look for you." });
+    if (up) return;
+    say(rootOf(it.id), it.id, {
+      text: freeRemakeOk(it)
+        ? "Sorry it missed. Tell me what should be different and I'll make it again. Your first remake of this one is free."
+        : "Sorry it missed. Tell me what's off and I'll fix it, or tap 🔍 Find what's wrong and I'll look for you.",
+    });
+  }
+
+  /** "Not what you asked for?": a picture or video turned down (👎) gets one free remake, within a day and this month's allowance. */
+  function freeRemakeOk(it: Item): boolean {
+    if (mode !== "live") return false;
+    return canFreeRemake({
+      kind: it.kind,
+      createdAt: it.createdAt,
+      project: Boolean(it.ad || it.talk || it.film || it.script || it.design || designOf(it)),
+      free: it.free,
+      used: it.remakeUsed,
+      demo: it.demo,
+    });
+  }
+
+  /**
+   * After a 👎, the remake offers for that result are free while the month's
+   * allowance covers them. Returns the offers, and a line to add when the
+   * allowance left is too small for this one.
+   */
+  function turnDownOffers(it: Item, offers: ChatOffer[]): { offers: ChatOffer[]; note: string } {
+    if (it.rated !== "down" || !freeRemakeOk(it)) return { offers, note: "" };
+    const left = remakeCreditsLeft();
+    let tooBig = false;
+    const out = offers.map((o) => {
+      if (o.act.type !== "fix") return o;
+      if (!fitsAllowance(creditsFor(o.cost), left)) {
+        tooBig = true;
+        return o;
+      }
+      return { ...o, free: true, turnedDown: true };
+    });
+    return {
+      offers: out,
+      note: tooBig ? ` This month's free remakes have ${Math.floor(left)} credits left, which doesn't cover ${out.some((o) => o.free) ? "the bigger option" : "this one"}, so that's charged as normal.` : "",
+    };
   }
 
   /**
@@ -2791,10 +2843,11 @@ export default function Studio({ mode }: { mode: AppMode }) {
         }
         const note = it.kind === "image" && a.fix ? a.fix : a.problems.join(" ");
         const how: FixMode = it.kind === "image" ? suggestFixMode(note) : "edit";
+        const down = turnDownOffers(it, [{ label: "🔧 Fix these", cost: fixCost(it, how), act: { type: "fix", note, how, newPrompt: it.kind === "video" ? a.prompt : undefined } }]);
         say(thread, it.id, {
-          text: "Here's what I found. Want me to fix it?",
+          text: `Here's what I found. Want me to fix it?${down.offers[0].free ? " Since this one wasn't what you asked for, the remake is free." : ""}${down.note}`,
           problems: a.problems,
-          offers: [{ label: "🔧 Fix these", cost: fixCost(it, how), act: { type: "fix", note, how, newPrompt: it.kind === "video" ? a.prompt : undefined } }],
+          offers: down.offers,
           state: "open",
         });
       })
@@ -2995,20 +3048,37 @@ export default function Studio({ mode }: { mode: AppMode }) {
         return;
       }
       const how = suggestFixMode(text);
+      const down = turnDownOffers(it, how === "edit" ? [editOffer, remakeOffer] : [remakeOffer, editOffer]);
+      if (down.offers.some((o) => o.free)) {
+        reply({
+          text: `${
+            how === "edit"
+              ? "I'll change just that and keep everything else the same. If it needs a new angle or layout, pick Remake instead."
+              : "That needs a fresh picture (new angle or layout), made from your idea plus the fix."
+          } Since this one wasn't what you asked for, the remake is free.${down.note}`,
+          offers: down.offers,
+          state: "open",
+        });
+        return;
+      }
       reply({
         text:
-          how === "edit"
+          (how === "edit"
             ? `I'll change just that and keep everything else the same. That costs ${price(editOffer.cost)}. If it needs a new angle or layout, pick Remake instead.`
-            : `That needs a fresh picture (new angle or layout), made from your idea plus the fix. That costs ${price(remakeOffer.cost)}.`,
-        offers: how === "edit" ? [editOffer, remakeOffer] : [remakeOffer, editOffer],
+            : `That needs a fresh picture (new angle or layout), made from your idea plus the fix. That costs ${price(remakeOffer.cost)}.`) + down.note,
+        offers: down.offers,
         state: "open",
       });
       return;
     }
     const cost = fixCost(it, "edit");
+    const down = turnDownOffers(it, [{ label: "🔧 Remake with the fix", cost, act: { type: "fix", note: text, how: "edit" } }]);
+    const free = down.offers[0].free;
     reply({
-      text: `Videos can't be edited in place, so I'll make it again with your change${it.story ? ", shot by shot" : ""}. That costs ${price(cost)}.`,
-      offers: [{ label: "🔧 Remake with the fix", cost, act: { type: "fix", note: text, how: "edit" } }],
+      text: `Videos can't be edited in place, so I'll make it again with your change${it.story ? ", shot by shot" : ""}. ${
+        free ? "Since this one wasn't what you asked for, the remake is free." : `That costs ${price(cost)}.`
+      }${down.note}`,
+      offers: down.offers,
       state: "open",
     });
   }
@@ -3042,6 +3112,16 @@ export default function Studio({ mode }: { mode: AppMode }) {
       return;
     }
     if (offer.free) nextFree.current = true;
+    if (offer.turnedDown) {
+      // Checked again at the moment of the tap: once per result, and within this month's allowance.
+      if (it.remakeUsed || !fitsAllowance(creditsFor(offer.cost), remakeCreditsLeft())) {
+        nextFree.current = false;
+        patchMsg(msg.id, { state: "cancelled" });
+        say(msg.thread, it.id, { text: "This one already had its free remake (or this month's free remakes are used up). Tell me the change again and I'll show the price." });
+        return;
+      }
+      nextTurnedDown.current = it.id;
+    }
     if (a.type === "fix" || a.type === "ad") learn(it, msg.problems?.length ? "find" : "fix", { note: a.note, problems: msg.problems });
     if (a.type === "fix" || a.type === "ad" || a.type === "film") brainNotice(it, msg.thread, a.note);
     if (a.type === "fix") err = fixItem(it, a.note, a.newPrompt, a.how);
@@ -3063,7 +3143,10 @@ export default function Studio({ mode }: { mode: AppMode }) {
     else if (a.type === "shape" && it.kind === "image") reshapeImage(it, a.aspectRatio);
     else if (a.type === "ad" && it.ad) startAd(changedAdJob(it.ad, a.plan, a.card).job, { parentId: it.id, fixNote: a.note, aspectRatio: it.aspectRatio });
     if (offer.free) {
-      if (err || nextFree.current) nextFree.current = false;
+      if (err || nextFree.current) {
+        nextFree.current = false;
+        nextTurnedDown.current = null;
+      } else if (offer.turnedDown) update(it.id, { remakeUsed: true }); // its credits come back once the remake is made
       else logFreeRemake(it.id, a.type === "fix" ? a.note.slice(0, 120) : "Free remake");
     }
     if (err) {
@@ -4271,12 +4354,24 @@ export default function Studio({ mode }: { mode: AppMode }) {
         {selected.status === "done" && selected.url && !selected.design && (
           <p className="rate-row muted small">
             {selected.rated ? (
-              selected.rated === "up" ? "Thanks! Glad it's right." : "Thanks. Tell me what's off in the chat and I'll fix it."
+              selected.rated === "up"
+                ? "Thanks! Glad it's right."
+                : freeRemakeOk(selected)
+                ? "Tell me what's off in the chat. Your first remake of this one is free."
+                : "Thanks. Tell me what's off in the chat and I'll fix it."
             ) : (
               <>
                 Is this what you wanted?
                 <button className="rate-btn" aria-label="Yes, it's right" title="Yes, it's right" onClick={() => rateResult(selected, true)}>👍</button>
-                <button className="rate-btn" aria-label="No, something's off" title="No, something's off" onClick={() => rateResult(selected, false)}>👎</button>
+                <button
+                  className="rate-btn"
+                  aria-label={freeRemakeOk(selected) ? "No, something's off. Get one free remake" : "No, something's off"}
+                  title={freeRemakeOk(selected) ? "No, something's off. Get one free remake" : "No, something's off"}
+                  onClick={() => rateResult(selected, false)}
+                >
+                  👎
+                </button>
+                {freeRemakeOk(selected) && <span className="rate-hint">Not quite? 👎 gets you one free remake.</span>}
               </>
             )}
           </p>
