@@ -3583,11 +3583,11 @@ export default function Studio({ mode }: { mode: AppMode }) {
         <div className="sub-label">Sound</div>
         <div className="segmented">
           <button className={sound ? "seg active" : "seg"} onClick={() => setSound(true)}>
-            <strong>🔊 With sound</strong>
+            <strong className="with-glass"><GlassIcon name="sound" size={20} /> With sound</strong>
             <span>est. {formatCost(costWith)}</span>
           </button>
           <button className={!sound ? "seg active" : "seg"} onClick={() => setSound(false)}>
-            <strong>🔇 No sound</strong>
+            <strong className="with-glass"><GlassIcon name="mute" size={20} /> No sound</strong>
             <span>est. {formatCost(costWithout)}</span>
           </button>
         </div>
@@ -3982,7 +3982,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
               }}
             >
               <span className="tab-icon" aria-hidden>
-                {k === "image" ? <IconImage /> : <IconVideo />}
+                <GlassIcon name={k === "image" ? "image" : "video"} size={20} />
               </span>
               {k === "image" ? "Image" : "Video clip"}
             </button>
@@ -3997,7 +3997,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
             }}
           >
             <span className="tab-icon" aria-hidden>
-              🎬
+              <GlassIcon name="ad" size={20} />
             </span>
             Full ad
           </button>
@@ -4012,7 +4012,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
             }}
           >
             <span className="tab-icon" aria-hidden>
-              🗣️
+              <GlassIcon name="talk" size={20} />
             </span>
             You, talking <span className="tag tag-rec">New</span>
           </button>
@@ -4025,7 +4025,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
         )}
         {!adMode && !talkMode && (
           <button className="film-teaser" onClick={() => go("film")}>
-            <span aria-hidden>🎬</span>
+            <GlassIcon name="film" size={22} tile />
             <span>
               <strong>Want to direct it like a film?</strong> Pick the camera angle, lens, light and look shot by shot, with the same characters in every shot.
             </span>

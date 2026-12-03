@@ -1,5 +1,6 @@
 "use client";
 
+import { GlassIcon } from "@/components/GlassIcon";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { AppMode } from "@/lib/config";
 import { COST_NOTE, type AspectRatio } from "@/lib/models";
@@ -317,7 +318,7 @@ export default function ScriptToVideo({
   return (
     <div className="guided script-set" aria-label={SCRIPT_NAME}>
       <div className="guided-head">
-        <span className="film-badge">📜 {SCRIPT_NAME}</span>
+        <span className="film-badge"><GlassIcon name="script" size={15} /> {SCRIPT_NAME}</span>
         <h1>
           Your script, <em>turned into a video</em>
         </h1>

@@ -1,5 +1,6 @@
 "use client";
 
+import { GlassIcon } from "@/components/GlassIcon";
 import { useEffect, useRef, useState } from "react";
 import type { AppMode } from "@/lib/config";
 import type { BrandInfo } from "@/lib/brand";
@@ -408,7 +409,7 @@ export default function ClipMyVideo({
     return (
       <div className="guided clips-set" aria-label={CLIPS_NAME}>
         <div className="guided-head">
-          <span className="film-badge">✂️ {CLIPS_NAME}</span>
+          <span className="film-badge"><GlassIcon name="clips" size={15} /> {CLIPS_NAME}</span>
           <h1>
             One long video, <em>lots of short clips</em>
           </h1>
@@ -546,7 +547,7 @@ export default function ClipMyVideo({
   return (
     <div className="guided clips-set" aria-label={CLIPS_NAME}>
       <div className="guided-head">
-        <span className="film-badge">✂️ {CLIPS_NAME}</span>
+        <span className="film-badge"><GlassIcon name="clips" size={15} /> {CLIPS_NAME}</span>
         <h1>
           The best moments, <em>ready to clip</em>
         </h1>
