@@ -6,7 +6,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { clearDevice, flush, startSync } from "./sync";
-import { setServerPromiseUsed, setAccountMode } from "../creditLog";
+import { setServerPromiseUsed, setServerRemakeLeft, setAccountMode } from "../creditLog";
 
 export type Me = {
   email: string;
@@ -18,6 +18,7 @@ export type Me = {
   admin: boolean;
   voice: { at: number } | null;
   promiseUsed: number;
+  remakeLeft: number;
   createdAt: number;
 };
 
@@ -58,6 +59,7 @@ export function AccountGate({ children }: { children: React.ReactNode }) {
     if (d?.user) {
       setMe(d.user);
       setServerPromiseUsed(d.user.promiseUsed ?? 0);
+      setServerRemakeLeft(d.user.remakeLeft ?? 0);
     }
     return d?.user as Me | undefined;
   }, []);
