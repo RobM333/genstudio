@@ -132,6 +132,21 @@ async function main() {
   for (let i = 3; i <= 10; i++) await store.promiseAction(fan.id, { itemId: `item-${i}`, kind: "free_remake", credits: 1, what: "remake" });
   assert.deepEqual(await store.promiseAction(fan.id, { itemId: "item-11", kind: "refund", credits: 5, fault: "missing_item", what: "x" }), { ok: false, reason: "capped" });
 
+  // ---- free remakes of results turned down: once each, within a fifth of the plan's credits ----
+  const fanNow = (await store.getUser(fan.id))!;
+  assert.equal(store.remakeLeft(fanNow), 100, "Creator: 100 credits of free remakes a month");
+  await store.changeCredits(fan.id, 300, "admin", "Top-up");
+  await store.chargeStep(fan.id, 200, "Remakes");
+  const r1 = await store.freeRemake(fan.id, { itemId: "pic-1", credits: 40, what: "the dog should be brown" });
+  assert.ok(r1.ok && r1.credits === 40);
+  assert.deepEqual(await store.freeRemake(fan.id, { itemId: "pic-1", credits: 40, what: "again" }), { ok: false, reason: "already" });
+  assert.ok((await store.freeRemake(fan.id, { itemId: "pic-2", credits: 50, what: "brighter" })).ok);
+  assert.deepEqual(await store.freeRemake(fan.id, { itemId: "pic-3", credits: 20, what: "too much" }), { ok: false, reason: "capped" });
+  assert.equal(store.remakeLeft((await store.getUser(fan.id))!), 10);
+  assert.equal(store.remakeLeft((await store.getUser(fan.id))!, Date.UTC(2027, 5, 1)), 100, "a new month starts fresh");
+  const fresh = await join("gil@example.com", now);
+  assert.deepEqual(await store.freeRemake(fresh.id, { itemId: "pic-9", credits: 30, what: "x" }), { ok: false, reason: "nothing" }, "never more than was charged");
+
   // ---- saved work, with the ElevenLabs key encrypted ----
   await store.writeData(fan.id, "gallery", JSON.stringify([{ id: "a" }]));
   await store.writeData(fan.id, "elevenlabs", JSON.stringify({ key: "sk_secret_123" }));
@@ -242,14 +257,18 @@ async function main() {
   const moved = await store.applyPlanChanges((await store.getUser(dan.id))!, after);
   assert.equal(moved.plan, "free");
   assert.equal(moved.foundingEnded, "2026-12-24");
-  assert.equal(moved.credits, 50, "topped up to the Free plan's 50");
+  assert.equal(moved.credits, 70, "the Free plan's 50 added to the 20 left (unused credits roll over)");
   assert.equal(store.foundingStage(moved, after)?.stage, "ended");
   const again2 = await store.applyPlanChanges(moved, after + 3600_000);
-  assert.equal(again2.credits, 50, "only once a month");
+  assert.equal(again2.credits, 70, "only once a month");
   const nextMonth = await store.applyPlanChanges(again2, Date.UTC(2027, 0, 2));
-  assert.equal(nextMonth.credits, 50);
+  assert.equal(nextMonth.credits, 100, "rolls over, but never past two months' worth");
+  const capped = await store.applyPlanChanges(nextMonth, Date.UTC(2027, 1, 2));
+  assert.equal(capped.credits, 100, "a full balance gets no more");
   await store.chargeStep(dan.id, 45, "Pictures");
-  assert.equal((await store.applyPlanChanges((await store.getUser(dan.id))!, Date.UTC(2027, 1, 1))).credits, 50);
+  assert.equal((await store.applyPlanChanges((await store.getUser(dan.id))!, Date.UTC(2027, 2, 1))).credits, 100);
+  await store.chargeStep(dan.id, 90, "Videos");
+  assert.equal((await store.applyPlanChanges((await store.getUser(dan.id))!, Date.UTC(2027, 3, 1))).credits, 60, "10 left plus 50");
   // Someone with credits left keeps them.
   const erin = await join("erin@example.com", now);
   assert.equal((await store.applyPlanChanges(erin, after)).credits, 500);

@@ -5,6 +5,7 @@ import { authSecret } from "./session";
 import { isAdminEmail } from "./config";
 import { cleanEmail, OFFER } from "../founding";
 import { monthKey, MONTHLY_CAP, type FaultCode } from "../promise";
+import { refillCredits, remakeAllowance, REMAKE_WINDOW_HOURS } from "../remake";
 
 // Everything an account keeps, and the few things that change it. Credits only
 // ever change through changeCredits(), which writes a line in the person's
@@ -33,6 +34,8 @@ export type User = {
   deletedVoices?: string[];
   /** Automatic refunds and free remakes under the promise this month. */
   promise?: { month: string; used: number };
+  /** Credits given back for free remakes of results the person turned down, this month. */
+  remakes?: { month: string; credits: number };
   /** Credits spent on AI work so far, less what came back (for the owner's page). */
   used?: number;
   /** Bonus credits earned by sharing their invite link. */
@@ -313,6 +316,58 @@ export async function promiseAction(
   return r.ok ? { ok: true, credits, user: r.user } : { ok: false, reason: "nothing" };
 }
 
+/** The plan whose free remake allowance applies. The owner gets the biggest. */
+function remakePlan(u: User): PlanId {
+  return u.admin ? "studio" : u.plan;
+}
+
+/** Credits' worth of free remakes left this month. */
+export function remakeLeft(u: User, now = Date.now()): number {
+  const used = u.remakes?.month === monthKey(now) ? u.remakes.credits : 0;
+  return Math.max(0, round1(remakeAllowance(remakePlan(u)) - used));
+}
+
+export type RemakeResult = { ok: true; credits: number; user: User } | { ok: false; reason: "capped" | "already" | "nothing" };
+
+/**
+ * "Not what you asked for?": the person turned a result down and its remake
+ * has finished, so the remake's credits come back. Once per turned-down
+ * result, within this month's allowance, and never more than was charged in
+ * the last day less what was already given back.
+ */
+export async function freeRemake(userId: string, opts: { itemId: string; credits: number; what: string }, now = Date.now()): Promise<RemakeResult> {
+  const s = await store();
+  const itemId = opts.itemId.replace(/[^\w-]/g, "").slice(0, 80);
+  const want = round1(Math.max(0, Number(opts.credits) || 0));
+  if (!itemId || want <= 0) return { ok: false, reason: "nothing" };
+  const month = monthKey(now);
+  // Bounded by what was really charged recently (the remake itself), less what already came back.
+  const recent = (await history(userId, 300)).filter((e) => now - e.at < REMAKE_WINDOW_HOURS * 3600_000);
+  const charged = -recent.filter((e) => e.type === "charge").reduce((n, e) => n + e.credits, 0);
+  const given = recent.filter((e) => e.type === "promise" || e.type === "refund").reduce((n, e) => n + e.credits, 0);
+  const credits = round1(Math.min(want, Math.max(0, charged - given)));
+  if (credits <= 0) return { ok: false, reason: "nothing" };
+  // Count it against this month's allowance first, so two at once can't both slip under it.
+  let capped = false;
+  const counted = await saveUser(userId, (u) => {
+    const used = u.remakes?.month === month ? u.remakes.credits : 0;
+    if (used + credits > remakeAllowance(remakePlan(u)) + 1e-9) {
+      capped = true;
+      return null as unknown as User;
+    }
+    return { ...u, remakes: { month, credits: round1(used + credits) } };
+  }).catch(() => null);
+  if (!counted) return { ok: false, reason: capped ? "capped" : "nothing" };
+  const undo = () =>
+    saveUser(userId, (u) => ({ ...u, remakes: { month, credits: Math.max(0, round1((u.remakes?.month === month ? u.remakes.credits : credits) - credits)) } }));
+  if (!(await s.set(`remake/${userId}/${itemId}`, { at: now, credits, what: opts.what }, { onlyIfNew: true }))) {
+    await undo();
+    return { ok: false, reason: "already" };
+  }
+  const r = await changeCredits(userId, credits, "promise", `Free remake: ${opts.what}`.slice(0, 160), itemId, now);
+  return r.ok ? { ok: true, credits, user: r.user } : { ok: false, reason: "nothing" };
+}
+
 // ---------- the free Founding month ending, and the Free plan ----------
 
 const today = (now: number) => new Date(now).toISOString().slice(0, 10);
@@ -332,8 +387,8 @@ export function foundingStage(u: User, now = Date.now()): { stage: FoundingStage
  * Keeps the plan right, run whenever the account is read. Nobody is ever
  * charged here (payments aren't built): when a free month ends the person moves
  * to the Free plan and keeps their saved work and any credits left. On the Free
- * plan the balance is topped up to 50 at the start of each month (unused Free
- * credits don't pile up).
+ * plan 50 credits are added at the start of each month, and unused credits roll
+ * over for one month: the refill never takes the balance past 100.
  */
 export async function applyPlanChanges(user: User, now = Date.now()): Promise<User> {
   if (user.admin) return user;
@@ -346,7 +401,8 @@ export async function applyPlanChanges(user: User, now = Date.now()): Promise<Us
     const endNow = Boolean(u.planUntil && u.plan !== "free" && u.planUntil <= today(now));
     const isFree = endNow || u.plan === "free";
     if (!endNow && !(isFree && u.freeMonth !== month)) return null as unknown as User;
-    topUp = endNow || u.freeMonth !== month ? Math.max(0, round1(OFFER.afterCredits - (u.credits || 0))) : 0;
+    // Unused credits roll over for one month: the refill never takes the balance past two months' worth.
+    topUp = endNow || u.freeMonth !== month ? refillCredits(u.credits || 0, OFFER.afterCredits) : 0;
     const out: User = { ...u, freeMonth: isFree ? month : u.freeMonth };
     if (endNow) {
       out.plan = "free";
@@ -357,7 +413,7 @@ export async function applyPlanChanges(user: User, now = Date.now()): Promise<Us
   }).catch(() => null);
   if (!next) return (await getUser(user.id)) ?? user;
   if (topUp > 0) {
-    const r = await changeCredits(user.id, topUp, "grant", `Free plan: topped up to ${OFFER.afterCredits} credits for the month`, undefined, now);
+    const r = await changeCredits(user.id, topUp, "grant", `Free plan: ${OFFER.afterCredits} credits for the month (unused credits roll over for a month)`, undefined, now);
     if (r.ok) return r.user;
   }
   return next;
@@ -507,6 +563,7 @@ export async function deleteAccount(userId: string): Promise<boolean> {
     ...(await s.keys(`data/${userId}/`)),
     ...(await s.keys(`ledger/${userId}/`)),
     ...(await s.keys(`promise/${userId}/`)),
+    ...(await s.keys(`remake/${userId}/`)),
     `email/${emailKey(user.email)}`,
     `invite/${emailKey(user.email)}`,
     `code/${emailKey(user.email)}`,

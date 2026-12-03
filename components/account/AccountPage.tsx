@@ -129,6 +129,11 @@ export default function AccountPage() {
         <p className="muted small">
           Automatic refunds and free remakes used this month: {me.promiseUsed} of {MONTHLY_CAP}.
         </p>
+        <p className="muted small">
+          Free remakes left this month: about {Math.floor(me.remakeLeft ?? 0)} credits&apos; worth. When a picture or video isn&apos;t what you asked for, tap 👎 within a day
+          and tell us what&apos;s off. Its remake is free, once per result.
+        </p>
+        <p className="muted small">Unused credits roll over to the next month, up to one month&apos;s worth.</p>
       </section>
 
       {stage && stage.stage !== "active" && (

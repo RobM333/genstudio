@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { creditExamples, PLANS, planPrice, YEARLY_DISCOUNT } from "@/lib/pricing";
 import { ADVERTISE_PROMISE, FAULTS, MONTHLY_CAP, NOT_COVERED } from "@/lib/promise";
+import { remakeAllowance, remakeDetail, REMAKE_HEADLINE, rolloverCap, rolloverDetail, ROLLOVER_HEADLINE } from "@/lib/remake";
 
 // The proposed plans. Nothing can be bought yet: there are no accounts or
 // payments, so the buttons only say so.
@@ -35,6 +36,22 @@ export default function Pricing() {
           Create without <em>limits</em>
         </h1>
         <p className="muted">One AI creative studio, from your first picture to finished commercials.</p>
+        <div className="fair-cards">
+          <a className="fair-card" href="#fair">
+            <span className="fair-icon" aria-hidden>↺</span>
+            <span>
+              <strong>{REMAKE_HEADLINE}</strong>
+              <span className="muted small">Tap 👎, say what&apos;s off, and we make it again on us. Once per result.</span>
+            </span>
+          </a>
+          <a className="fair-card" href="#fair">
+            <span className="fair-icon" aria-hidden>⇥</span>
+            <span>
+              <strong>{ROLLOVER_HEADLINE}</strong>
+              <span className="muted small">Quiet month? What you don&apos;t use carries over, up to one month&apos;s worth.</span>
+            </span>
+          </a>
+        </div>
         <div className="tabs pricing-toggle" role="tablist" aria-label="Billing">
           <button role="tab" aria-selected={!yearly} className={!yearly ? "tab active" : "tab"} onClick={() => setYearly(false)}>
             Monthly
@@ -62,6 +79,9 @@ export default function Pricing() {
                 {p.monthly === 0 ? "Free forever" : yearly ? `$${Math.round(price * 12)} billed once a year` : "Billed monthly, cancel any time"}
               </p>
               <p className="plan-credits">{p.credits.toLocaleString("en-US")} credits a month</p>
+              <p className="muted small plan-fair">
+                Rolls over up to {rolloverCap(p.id).toLocaleString("en-US")}. Free remakes worth up to {remakeAllowance(p.id).toLocaleString("en-US")} credits a month.
+              </p>
               <ul className="plan-features">
                 {p.features.map((f) => (
                   <li key={f.text} className={f.soon ? "soon" : ""}>
@@ -102,6 +122,21 @@ export default function Pricing() {
             ))}
           </tbody>
         </table>
+      </section>
+
+      <section className="pricing-section" id="fair">
+        <h2>Fair with your credits</h2>
+        <div className="fair-detail">
+          <div>
+            <h3>↺ {REMAKE_HEADLINE}</h3>
+            <p className="muted small">{remakeDetail()}</p>
+          </div>
+          <div>
+            <h3>⇥ {ROLLOVER_HEADLINE}</h3>
+            <p className="muted small">{rolloverDetail()}</p>
+          </div>
+        </div>
+        <p className="muted small">Jobs that fail never use credits, and every job shows its estimated price before it starts.</p>
       </section>
 
       {showPromise && (

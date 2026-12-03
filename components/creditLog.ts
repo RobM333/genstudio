@@ -5,19 +5,26 @@
 // promise applies, and tells the server, which keeps its own limits (once per
 // job, 10 a month, never more than was charged).
 
-import { alreadyReturned, usedInMonth, type CreditEntry, type FaultCode } from "@/lib/promise";
+import { alreadyReturned, monthKey, usedInMonth, type CreditEntry, type FaultCode } from "@/lib/promise";
+import { remakeAllowance } from "@/lib/remake";
 
 const KEY = "genstudio.credits.v1";
 const MAX = 500;
 
 let accountMode = false;
 let serverUsed = 0;
+let serverRemakeLeft: number | null = null;
 /** Called by the account wrapper when someone is signed in. */
 export function setAccountMode(on: boolean) {
   accountMode = on;
 }
 export function setServerPromiseUsed(n: number) {
   serverUsed = Math.max(0, Number(n) || 0);
+}
+
+/** Credits' worth of free remakes left this month, from the account. */
+export function setServerRemakeLeft(n: number) {
+  serverRemakeLeft = Math.max(0, Number(n) || 0);
 }
 
 function tellServer(body: Record<string, unknown>) {
@@ -83,4 +90,55 @@ export function logAutoRemake(itemId: string, credits: number, what: string) {
 export function usedThisMonth(): number {
   const here = usedInMonth(readLog(), Date.now());
   return accountMode ? Math.max(here, serverUsed) : here;
+}
+
+const TURNED_DOWN = "genstudio.turnedDown.v1";
+
+function readTurnedDown(): { at: number; itemId: string; credits: number }[] {
+  try {
+    const list = JSON.parse(localStorage.getItem(TURNED_DOWN) || "[]");
+    return Array.isArray(list) ? list : [];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Credits' worth of free remakes left this month. With an account the server
+ * decides; without one (trying the studio locally) this browser keeps count,
+ * at the Creator plan's allowance.
+ */
+export function remakeCreditsLeft(): number {
+  if (accountMode && serverRemakeLeft !== null) return serverRemakeLeft;
+  const m = monthKey(Date.now());
+  const used = readTurnedDown().filter((e) => monthKey(e.at) === m).reduce((n, e) => n + e.credits, 0);
+  return Math.max(0, remakeAllowance("creator") - used);
+}
+
+/**
+ * "Not what you asked for?": the free remake of a result the person turned
+ * down has finished. With accounts, the remake was charged like any job, so
+ * the server gives its credits back (once per turned-down result, within the
+ * month's allowance, never more than was charged).
+ */
+export function logTurnedDownRemake(turnedDownId: string, remakeId: string, credits: number, what: string) {
+  if (credits <= 0) return;
+  write([...readLog(), { at: Date.now(), itemId: remakeId, type: "free_remake", credits: 0, what: `free remake: ${what}`.slice(0, 120) }]);
+  try {
+    localStorage.setItem(TURNED_DOWN, JSON.stringify([...readTurnedDown(), { at: Date.now(), itemId: turnedDownId, credits }].slice(-200)));
+  } catch {
+    // storage full or blocked: the server still keeps its own count
+  }
+  if (serverRemakeLeft !== null) serverRemakeLeft = Math.max(0, serverRemakeLeft - credits);
+  if (!accountMode) return;
+  fetch("/api/me/promise", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ itemId: turnedDownId, kind: "turned_down", credits, what: what.slice(0, 120) }),
+  })
+    .then((r) => r.json())
+    .then((d) => {
+      if (d && typeof d.remakeLeft === "number") serverRemakeLeft = d.remakeLeft;
+    })
+    .catch(() => {});
 }
