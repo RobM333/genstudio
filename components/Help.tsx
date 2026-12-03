@@ -5,6 +5,7 @@
 // helper chat in the corner.
 
 import { useEffect, useRef, useState } from "react";
+import { GlassIcon } from "@/components/GlassIcon";
 import { FIRST_TIPS, INFO, START_CARDS, TOOLS, toolFor, type HelpTurn, type Place } from "@/lib/help";
 
 const TOASTY = "/brand/toasty-face.webp";
@@ -49,9 +50,7 @@ export function StartCards({ onGo }: { onGo: (p: Place) => void }) {
     <div className="start-cards" role="list">
       {START_CARDS.map((c) => (
         <button key={c.place} role="listitem" className="start-card" onClick={() => onGo(c.place)}>
-          <span className="start-emoji" aria-hidden>
-            {c.emoji}
-          </span>
+          <GlassIcon name={c.place} size={36} tile />
           <span className="start-text">
             <strong>{c.title}</strong>
             <span>{c.sub}</span>
@@ -129,10 +128,10 @@ export function Info({ k, label }: { k: keyof typeof INFO; label?: string }) {
 /** The phone menu: four big buttons, with "More" opening every tool in plain words. */
 export function MobileNav({ current, onGo }: { current: Place; onGo: (p: Place) => void }) {
   const [more, setMore] = useState(false);
-  const main: { place: Place; label: string; emoji: string }[] = [
-    { place: "home", label: "Home", emoji: "🏠" },
-    { place: "create", label: "Create", emoji: "✨" },
-    { place: "gallery", label: "Gallery", emoji: "🗂️" },
+  const main: { place: Place; label: string }[] = [
+    { place: "home", label: "Home" },
+    { place: "create", label: "Create" },
+    { place: "gallery", label: "Gallery" },
   ];
   const go = (p: Place) => {
     setMore(false);
@@ -147,12 +146,12 @@ export function MobileNav({ current, onGo }: { current: Place; onGo: (p: Place) 
       <nav className="mobile-nav" aria-label="Main">
         {main.map((m) => (
           <button key={m.place} className={current === m.place ? "active" : ""} onClick={() => go(m.place)}>
-            <span aria-hidden>{m.emoji}</span>
+            <GlassIcon name={m.place} size={20} />
             {m.label}
           </button>
         ))}
         <button className={more ? "active" : ""} onClick={() => setMore(!more)} aria-expanded={more}>
-          <span aria-hidden>☰</span>
+          <GlassIcon name="more" size={20} />
           All tools
         </button>
       </nav>
@@ -166,9 +165,7 @@ export function MobileNav({ current, onGo }: { current: Place; onGo: (p: Place) 
           </div>
           {TOOLS.map((t) => (
             <button key={t.place} className="mobile-tool" onClick={() => go(t.place)}>
-              <span className="start-emoji" aria-hidden>
-                {t.emoji}
-              </span>
+              <GlassIcon name={t.place} size={24} tile />
               <span className="start-text">
                 <strong>{t.name}</strong>
                 <span>{t.plain}</span>
