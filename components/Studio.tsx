@@ -10,6 +10,7 @@ import { brandValues, coverCrop, fillTemplate, sizeLabel, TEMPLATE_CATEGORIES, t
 import type { AppMode } from "@/lib/config";
 import { INSPIRATION, TEMPLATE_MEDIA, type ShowcaseMedia } from "@/lib/showcase";
 import { FirstTip, Info, MobileNav, StartCards, Toasty, useIsNewcomer } from "@/components/Help";
+import { GlassIcon } from "@/components/GlassIcon";
 import { shapeName, type Place } from "@/lib/help";
 import { checkPrompt } from "@/lib/safety";
 import AgreeModal, { hasAcceptedTerms } from "./AgreeModal";
@@ -4608,10 +4609,10 @@ export default function Studio({ mode }: { mode: AppMode }) {
   );
 
   const NAV: { id: View; label: string; icon: React.ReactNode }[] = [
-    { id: "home", label: "Home", icon: <IconHome /> },
-    { id: "create", label: "Create", icon: <IconSpark /> },
-    { id: "templates", label: "Templates", icon: <IconGrid /> },
-    { id: "gallery", label: "Gallery", icon: <IconImage /> },
+    { id: "home", label: "Home", icon: <GlassIcon name="home" size={18} /> },
+    { id: "create", label: "Create", icon: <GlassIcon name="spark" size={18} /> },
+    { id: "templates", label: "Templates", icon: <GlassIcon name="templates" size={18} /> },
+    { id: "gallery", label: "Gallery", icon: <GlassIcon name="gallery" size={18} /> },
   ];
 
   const navButton = (n: (typeof NAV)[number]) => (
@@ -4667,40 +4668,40 @@ export default function Studio({ mode }: { mode: AppMode }) {
           {NAV.filter((n) => n.id === "create" || n.id === "templates").map(navButton)}
           <button className={view === "film" ? "nav-item active" : "nav-item"} onClick={() => go("film")} title="Direct it like a film, shot by shot">
             <span className="nav-icon" aria-hidden>
-              🎬
+              <GlassIcon name="film" size={18} />
             </span>
             {FILM_NAME} {newcomer && <span className="soon-tag new-tag">New</span>}
           </button>
           <button className={view === "script" ? "nav-item active" : "nav-item"} onClick={() => go("script")} title="Paste your script and get a full video">
             <span className="nav-icon" aria-hidden>
-              📜
+              <GlassIcon name="script" size={18} />
             </span>
             {SCRIPT_NAME} {newcomer && <span className="soon-tag new-tag">New</span>}
           </button>
           <div className="nav-group">Use what I have</div>
           <button className={view === "clips" ? "nav-item active" : "nav-item"} onClick={() => go("clips")} title="Turn a long video into short clips">
             <span className="nav-icon" aria-hidden>
-              ✂️
+              <GlassIcon name="clips" size={18} />
             </span>
             {CLIPS_NAME} {newcomer && <span className="soon-tag new-tag">New</span>}
           </button>
           <button className={view === "sizes" ? "nav-item active" : "nav-item"} onClick={() => go("sizes")} title="Already have a post? Make it the right size for every app">
             <span className="nav-icon" aria-hidden>
-              📣
+              <GlassIcon name="sizes" size={18} />
             </span>
             Post Everywhere {newcomer && <span className="soon-tag new-tag">New</span>}
           </button>
           <div className="nav-group">My brand</div>
           <button className={view === "brand" ? "nav-item active" : "nav-item"} onClick={() => go("brand")}>
             <span className="nav-icon" aria-hidden>
-              <IconBrand />
+              <GlassIcon name="brand" size={18} />
             </span>
             Brand kit
             {hasBrand(brand) && <span className="brand-dot" style={{ background: brand.colors?.[0] ?? "var(--accent)" }} aria-hidden />}
           </button>
           <Link href="/pricing" className="nav-item">
             <span className="nav-icon" aria-hidden>
-              ◇
+              <GlassIcon name="pricing" size={18} />
             </span>
             Pricing
           </Link>
@@ -4810,43 +4811,9 @@ export default function Studio({ mode }: { mode: AppMode }) {
   );
 }
 
-function IconHome() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
-      <path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" />
-    </svg>
-  );
-}
 
-function IconSpark() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
-      <path d="M12 3l2.2 5.8L20 11l-5.8 2.2L12 19l-2.2-5.8L4 11l5.8-2.2z" />
-    </svg>
-  );
-}
 
-function IconGrid() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
-      <rect x="3" y="3" width="7" height="7" rx="2" />
-      <rect x="14" y="3" width="7" height="7" rx="2" />
-      <rect x="3" y="14" width="7" height="7" rx="2" />
-      <rect x="14" y="14" width="7" height="7" rx="2" />
-    </svg>
-  );
-}
 
-function IconBrand() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
-      <circle cx="12" cy="12" r="9" />
-      <circle cx="8.5" cy="10" r="1.5" />
-      <circle cx="12" cy="7.5" r="1.5" />
-      <circle cx="15.5" cy="10" r="1.5" />
-    </svg>
-  );
-}
 
 /** Real example media when we have it, otherwise a moving colour field. */
 /** fit: show the whole picture (wide banners and backgrounds) instead of filling the card. */
