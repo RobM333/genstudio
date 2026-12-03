@@ -5,6 +5,7 @@ import { deleteAccount, foundingStage, history } from "@/lib/accounts/store";
 import { forgetReferrals, referralSummary } from "@/lib/accounts/referrals";
 import { publicUser } from "@/lib/accounts/public";
 import { SESSION_COOKIE } from "@/lib/accounts/session";
+import { disconnectYouTube } from "@/lib/social/youtube";
 
 export const dynamic = "force-dynamic";
 
@@ -33,6 +34,7 @@ export async function DELETE(req: Request) {
   const body = (await req.json().catch(() => ({}))) as { confirm?: string };
   if (String(body.confirm ?? "").trim().toUpperCase() !== "DELETE") return NextResponse.json({ error: "Type DELETE to confirm." }, { status: 400 });
   await forgetReferrals(user.email).catch(() => {});
+  await disconnectYouTube(user.id).catch(() => {});
   await deleteAccount(user.id);
   const res = NextResponse.json({ ok: true });
   res.cookies.set(SESSION_COOKIE, "", { httpOnly: true, sameSite: "lax", path: "/", maxAge: 0 });
