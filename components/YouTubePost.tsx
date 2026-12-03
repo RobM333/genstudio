@@ -53,7 +53,7 @@ export function YouTubeConnection() {
   }
   return (
     <section className="account-card">
-      <h2>Connected apps</h2>
+      <h2>YouTube</h2>
       {note && <p className="small">{note}</p>}
       {status.connected ? (
         <>
