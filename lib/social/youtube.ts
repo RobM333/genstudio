@@ -82,7 +82,9 @@ export async function connectYouTube(req: Request, userId: string, code: string)
   const t = await tokenCall({ grant_type: "authorization_code", code, redirect_uri: redirectUri(req) });
   if (!t.refresh_token) throw new Error("Google didn't give us lasting access. Please try Connect again.");
   if (!String(t.scope ?? "").includes("youtube.upload")) throw new Error("Please tick the box that lets ToastyFly upload videos, then try again.");
-  const link: YouTubeLink = { refreshToken: t.refresh_token, email: emailFromIdToken(t.id_token), at: Date.now() };
+  // A brand channel signs in with a made-up address (…@pages.plusgoogle.com), which means nothing to people, so it isn't shown.
+  const email = emailFromIdToken(t.id_token);
+  const link: YouTubeLink = { refreshToken: t.refresh_token, email: email && !email.endsWith("@pages.plusgoogle.com") ? email : undefined, at: Date.now() };
   await writeSocial(userId, "youtube", link);
   return link;
 }
@@ -117,10 +119,15 @@ export async function uploadToYouTube(userId: string, r: YouTubePostRequest): Pr
     throw e;
   }
 
+  // fal's file host doesn't always say how big a file is, so the video is read in
+  // full first (videos made here are well under the cap) and sent with its size.
   const file = await fetch(r.videoUrl);
   if (!file.ok || !file.body) throw new Error("We couldn't open that video. Please try again.");
-  const size = Number(file.headers.get("content-length") ?? 0);
-  if (!size) throw new Error("We couldn't read that video's size. Please try again.");
+  const said = Number(file.headers.get("content-length") ?? 0);
+  if (said > YT_MAX_BYTES) throw new Error("That video is too big to post from here.");
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const size = bytes.byteLength;
+  if (!size) throw new Error("We couldn't open that video. Please try again.");
   if (size > YT_MAX_BYTES) throw new Error("That video is too big to post from here.");
   const type = file.headers.get("content-type")?.startsWith("video/") ? file.headers.get("content-type")! : "video/mp4";
 
@@ -140,10 +147,8 @@ export async function uploadToYouTube(userId: string, r: YouTubePostRequest): Pr
   const put = await fetch(session, {
     method: "PUT",
     headers: { "Content-Type": type, "Content-Length": String(size) },
-    body: file.body,
-    // Node needs this to send a stream as the body.
-    duplex: "half",
-  } as RequestInit);
+    body: bytes,
+  });
   const video = (await put.json().catch(() => ({}))) as { id?: string };
   if (!put.ok || !video.id) throw new Error(await youtubeError(put));
   return video.id;

@@ -7,7 +7,7 @@ export const YOUTUBE_SCOPES = ["openid", "email", "https://www.googleapis.com/au
 export const YOUTUBE_TERMS_URL = "https://www.youtube.com/t/terms";
 export const YT_TITLE_MAX = 100;
 export const YT_DESCRIPTION_MAX = 5000;
-export const YT_MAX_BYTES = 500 * 1024 * 1024;
+export const YT_MAX_BYTES = 200 * 1024 * 1024;
 
 export type YouTubePrivacy = "public" | "unlisted" | "private";
 export const YT_PRIVACY: { id: YouTubePrivacy; label: string }[] = [
