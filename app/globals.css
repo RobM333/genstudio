@@ -1891,3 +1891,12 @@ select.text-input { appearance: auto; }
 .start-cards { max-width: 1120px; }
 .start-card .glass-tile { width: 44px; height: 44px; border-radius: 13px; }
 .start-card .glass-svg { filter: drop-shadow(0 0 7px rgba(225,232,255,0.5)) drop-shadow(0 1px 0 rgba(0,0,0,0.5)); }
+/* Compact start cards (Rob, 2026-12-03: smaller boxes, font and icons) */
+.start-cards { max-width: 920px; gap: 10px; margin-bottom: 22px; }
+.start-card { gap: 11px; padding: 10px 12px; border-radius: 14px; }
+.start-card .glass-tile { width: 36px; height: 36px; border-radius: 10px; }
+.start-text { gap: 1px; }
+.start-text strong { font-size: 14px; }
+.start-text span { font-size: 12px; line-height: 1.3; }
+.start-arrow { font-size: 15px; }
+@media (max-width: 560px) { .start-card { padding: 9px 11px; } .start-card .glass-tile { width: 32px; height: 32px; } }
