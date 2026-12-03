@@ -530,10 +530,10 @@ export async function writeData(userId: string, name: DataName, text: string | n
   return true;
 }
 
-// ---------- connected social accounts (YouTube now; Instagram and TikTok later) ----------
+// ---------- connected social accounts (YouTube and TikTok now; Instagram later) ----------
 
 /** A sign-in token from a social app, kept encrypted with the account. */
-export type SocialName = "youtube";
+export type SocialName = "youtube" | "tiktok";
 
 export async function readSocial<T>(userId: string, name: SocialName): Promise<T | null> {
   const v = await (await store()).get<{ sealed?: string }>(`social/${userId}/${name}`);

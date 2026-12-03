@@ -10,6 +10,7 @@ import { clearDevice, SYNCED } from "./sync";
 import { BRAND_NAME } from "@/lib/founding";
 import { MONTHLY_CAP } from "@/lib/promise";
 import { foundingPriceLines, SHARE_LINE } from "@/lib/foundingOffer";
+import { TikTokConnection } from "../TikTokPost";
 import { YouTubeConnection } from "../YouTubePost";
 
 type Line = { at: number; type: string; credits: number; balance: number; what: string };
@@ -192,6 +193,7 @@ export default function AccountPage() {
       </section>
 
       <YouTubeConnection />
+      <TikTokConnection />
 
       <section className="account-card">
         <h2>Your voice copy</h2>
