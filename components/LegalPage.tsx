@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-export const LEGAL_VERSION = "2026-11-23";
+export const LEGAL_VERSION = "2026-12-03";
 
 export default function LegalPage({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -16,7 +16,8 @@ export default function LegalPage({ title, children }: { title: string; children
       {children}
       <p className="legal-links">
         <Link href="/terms">Terms of Use</Link> · <Link href="/acceptable-use">Acceptable Use Policy</Link> ·{" "}
-        <Link href="/privacy">Privacy Policy</Link>
+        <Link href="/privacy">Privacy Policy</Link> ·{" "}
+        <Link href="/data-deletion">Delete your data</Link>
       </p>
     </div>
   );

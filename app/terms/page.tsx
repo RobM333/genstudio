@@ -11,7 +11,7 @@ export default function Terms() {
     <LegalPage title="Terms of Use">
       <p>
         These Terms of Use (&quot;Terms&quot;) govern your use of ToastyFly (the &quot;Service&quot;), operated by
-        [Company name] (&quot;we&quot;, &quot;us&quot;). By using the Service you agree to these Terms, our{" "}
+        ToastyFly (&quot;we&quot;, &quot;us&quot;). By using the Service you agree to these Terms, our{" "}
         <Link href="/acceptable-use">Acceptable Use Policy</Link> and our <Link href="/privacy">Privacy Policy</Link>,
         which are part of these Terms. If you do not agree, do not use the Service.
       </p>
@@ -92,14 +92,14 @@ export default function Terms() {
         remove or disable Outputs, and suspend or close accounts, if we reasonably believe you broke these Terms or the
         Acceptable Use Policy, or if the law or our providers require it. We report child sexual abuse material and
         other illegal content to the authorities. If we suspend your account, you can ask us to review the decision at
-        [contact email].
+        <a href="mailto:hello@toastyfly.com">hello@toastyfly.com</a>.
       </p>
 
       <h2>6. Reporting content and copyright</h2>
       <ul>
         <li>
           Anyone can report content they believe is illegal, harmful, or uses their likeness without permission by
-          writing to [contact email]. We aim to remove non-consensual intimate imagery within 48 hours of a valid report.
+          writing to <a href="mailto:hello@toastyfly.com">hello@toastyfly.com</a>. We aim to remove non-consensual intimate imagery within 48 hours of a valid report.
         </li>
         <li>
           If you believe content infringes your copyright, send a notice to our designated agent at [DMCA agent name,
@@ -177,7 +177,7 @@ export default function Terms() {
       </p>
 
       <h2>14. Contact</h2>
-      <p>[Company name], [address], [contact email].</p>
+      <p>ToastyFly, <a href="mailto:hello@toastyfly.com">hello@toastyfly.com</a>.</p>
     </LegalPage>
   );
 }
