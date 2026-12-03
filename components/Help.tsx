@@ -50,7 +50,7 @@ export function StartCards({ onGo }: { onGo: (p: Place) => void }) {
     <div className="start-cards" role="list">
       {START_CARDS.map((c) => (
         <button key={c.place} role="listitem" className="start-card" onClick={() => onGo(c.place)}>
-          <GlassIcon name={c.place} size={36} tile />
+          <GlassIcon name={c.place} size={19} tile />
           <span className="start-text">
             <strong>{c.title}</strong>
             <span>{c.sub}</span>
@@ -165,7 +165,7 @@ export function MobileNav({ current, onGo }: { current: Place; onGo: (p: Place) 
           </div>
           {TOOLS.map((t) => (
             <button key={t.place} className="mobile-tool" onClick={() => go(t.place)}>
-              <GlassIcon name={t.place} size={24} tile />
+              <GlassIcon name={t.place} size={20} tile />
               <span className="start-text">
                 <strong>{t.name}</strong>
                 <span>{t.plain}</span>

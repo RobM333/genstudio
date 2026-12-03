@@ -1874,9 +1874,9 @@ select.text-input { appearance: auto; }
   box-shadow: inset 0 1px 0 rgba(255,255,255,0.28), inset 0 -10px 18px rgba(0,0,0,0.35), 0 10px 22px -12px rgba(0,0,0,0.9);
   backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
 }
-.mobile-tool .glass-tile { width: 44px; height: 44px; border-radius: 13px; }
+.mobile-tool .glass-tile { width: 36px; height: 36px; border-radius: 11px; }
 .start-card {
-  gap: 16px; padding: 16px 18px; border-radius: 20px; border: 1px solid rgba(255,255,255,0.11);
+  gap: 14px; padding: 14px 16px; border-radius: 18px; border: 1px solid rgba(255,255,255,0.11);
   background: linear-gradient(160deg, rgba(255,255,255,0.075) 0%, rgba(255,255,255,0.02) 55%, rgba(255,255,255,0.01) 100%);
   box-shadow: inset 0 1px 0 rgba(255,255,255,0.12), 0 22px 44px -26px rgba(0,0,0,0.95);
   backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
@@ -1887,7 +1887,16 @@ select.text-input { appearance: auto; }
 .nav-icon .glass-svg { filter: drop-shadow(0 0 3px rgba(225,232,255,0.3)); opacity: 0.85; }
 .nav-item.active .nav-icon .glass-svg, .nav-item:hover .nav-icon .glass-svg { opacity: 1; filter: drop-shadow(0 0 5px rgba(225,232,255,0.55)); }
 .mobile-nav button .glass-svg { margin: 0 auto 2px; }
-@media (max-width: 560px) { .start-card .glass-tile { width: 46px; height: 46px; border-radius: 13px; } }
+@media (max-width: 560px) { .start-card .glass-tile { width: 38px; height: 38px; border-radius: 11px; } }
 .start-cards { max-width: 1120px; }
-.start-card .glass-tile { width: 62px; height: 62px; border-radius: 17px; }
+.start-card .glass-tile { width: 44px; height: 44px; border-radius: 13px; }
 .start-card .glass-svg { filter: drop-shadow(0 0 7px rgba(225,232,255,0.5)) drop-shadow(0 1px 0 rgba(0,0,0,0.5)); }
+/* Compact start cards (Rob, 2026-12-03: smaller boxes, font and icons) */
+.start-cards { max-width: 920px; gap: 10px; margin-bottom: 22px; }
+.start-card { gap: 11px; padding: 10px 12px; border-radius: 14px; }
+.start-card .glass-tile { width: 36px; height: 36px; border-radius: 10px; }
+.start-text { gap: 1px; }
+.start-text strong { font-size: 14px; }
+.start-text span { font-size: 12px; line-height: 1.3; }
+.start-arrow { font-size: 15px; }
+@media (max-width: 560px) { .start-card { padding: 9px 11px; } .start-card .glass-tile { width: 32px; height: 32px; } }
