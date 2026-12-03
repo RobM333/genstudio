@@ -7,6 +7,7 @@ import { languageFromLocale } from "@/lib/adplan";
 import { formatRange } from "@/lib/script";
 import { canFillVideo, fileName, getPlace, packCost, packFiles, PLACES, postText, shapeLabel, SIZE_GROUPS, type PlaceId } from "@/lib/postpack";
 import { probeVideo } from "./scriptCheck";
+import YouTubePost from "./YouTubePost";
 import { loadPacks, newPack, probeImage, renderPicture, runPack, savePack, type Pack, type PackVersion } from "./postPackRunner";
 
 // One post becomes ten: under a finished picture or video, one button makes it
@@ -319,6 +320,9 @@ function VersionCard({ pack, v }: { pack: Pack; v: PackVersion }) {
           <button className="btn btn-light btn-small" onClick={() => downloadOne(pack, v)}>
             Download
           </button>
+        )}
+        {v.status === "done" && pack.kind === "video" && v.url && (
+          <YouTubePost url={v.url} w={v.w} h={v.h} seconds={v.seconds} words={pack.look?.words ? postText(v.places.find((id) => /youtube|shorts/i.test(id)) ?? v.places[0], pack.look.words) : undefined} />
         )}
         {pack.look?.words && <span className="small postpack-words-head">Post words</span>}
         {pack.look?.words &&

@@ -10,6 +10,7 @@ import { clearDevice, SYNCED } from "./sync";
 import { BRAND_NAME } from "@/lib/founding";
 import { MONTHLY_CAP } from "@/lib/promise";
 import { foundingPriceLines, SHARE_LINE } from "@/lib/foundingOffer";
+import { YouTubeConnection } from "../YouTubePost";
 
 type Line = { at: number; type: string; credits: number; balance: number; what: string };
 type Referral = { code: string | null; joined: number; credited: number; waiting: number; max: number; bonus: number };
@@ -189,6 +190,8 @@ export default function AccountPage() {
           </table>
         )}
       </section>
+
+      <YouTubeConnection />
 
       <section className="account-card">
         <h2>Your voice copy</h2>

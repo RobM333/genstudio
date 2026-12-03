@@ -1,6 +1,6 @@
 // Pages anyone can open without the app password. Only add pages that can't
 // spend AI credit. The owner's sign-up download (/api/founding/list) stays private.
-const PUBLIC_PATHS = new Set(["/", "/founding", "/api/founding", "/privacy", "/terms", "/acceptable-use", "/__forms.html", "/icon.svg"]);
+const PUBLIC_PATHS = new Set(["/", "/founding", "/api/founding", "/privacy", "/terms", "/acceptable-use", "/data-deletion", "/__forms.html", "/icon.svg", "/google5320f74b0c219ef2.html"]);
 
 // With accounts on, the sign-in page and its two steps are public too (they can't spend credit).
 const SIGN_IN_PATHS = new Set(["/signin", "/api/auth/start", "/api/auth/verify", "/api/auth/signout"]);

@@ -54,7 +54,7 @@ export default function AcceptableUse() {
 
       <h2>Reporting and enforcement</h2>
       <ul>
-        <li>Report content that breaks this policy to [contact email]. Reports about minors are handled first.</li>
+        <li>Report content that breaks this policy to <a href="mailto:hello@toastyfly.com">hello@toastyfly.com</a>. Reports about minors are handled first.</li>
         <li>
           Depending on how serious it is, we may refuse the prompt, remove content, suspend or close the account, and
           report to the authorities. You can ask us to review a suspension.

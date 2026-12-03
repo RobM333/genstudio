@@ -530,6 +530,28 @@ export async function writeData(userId: string, name: DataName, text: string | n
   return true;
 }
 
+// ---------- connected social accounts (YouTube now; Instagram and TikTok later) ----------
+
+/** A sign-in token from a social app, kept encrypted with the account. */
+export type SocialName = "youtube";
+
+export async function readSocial<T>(userId: string, name: SocialName): Promise<T | null> {
+  const v = await (await store()).get<{ sealed?: string }>(`social/${userId}/${name}`);
+  const text = v?.sealed ? unseal(v.sealed) : null;
+  if (!text) return null;
+  try {
+    return JSON.parse(text) as T;
+  } catch {
+    return null;
+  }
+}
+
+export async function writeSocial(userId: string, name: SocialName, value: unknown | null): Promise<void> {
+  const s = await store();
+  if (value === null) await s.delete(`social/${userId}/${name}`);
+  else await s.set(`social/${userId}/${name}`, { sealed: seal(JSON.stringify(value)), at: Date.now() });
+}
+
 // ---------- voice copy and deleting ----------
 
 export async function setVoice(userId: string, voiceId: string, now = Date.now()) {
@@ -561,6 +583,7 @@ export async function deleteAccount(userId: string): Promise<boolean> {
   const s = await store();
   const keys = [
     ...(await s.keys(`data/${userId}/`)),
+    ...(await s.keys(`social/${userId}/`)),
     ...(await s.keys(`ledger/${userId}/`)),
     ...(await s.keys(`promise/${userId}/`)),
     ...(await s.keys(`remake/${userId}/`)),
