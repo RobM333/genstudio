@@ -17,12 +17,26 @@ const MAX_SIDE = 2048;
 const MAX_BYTES = 3.5 * 1024 * 1024;
 
 const KINDS: { kind: RefKindClient; label: string; hint: string }[] = [
-  { kind: "product", label: "📦 Product", hint: "Your real product, kept exactly as it looks." },
+  { kind: "product", label: "📦 Product or item", hint: "Your real product, kept as close to your photo as we can: shape, colours and label." },
   { kind: "logo", label: "🏷️ Logo", hint: "Your logo, reproduced faithfully." },
-  { kind: "person", label: "🙂 Person", hint: "One adult who agreed to appear. Clear face photo." },
+  { kind: "person", label: "🙂 Me, or someone who agreed", hint: "One adult: you, or someone who said yes. Clear face photo." },
   { kind: "character", label: "🧸 Character or mascot", hint: "Your own cartoon, mascot or invented character. It can act and talk in ads. Not a photo of a real person." },
   { kind: "style", label: "🎨 Style", hint: "A picture whose colours and mood you want to match." },
 ];
+
+/** Tips for a good photo, per kind. */
+const TIPS: Partial<Record<RefKindClient, string[]>> = {
+  product: ["A plain background and good light", "The whole product in view, label facing you", "Your own photo, not one from a shop or stock site"],
+  person: ["One adult, face clear and well lit", "Nothing covering the face (no sunglasses or hats)", "Only you, or someone who said yes. No children or famous people"],
+  logo: ["A PNG with a see-through background works best"],
+};
+
+/** What the person confirms before uploading, per kind. */
+function consentText(kind: RefKindClient): string {
+  if (kind === "product") return "I own this product, or have the right to use this photo, its label and logo. No children shown.";
+  if (kind === "person") return "This is me, or an adult who agreed to be shown. No children, no famous people.";
+  return "I own this picture, or have permission to use it. No children.";
+}
 
 export function loadRefs(): RefItem[] {
   try {
@@ -88,6 +102,8 @@ export default function ReferencesBox({
   library,
   openSignal,
   kitSwitch,
+  kinds,
+  startOpen,
 }: {
   refs: RefItem[];
   onChange: (refs: RefItem[]) => void;
@@ -99,9 +115,21 @@ export default function ReferencesBox({
   openSignal?: number; // changes when the Reference button on the prompt box is pressed
   /** The Brand kit switch, so its pictures can be turned off right where they are offered. */
   kitSwitch?: { on: boolean; name?: string; onChange: (on: boolean) => void };
+  /** Only these kinds can be added (My Product Studio offers a product or a person). */
+  kinds?: RefKindClient[];
+  startOpen?: boolean;
 }) {
-  const [open, setOpen] = useState(refs.length > 0 || !!library || (kit?.length ?? 0) > 0);
-  const [kind, setKind] = useState<RefKindClient>("product");
+  const [open, setOpen] = useState(!!startOpen || refs.length > 0 || !!library || (kit?.length ?? 0) > 0);
+  const offered = kinds ? KINDS.filter((k) => kinds.includes(k.kind)) : KINDS;
+  const [kind, setKindRaw] = useState<RefKindClient>(offered[0]?.kind ?? "product");
+  // A new kind needs its own confirmation, so the tick is cleared when it changes.
+  const setKind = (k: RefKindClient) => {
+    if (k !== kind) setConsent(false);
+    setKindRaw(k);
+  };
+  useEffect(() => {
+    if (kinds && !kinds.includes(kind)) setKindRaw(kinds[0] ?? "product");
+  }, [kinds, kind]);
   const [consent, setConsent] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -115,7 +143,7 @@ export default function ReferencesBox({
     if (openSignal && open) boxRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
   }, [openSignal, open]);
   const full = refs.length >= max;
-  const fromKit = (kit ?? []).filter((k) => !refs.some((r) => r.url === k.url));
+  const fromKit = (kit ?? []).filter((k) => !refs.some((r) => r.url === k.url) && (!kinds || kinds.includes(k.kind)));
 
   async function upload(file: File) {
     setError(null);
@@ -151,25 +179,28 @@ export default function ReferencesBox({
 
   if (!open) {
     return (
-      <button className="refs-open" onClick={() => setOpen(true)}>
-        <InlineIcon name="paperclip" /> Add a reference photo
-        <span className="muted small"> (your product, logo, a person or a style) to guide the result</span>
+      <button className="refs-open refs-invite" onClick={() => setOpen(true)}>
+        <span className="refs-invite-icon" aria-hidden><InlineIcon name="upload" /></span>
+        <span className="refs-invite-text">
+          <strong>Add your product photo</strong>
+          <span className="muted small">We put your real product into the picture. Or add your logo, yourself, or a style you like.</span>
+        </span>
       </button>
     );
   }
 
   return (
     <div className="refs-box" ref={boxRef}>
-      <div className="refs-head">
+      {(!kinds || refs.length > 0) && <div className="refs-head">
         <strong><IconText text={library ? "🖼️ Your pictures" : "📎 Your references"} /></strong>
         <span className="muted small">
           {library
             ? ` Up to ${max}. Name people (for example "Mia") so you can find them again. Pick them in any project with one click.`
             : refs.length > 0
             ? " Used in your next picture. Videos start from that picture."
-            : " Add up to 4 pictures. They're put into your ad exactly as they look."}
+            : " Add up to 4 pictures. We keep them as close to your photos as we can."}
         </span>
-      </div>
+      </div>}
 
       {refs.length > 0 && (
         <div className="refs-list">
@@ -239,19 +270,23 @@ export default function ReferencesBox({
       {!full && (
         <>
           <div className="pills refs-kinds">
-            {KINDS.map((k) => (
+            {offered.map((k) => (
               <button key={k.kind} className={k.kind === kind ? "pill active" : "pill"} onClick={() => setKind(k.kind)}>
                 <IconText text={k.label} />
               </button>
             ))}
           </div>
-          <p className="muted small refs-hint">{KINDS.find((k) => k.kind === kind)?.hint}</p>
+          {!kinds && <p className="muted small refs-hint">{KINDS.find((k) => k.kind === kind)?.hint}</p>}
+          {TIPS[kind] && (
+            <ul className="refs-tips">
+              {TIPS[kind]!.map((t) => (
+                <li key={t}>{t}</li>
+              ))}
+            </ul>
+          )}
           <label className="refs-consent">
             <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
-            <span>
-              I own this picture, or have permission from the person shown. {kind === "person" && "They are an adult. "}
-              No children.
-            </span>
+            <span>{consentText(kind)}</span>
           </label>
           <input
             ref={fileInput}
@@ -264,7 +299,7 @@ export default function ReferencesBox({
             }}
           />
           <button className="refs-add" disabled={!!busy || mode === "locked"} onClick={() => (consent ? fileInput.current?.click() : setError("Please tick the box first."))}>
-            {busy ?? "＋ Add picture"}
+            {busy ?? (kind === "product" ? "＋ Add your product photo" : kind === "person" ? "＋ Add the photo" : "＋ Add picture")}
           </button>
         </>
       )}

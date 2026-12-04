@@ -2282,3 +2282,44 @@ input:where([type="range"]) { accent-color: #c9cfdd; }
 .glass-inline .glass-svg { filter: drop-shadow(0 0 3px rgba(225,232,255,0.4)); }
 .g-num .glass-inline { margin: 0; vertical-align: middle; }
 .rate-btn .glass-inline { margin: 0; }
+
+/* ---------- "Add your product photo": a clear glass invite on every template and in Create ---------- */
+.refs-open.refs-invite { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-style: solid; border-color: rgba(225,232,255,0.22); background: linear-gradient(150deg, rgba(255,255,255,0.06), rgba(255,255,255,0.015)); box-shadow: inset 0 1px 0 rgba(255,255,255,0.08); }
+.refs-open.refs-invite:hover { border-color: rgba(225,232,255,0.5); box-shadow: 0 0 14px -4px rgba(225,232,255,0.45), inset 0 1px 0 rgba(255,255,255,0.12); }
+.refs-invite-icon { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; border: 1px solid transparent; background: var(--glass-on); box-shadow: var(--glass-on-glow); font-size: 18px; }
+.refs-invite-icon .glass-inline { margin: 0; }
+.refs-invite-text { display: flex; flex-direction: column; gap: 2px; }
+.refs-invite-text strong { font-size: 14px; }
+.refs-tips { margin: 2px 0 10px; padding-left: 18px; color: var(--muted); font-size: 12.5px; line-height: 1.5; }
+
+/* ---------- My Product Studio ---------- */
+.product-studio .page-head { text-align: center; margin-bottom: 18px; }
+.ps-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); gap: 16px; max-width: 1120px; margin: 0 auto; padding-bottom: 40px; }
+.ps-step { margin: 0; }
+.ps-subject { margin-bottom: 4px; }
+.ps-scenes { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 10px; margin-bottom: 12px; }
+.ps-scene { display: flex; flex-direction: column; padding: 0; overflow: hidden; text-align: left; border-radius: 12px; border: 1px solid var(--line); background: var(--panel); color: var(--text); cursor: pointer; transition: border-color .15s, box-shadow .15s, transform .15s; }
+.ps-scene:hover { border-color: var(--line-strong); transform: translateY(-1px); }
+.ps-scene.active { border-color: transparent; background: var(--glass-on); box-shadow: var(--glass-on-glow); }
+.ps-swatch { display: block; height: 58px; }
+.ps-scene-name { padding: 7px 9px; font-size: 12.5px; line-height: 1.3; }
+.ps-more { margin-top: 12px; }
+.ps-more summary { cursor: pointer; color: var(--muted); font-size: 13px; margin-bottom: 8px; }
+.product-studio .generate { width: 100%; }
+.product-studio .sub-label { display: block; margin: 12px 0 6px; }
+@media (max-width: 900px) { .ps-grid { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 560px) { .ps-scenes { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ps-swatch { height: 44px; } }
+.product-studio .glass-title { justify-content: center; }
+
+/* My Product Studio: 4 looks, choose your favourite */
+.ps-looks-note { margin: 6px 0 0; }
+.looks-picker { margin: 0 auto 14px; max-width: 760px; padding: 12px 14px; border-radius: var(--radius-sm); border: 1px solid var(--line-strong); background: var(--panel); }
+.looks-head { margin-bottom: 10px; }
+.looks-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 12px; }
+.look { display: flex; flex-direction: column; gap: 4px; padding: 4px; border-radius: 12px; border: 1px solid var(--line); background: transparent; color: var(--text); cursor: pointer; }
+.look.active { border-color: transparent; background: var(--glass-on); box-shadow: var(--glass-on-glow); }
+.look-pic { display: grid; place-items: center; aspect-ratio: 1 / 1; overflow: hidden; border-radius: 9px; background: var(--panel-2); }
+.look-pic img, .look-pic video { width: 100%; height: 100%; object-fit: cover; }
+.look-name { font-size: 12px; text-align: center; }
+.looks-go { width: 100%; }
+@media (max-width: 560px) { .looks-row { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

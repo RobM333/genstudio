@@ -329,6 +329,38 @@ export const REFERENCE_IMAGE_MODEL: ModelInfo = {
 };
 
 /**
+ * Puts the person's own product (or themselves, with consent) into a new scene
+ * as faithfully as we can: Nano Banana 2 kept the real product closest to its
+ * photo in independent tests (Nov 2026). Used for single pictures from Create,
+ * templates and My Product Studio; the final check then compares the result
+ * with the photo.
+ */
+export const PRODUCT_IMAGE_MODEL: ModelInfo = {
+  id: "fal-ai/nano-banana-2/edit",
+  typicalSeconds: 25,
+  name: "Nano Banana 2 (with your product photo)",
+  kind: "image",
+  tagline: "Keeps your real product, its shape, colours and label, in a new scene.",
+  approxCost: "~$0.08 / image",
+  aspectRatios: ["1:1", "16:9", "9:16"],
+  buildInput: ({ prompt, aspectRatio, refUrls }) => ({
+    prompt,
+    image_urls: refUrls ?? [],
+    aspect_ratio: aspectRatio,
+    resolution: "1K",
+    num_images: 1,
+  }),
+};
+
+/** Every model that can use the person's own reference pictures. */
+export const REFERENCE_MODEL_IDS = ["fal-ai/nano-banana/edit", "fal-ai/nano-banana-2/edit", "fal-ai/nano-banana-pro/edit"];
+
+/** The model for a single picture from the person's own pictures: the faithful one when a product or a person is in it. */
+export function referenceModelFor(kinds: string[]): ModelInfo {
+  return kinds.some((k) => k === "product" || k === "person") ? PRODUCT_IMAGE_MODEL : REFERENCE_IMAGE_MODEL;
+}
+
+/**
  * The stronger reference picture model, used only when the usual one letterboxes
  * an ad's opening picture (black bars): it keeps to the shape asked for.
  */
@@ -647,7 +679,7 @@ export const BACKUP_ONLY_MODELS: ModelInfo[] = [
   },
 ];
 
-const HIDDEN = [...Object.values(NATIVE_TALK_MODELS), HD_IMAGE_MODEL, HD_VIDEO_MODEL, ADD_SOUND_MODEL, EDIT_IMAGE_MODEL, REFERENCE_IMAGE_MODEL, REFERENCE_IMAGE_PRO_MODEL, LAST_FRAME_MODEL, MERGE_VIDEOS_MODEL, VOICE_MODEL, MUSIC_MODEL, COMPOSE_MODEL, CARD_MOTION_MODEL, MERGE_AUDIO_MODEL, TRIM_MODEL, LOUDNORM_MODEL, TRANSCRIBE_MODEL, CAPTIONS_MODEL, RESIZE_VIDEO_MODEL, FILL_IMAGE_MODEL, TALK_SPEECH_MODEL, TALK_VIDEO_MODEL, ...ANIMATE_MODELS, ...BACKUP_ONLY_MODELS];
+const HIDDEN = [...Object.values(NATIVE_TALK_MODELS), HD_IMAGE_MODEL, HD_VIDEO_MODEL, ADD_SOUND_MODEL, EDIT_IMAGE_MODEL, REFERENCE_IMAGE_MODEL, PRODUCT_IMAGE_MODEL, REFERENCE_IMAGE_PRO_MODEL, LAST_FRAME_MODEL, MERGE_VIDEOS_MODEL, VOICE_MODEL, MUSIC_MODEL, COMPOSE_MODEL, CARD_MOTION_MODEL, MERGE_AUDIO_MODEL, TRIM_MODEL, LOUDNORM_MODEL, TRANSCRIBE_MODEL, CAPTIONS_MODEL, RESIZE_VIDEO_MODEL, FILL_IMAGE_MODEL, TALK_SPEECH_MODEL, TALK_VIDEO_MODEL, ...ANIMATE_MODELS, ...BACKUP_ONLY_MODELS];
 
 /** Every model id in the catalogue, shown or not. */
 export function allModelIds(): string[] {
