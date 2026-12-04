@@ -92,11 +92,11 @@ export default function Landing({ signIn = false }: { signIn?: boolean }) {
         <div className="l-scrim" aria-hidden />
         <div className="l-hero-text">
           <h1>
-            Put your product in any scene. <em>We check it before you see it.</em>
+            Your AI content producer. <em>Pictures and videos for your brand, checked before you see them.</em>
           </h1>
           <p className="l-lede">
-            Upload a photo of your product and pick a scene. {BRAND_NAME} checks the result against your photo before you see
-            it, and if it&apos;s still not right, the remake is free. You see an estimated price before anything is made.
+            Describe what you want, or upload a photo of your product and pick a scene. {BRAND_NAME} checks the result before
+            you see it, and if it&apos;s still not right, the remake is free. You see an estimated price before anything is made.
           </p>
           <div className="l-hero-actions">
             <FoundingButton />
