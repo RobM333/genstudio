@@ -61,21 +61,25 @@ export async function kv(): Promise<KV> {
   let cached: KV;
   try {
     const { getStore } = await import("@netlify/blobs");
-    const blobs = getStore({ name: "accounts", consistency: "strong" });
+    // A Blobs handle carries a short-lived token, so a warm server that kept one
+    // for hours got "Token expired" on every read (2026-12-04 sign-in outage).
+    // Check once that we are on Netlify, then take a fresh handle for every call.
+    getStore({ name: "accounts", consistency: "strong" });
+    const blobs = () => getStore({ name: "accounts", consistency: "strong" });
     cached = {
-      get: (key) => safeGetJSON(blobs, key),
+      get: (key) => safeGetJSON(blobs(), key),
       async getVersioned<T>(key: string) {
-        const r = await safeGetJSONWithEtag<T>(blobs, key);
+        const r = await safeGetJSONWithEtag<T>(blobs(), key);
         return r ? { value: r.data, etag: r.etag } : null;
       },
       async set(key, value, cond) {
         const opts = cond?.onlyIfNew ? { onlyIfNew: true } : cond?.onlyIfMatch !== undefined ? { onlyIfMatch: cond.onlyIfMatch } : {};
-        const r = await blobs.setJSON(key, value, opts);
+        const r = await blobs().setJSON(key, value, opts);
         return r?.modified !== false;
       },
-      delete: (key) => blobs.delete(key),
+      delete: (key) => blobs().delete(key),
       async keys(prefix) {
-        return (await blobs.list({ prefix })).blobs.map((b) => b.key).sort();
+        return (await blobs().list({ prefix })).blobs.map((b) => b.key).sort();
       },
     };
   } catch {

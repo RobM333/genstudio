@@ -32,13 +32,15 @@ async function store(): Promise<Store> {
   if (cached) return cached;
   try {
     const { getStore } = await import("@netlify/blobs");
-    const blobs = getStore({ name: "founding", consistency: "strong" });
+    // Fresh handle per call: a kept handle's token expires on a warm server.
+    getStore({ name: "founding", consistency: "strong" });
+    const blobs = () => getStore({ name: "founding", consistency: "strong" });
     cached = {
-      get: (key) => safeGetJSON(blobs, key),
+      get: (key) => safeGetJSON(blobs(), key),
       set: async (key, value) => {
-        await blobs.setJSON(key, value);
+        await blobs().setJSON(key, value);
       },
-      keys: async (prefix) => (await blobs.list({ prefix })).blobs.map((b) => b.key),
+      keys: async (prefix) => (await blobs().list({ prefix })).blobs.map((b) => b.key),
     };
   } catch {
     cached = memoryStore; // not on Netlify (for example a local test run)
