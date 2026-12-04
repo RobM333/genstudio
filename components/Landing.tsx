@@ -92,7 +92,7 @@ export default function Landing({ signIn = false }: { signIn?: boolean }) {
         <div className="l-scrim" aria-hidden />
         <div className="l-hero-text">
           <h1>
-            Product photos and ads for what you sell, <em>checked before you see it</em>
+            Put your product in any scene. <em>We check it before you see it.</em>
           </h1>
           <p className="l-lede">
             Upload a photo of your product and pick a scene. {BRAND_NAME} checks the result against your photo before you see
