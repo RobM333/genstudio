@@ -91,7 +91,6 @@ export default function Landing({ signIn = false }: { signIn?: boolean }) {
         </div>
         <div className="l-scrim" aria-hidden />
         <div className="l-hero-text">
-          <p className="l-kicker">For small shops and online sellers</p>
           <h1>
             Product photos and ads for what you sell, <em>checked before you see it</em>
           </h1>
@@ -100,15 +99,13 @@ export default function Landing({ signIn = false }: { signIn?: boolean }) {
             it, and if it&apos;s still not right, the remake is free. You see an estimated price before anything is made.
           </p>
           <div className="l-hero-actions">
-            <Link href={CLAIM} className="generate small">
-              Claim a founding spot
-            </Link>
+            <FoundingButton />
             <a href="#product" className="l-ghost">
               See how it works ↓
             </a>
           </div>
           <p className="l-fine">
-            First {TOTAL_SPOTS} people get {OFFER.freeMonths} month of {OFFER.freePlan} free. No card needed.
+            Invite only for now. Claim a spot and we email you when yours is ready.
           </p>
         </div>
       </section>
@@ -154,9 +151,13 @@ export default function Landing({ signIn = false }: { signIn?: boolean }) {
           ))}
         </div>
         <div className="l-product-cta">
-          <Link href={PRODUCT_START} className="generate small">
-            {STUDIO_OPEN ? "Put my product in a scene" : "Claim a founding spot to start"}
-          </Link>
+          {STUDIO_OPEN ? (
+            <Link href={PRODUCT_START} className="generate small">
+              Put my product in a scene
+            </Link>
+          ) : (
+            <FoundingButton />
+          )}
         </div>
       </section>
 
@@ -264,14 +265,12 @@ export default function Landing({ signIn = false }: { signIn?: boolean }) {
       </section>
 
       <section className="l-band">
-        <h2>Be one of the first {TOTAL_SPOTS}</h2>
+        <h2>Be one of the Founding {TOTAL_SPOTS}</h2>
         <p className="muted">
           Founding members get {OFFER.freeMonths} month of {OFFER.freePlan} free ({OFFER.freeCredits} credits), a founding
           price if they stay, and a direct line to the people building it.
         </p>
-        <Link href={CLAIM} className="generate small">
-          Claim a founding spot
-        </Link>
+        <FoundingButton />
       </section>
 
       <footer className="l-foot muted small">
@@ -282,6 +281,29 @@ export default function Landing({ signIn = false }: { signIn?: boolean }) {
 
       {open ? <Viewer item={open} onClose={() => setOpen(null)} /> : null}
     </div>
+  );
+}
+
+/**
+ * The "Claim your founding spot" button (Rob, 2026-12-04: make it more exciting). Dark glass with a slow shimmer
+ * running round its cyan-to-violet edge, a silver spark, and the offer underneath. The shimmer stops for people
+ * who turn motion off.
+ */
+function FoundingButton() {
+  return (
+    <Link href={CLAIM} className="founding-btn">
+      <span className="founding-btn-edge" aria-hidden />
+      <GlassIcon name="spark" size={22} />
+      <span className="founding-btn-text">
+        <strong>Claim your founding spot</strong>
+        <span>
+          Founding {TOTAL_SPOTS}: {OFFER.freeMonths} month of {OFFER.freePlan} free, no card
+        </span>
+      </span>
+      <span className="founding-btn-arrow" aria-hidden>
+        →
+      </span>
+    </Link>
   );
 }
 

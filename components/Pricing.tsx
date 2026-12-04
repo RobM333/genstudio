@@ -185,7 +185,10 @@ export default function Pricing() {
           </div>
           <div>
             <h3>On the Free plan</h3>
-            <p className="muted small">Free credits are for trying things out and personal projects. To use what you make for a business, pick a paid plan.</p>
+            <p className="muted small">
+              Free credits are for trying things out and personal projects. Founding members&apos; free month is on Creator, so it counts as a paid plan. Anything
+              made while on a paid plan can still be used for your business after you move to Free.
+            </p>
           </div>
         </div>
         <ul className="muted small commercial-list">

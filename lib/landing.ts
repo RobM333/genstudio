@@ -57,7 +57,7 @@ export const WALL: WallItem[] = [
   pic("teams-background", "business", "Teams background", "A bright office with plants for a made-up shop called Bloom Studio", "teams-background"),
   pic("youtube-banner", "social", "YouTube banner", "Soft watercolour flowers on cream with the channel name", "youtube-banner"),
   pic("zoom-background", "business", "Zoom background", "A warm wooden wall with the business name and a plant", "zoom-background"),
-  pic("brand-announcement", "business", "Announcement post", "“Now open on Sundays” for a small business", "brand-announcement"),
+  pic("brand-announcement", "business", "Announcement post", "“Now open on Sundays” for a local shop", "brand-announcement"),
   pic("facebook-cover", "business", "Facebook cover", "Fresh flowers on a sunny shop counter with the shop's name", "facebook-cover"),
   pic("profile-picture", "business", "Profile picture", "A clean round emblem with the business's first letter", "profile-picture"),
   pic("linkedin-banner", "business", "LinkedIn banner", "A calm header with the business name and a short line", "linkedin-banner"),
