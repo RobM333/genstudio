@@ -6,6 +6,7 @@ import { checkCharacter, MAX_CHARACTERS, type Character } from "@/lib/characters
 import { estimateCost, formatCost, REFERENCE_IMAGE_MODEL } from "@/lib/models";
 import { finishReference, shrink, type RefItem } from "./ReferencesBox";
 import { makeLook } from "./filmRunner";
+import { InlineIcon } from "./GlassIcon";
 
 // Saved characters: create a person once (invented, or you from a photo), and
 // they keep the same face in every picture, video, ad and film.
@@ -173,7 +174,7 @@ export default function Characters({
                 <div className="pills">
                   {kitPeople.map((p) => (
                     <button key={p.url} className="pill" onClick={() => setPhoto({ url: p.url, token: p.token })}>
-                      🙂 {p.name || "Saved person"}
+                      <InlineIcon name="person" /> {p.name || "Saved person"}
                     </button>
                   ))}
                 </div>

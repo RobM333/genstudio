@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } fr
 import { colorName } from "@/lib/brand";
 import { colorsFromPixels } from "@/lib/brandbrain";
 import { cleanHex, hexToHsv, hsvToHex, placeColour, QUICK_COLOURS, rgbToHex, type Hsv } from "@/lib/colorpick";
+import { IconText } from "./GlassIcon";
 
 // The Brand kit colour picker: choose a colour exactly (palette, shade box, or a hex code),
 // or take colours from your website or from a picture / logo you upload. All free.
@@ -94,7 +95,7 @@ export default function ColourPicker({
       <div className="cp-tabs" role="tablist">
         {tabs.map(([t, label]) => (
           <button key={t} role="tab" aria-selected={tab === t} className={`pill${tab === t ? " active" : ""}`} onClick={() => setTab(t)}>
-            {label}
+            <IconText text={label} />
           </button>
         ))}
       </div>

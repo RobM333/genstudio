@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import type { AppMode } from "@/lib/config";
 import { CANVA_STEPS, fileProblem, mainColors } from "@/lib/canva";
 import { finishReference, shrink } from "./ReferencesBox";
+import { InlineIcon } from "./GlassIcon";
 
 // "Bring in from Canva": short steps for downloading a design from Canva, then
 // a drop area. The picture goes through the same upload and safety check as a
@@ -79,7 +80,7 @@ export default function CanvaImport({
   return (
     <div className="refs-box canva-box" ref={boxRef}>
       <div className="canva-head">
-        <strong>🎨 Bring in your Canva design</strong>
+        <strong><InlineIcon name="brand" /> Bring in your Canva design</strong>
         <button className="link-btn" aria-label="Close" onClick={onClose}>
           ✕
         </button>
