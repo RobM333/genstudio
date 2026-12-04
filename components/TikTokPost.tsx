@@ -125,7 +125,7 @@ export default function TikTokPost({ url, seconds, words }: { url: string; secon
     );
   if (!open)
     return (
-      <button className="btn btn-light btn-small" onClick={() => setOpen(true)}>
+      <button className="btn btn-social btn-small" onClick={() => setOpen(true)}>
         Post to TikTok
       </button>
     );
@@ -293,7 +293,7 @@ export default function TikTokPost({ url, seconds, words }: { url: string; secon
       {error && <span className="error small">{error}</span>}
       <div>
         <span title={blocker || undefined}>
-          <button className="btn btn-small" disabled={busy || Boolean(blocker)} onClick={post}>
+          <button className="btn btn-go btn-small" disabled={busy || Boolean(blocker)} onClick={post}>
             {busy ? "Sending…" : "Post"}
           </button>
         </span>{" "}

@@ -1935,3 +1935,158 @@ select.text-input { appearance: auto; }
 /* Sign out (2026-12-04) */
 .signout-item:disabled, .signout-tool:disabled { opacity: 0.6; cursor: default; }
 .btn-signout { display: inline-flex; align-items: center; gap: 8px; }
+
+/* ---------- Post Everywhere in the glass style (Rob, 2026-12-04) ----------
+   Bigger, sleeker tick boxes and buttons, glass panels with a thin glowing edge,
+   silver ticks, and no white buttons. Looks only: nothing here changes what is
+   picked or posted (TikTok's no-default privacy and off-by-default Comment,
+   Duet and Stitch stay exactly as they are in the code). */
+.postpack {
+  gap: 14px; padding: 18px; border-radius: 18px; border: 1px solid rgba(255,255,255,0.11);
+  background: linear-gradient(160deg, rgba(255,255,255,0.07) 0%, rgba(255,255,255,0.02) 55%, rgba(255,255,255,0.01) 100%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.12), 0 22px 44px -26px rgba(0,0,0,0.95);
+  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+}
+.postpack-head h4 { font-size: 18px; letter-spacing: -0.01em; }
+
+/* Tick boxes and round choices: 22px glass squares/circles, silver tick when on */
+.postpack input[type="checkbox"], .postpack input[type="radio"] {
+  -webkit-appearance: none; appearance: none; flex: none; width: 22px !important; height: 22px; margin: 0; cursor: pointer;
+  border-radius: 7px; border: 1px solid rgba(255,255,255,0.24);
+  background: linear-gradient(150deg, rgba(255,255,255,0.12), rgba(255,255,255,0.03));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.18), inset 0 -4px 8px rgba(0,0,0,0.3);
+  display: inline-grid; place-items: center; transition: border-color .15s, box-shadow .15s, background .15s;
+}
+.postpack input[type="radio"] { border-radius: 50%; }
+.postpack input[type="checkbox"]:checked, .postpack input[type="radio"]:checked {
+  border-color: transparent;
+  background: linear-gradient(rgba(30,32,46,0.95), rgba(30,32,46,0.95)) padding-box, linear-gradient(120deg, #7fe7ff, #9b8cff) border-box;
+  box-shadow: 0 0 12px -2px rgba(127,231,255,0.55), inset 0 1px 0 rgba(255,255,255,0.2);
+}
+.postpack input[type="checkbox"]:checked::after {
+  content: ""; width: 13px; height: 13px;
+  background: no-repeat center / contain url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cdefs%3E%3ClinearGradient id='s' x1='0' y1='0' x2='0.3' y2='1'%3E%3Cstop offset='0' stop-color='%23ffffff'/%3E%3Cstop offset='1' stop-color='%23aab1c4'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M3 8.4 6.4 11.8 13 4.6' fill='none' stroke='url(%23s)' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  filter: drop-shadow(0 0 3px rgba(225,232,255,0.6));
+}
+.postpack input[type="radio"]:checked::after {
+  content: ""; width: 10px; height: 10px; border-radius: 50%;
+  background: linear-gradient(160deg, #ffffff, #b9c0d2); box-shadow: 0 0 6px rgba(225,232,255,0.7);
+}
+.postpack input[type="checkbox"]:hover:not(:disabled), .postpack input[type="radio"]:hover:not(:disabled) { border-color: rgba(127,231,255,0.6); }
+.postpack input[type="checkbox"]:focus-visible, .postpack input[type="radio"]:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+.postpack input[type="checkbox"]:disabled, .postpack input[type="radio"]:disabled { cursor: not-allowed; opacity: 0.45; }
+
+/* The size choices: glass tiles that light up when picked */
+.postpack-places { grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px; }
+.postpack-places .postpack-place {
+  align-items: center; gap: 12px; padding: 12px 14px; min-height: 60px; border-radius: 14px;
+  border: 1px solid rgba(255,255,255,0.1); background: rgba(255,255,255,0.03); transition: border-color .15s, background .15s, box-shadow .15s;
+}
+.postpack-places .postpack-place input { margin-top: 0; }
+.postpack-places .postpack-place:hover { border-color: rgba(255,255,255,0.22); }
+.postpack-places .postpack-place:has(input:checked) {
+  border-color: transparent;
+  background: linear-gradient(rgba(24,25,36,0.92), rgba(24,25,36,0.92)) padding-box, linear-gradient(120deg, rgba(127,231,255,0.75), rgba(155,140,255,0.75)) border-box;
+  box-shadow: 0 10px 26px -18px rgba(127,231,255,0.7);
+}
+.postpack-place-text strong { font-size: 15px; }
+.postpack-place > .muted:last-child { font-variant-numeric: tabular-nums; padding: 3px 8px; border-radius: 999px; border: 1px solid var(--line); background: rgba(255,255,255,0.03); white-space: nowrap; }
+
+/* Caption choice and the other options: roomy glass rows */
+.postpack-caption { gap: 8px; }
+.postpack .postpack-option {
+  align-items: center; gap: 12px; padding: 11px 14px; min-height: 48px; border-radius: 12px;
+  border: 1px solid rgba(255,255,255,0.08); background: rgba(255,255,255,0.025); transition: border-color .15s, background .15s;
+}
+.postpack .postpack-option input { margin-top: 0; }
+.postpack .postpack-option:hover { border-color: rgba(255,255,255,0.2); }
+.postpack .postpack-option:has(input:checked) { border-color: rgba(127,231,255,0.45); background: rgba(127,231,255,0.05); }
+
+/* Text boxes and drop-downs */
+.postpack textarea, .postpack select, .postpack input:not([type="checkbox"]):not([type="radio"]) {
+  width: 100%; font: inherit; font-size: 14px; color: var(--text); padding: 10px 12px; min-height: 44px; border-radius: 12px;
+  border: 1px solid rgba(255,255,255,0.14); background: rgba(8,8,12,0.55);
+  box-shadow: inset 0 1px 2px rgba(0,0,0,0.4); transition: border-color .15s, box-shadow .15s;
+}
+.postpack textarea { resize: vertical; line-height: 1.45; }
+.postpack select {
+  -webkit-appearance: none; appearance: none; cursor: pointer; padding-right: 38px;
+  background: rgba(8,8,12,0.55) no-repeat right 12px center / 14px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 6 8 10.5 12.5 6' fill='none' stroke='%23dfe3ee' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+.postpack select option { background: #121218; color: var(--text); }
+.postpack textarea:focus, .postpack select:focus, .postpack input:not([type="checkbox"]):not([type="radio"]):focus {
+  outline: none; border-color: rgba(127,231,255,0.7); box-shadow: 0 0 0 3px rgba(127,231,255,0.15);
+}
+
+/* Buttons: glass, never white. The main action in each box gets the glowing edge. */
+.postpack .btn, .postpack-closed .btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 9px 16px;
+  font-size: 13px; border-radius: 12px; color: var(--text);
+  border: 1px solid rgba(255,255,255,0.16); background: linear-gradient(160deg, rgba(255,255,255,0.1), rgba(255,255,255,0.03));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.16), 0 8px 20px -14px rgba(0,0,0,0.9);
+}
+.postpack .btn:hover:not(:disabled), .postpack-closed .btn:hover { border-color: rgba(255,255,255,0.3); background: linear-gradient(160deg, rgba(255,255,255,0.14), rgba(255,255,255,0.05)); }
+.postpack .btn-go, .postpack-closed .btn, .postpack .btn-social {
+  border: 1px solid transparent; color: #fff;
+  background: linear-gradient(rgba(22,22,32,0.9), rgba(22,22,32,0.9)) padding-box, linear-gradient(120deg, rgba(127,231,255,0.9), rgba(155,140,255,0.9)) border-box;
+  box-shadow: 0 10px 26px -16px rgba(127,231,255,0.6), inset 0 1px 0 rgba(255,255,255,0.1);
+}
+.postpack .btn-go:hover:not(:disabled), .postpack-closed .btn:hover, .postpack .btn-social:hover {
+  border-color: transparent; filter: brightness(1.1);
+  background: linear-gradient(rgba(28,28,40,0.9), rgba(28,28,40,0.9)) padding-box, linear-gradient(120deg, #7fe7ff, #9b8cff) border-box;
+}
+.postpack .btn-go { min-width: 96px; }
+.postpack-closed .btn { min-height: 44px; padding: 10px 18px; font-size: 14px; }
+.postpack-card-body .btn { justify-self: stretch; width: 100%; }
+.postpack-head-actions .btn, .postpack-words .btn { width: auto; }
+.postpack .tt-post .btn, .postpack .yt-post .btn { width: auto; justify-self: start; }
+.postpack-place .postpack-place-text .muted { margin-left: 0; }
+
+/* Each finished version: a glass card. One with a posting box open takes the full width so the box has room. */
+.postpack-grid { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 14px; }
+.postpack-card {
+  gap: 10px; padding: 10px; border-radius: 16px; border: 1px solid rgba(255,255,255,0.1);
+  background: linear-gradient(160deg, rgba(255,255,255,0.06), rgba(255,255,255,0.015));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.1);
+}
+.postpack-card:has(.tt-post, .yt-post) { grid-column: 1 / -1; }
+.postpack-card:has(.tt-post, .yt-post) .postpack-card-body > .btn { width: auto; justify-self: start; }
+.postpack-frame { border-radius: 10px; }
+.postpack-card-body { gap: 6px; }
+
+/* Post to TikTok / Post to YouTube boxes */
+.postpack .tt-post, .postpack .yt-post {
+  gap: 12px; padding: 16px; margin-top: 4px; border-radius: 16px; border: 1px solid transparent; max-width: 560px;
+  background: linear-gradient(rgba(18,18,26,0.94), rgba(18,18,26,0.94)) padding-box, linear-gradient(120deg, rgba(127,231,255,0.55), rgba(155,140,255,0.55)) border-box;
+  box-shadow: 0 18px 40px -26px rgba(127,231,255,0.5);
+  font-size: 14px;
+}
+.postpack .tt-post > label, .postpack .yt-post > label { gap: 6px; font-size: 13px; font-weight: 600; color: #cfd3e0; }
+.postpack .tt-post > label.tt-ai { font-weight: 500; color: var(--text); }
+.postpack .tt-who { display: block; font-size: 14px; line-height: 1.6; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+.postpack .tt-who img { display: inline-block; vertical-align: middle; margin-right: 8px; width: 28px; height: 28px; box-shadow: 0 0 0 1px rgba(255,255,255,0.2); }
+.postpack .tt-checks, .postpack .yt-kids { gap: 8px; font-size: 14px; }
+.postpack .tt-checks legend, .postpack .yt-kids legend { font-size: 13px; font-weight: 600; color: #cfd3e0; margin-bottom: 6px; padding: 0; }
+.postpack .tt-checks label, .postpack .tt-ai, .postpack .yt-kids label {
+  display: flex !important; align-items: center; gap: 12px; padding: 10px 12px; min-height: 46px; border-radius: 12px; cursor: pointer;
+  border: 1px solid rgba(255,255,255,0.08); background: rgba(255,255,255,0.025); transition: border-color .15s, background .15s;
+}
+.postpack .tt-checks label:has(input:checked), .postpack .tt-ai:has(input:checked), .postpack .yt-kids label:has(input:checked) { border-color: rgba(127,231,255,0.45); background: rgba(127,231,255,0.05); }
+.postpack .tt-checks label.tt-off { cursor: not-allowed; }
+.postpack .tt-checks > .muted { font-size: 13px; line-height: 1.45; padding: 0 2px; }
+.postpack .tt-post > div:has(> button), .postpack .yt-post > div:has(> button) { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.postpack .tt-post > div > span:has(> button) { display: inline-flex; }
+
+/* Phones: everything easy to tap */
+@media (max-width: 600px) {
+  .postpack { padding: 14px; }
+  .postpack .btn, .postpack-closed .btn { min-height: 44px; font-size: 14px; }
+  .postpack input[type="checkbox"], .postpack input[type="radio"] { width: 24px !important; height: 24px; }
+  .postpack-places { grid-template-columns: 1fr; }
+  .postpack-grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+  .postpack .tt-post, .postpack .yt-post { padding: 14px; }
+  .postpack-closed { flex-direction: column; align-items: stretch; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .postpack *, .postpack-closed * { transition: none !important; }
+}

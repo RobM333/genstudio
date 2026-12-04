@@ -7,6 +7,7 @@ import { languageFromLocale } from "@/lib/adplan";
 import { formatRange } from "@/lib/script";
 import { canFillVideo, fileName, getPlace, packCost, packFiles, PLACES, postText, shapeLabel, SIZE_GROUPS, type PlaceId } from "@/lib/postpack";
 import { probeVideo } from "./scriptCheck";
+import { GlassIcon } from "./GlassIcon";
 import TikTokPost from "./TikTokPost";
 import YouTubePost from "./YouTubePost";
 import { loadPacks, newPack, probeImage, renderPicture, runPack, savePack, type Pack, type PackVersion } from "./postPackRunner";
@@ -130,7 +131,7 @@ export default function PostPack({ item, mode, startOpen = false }: { item: Post
     return (
       <div className="postpack-closed">
         <button className="btn" onClick={() => setOpen(true)}>
-          📣 Post everywhere
+          <GlassIcon name="sizes" size={18} /> Post everywhere
         </button>
         <span className="muted small">TikTok, Reels, Stories, YouTube and more, from this {item.kind === "video" ? "video" : "picture"}</span>
       </div>

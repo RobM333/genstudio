@@ -103,7 +103,7 @@ export default function YouTubePost({ url, w, h, seconds, words }: { url: string
     );
   if (!open)
     return (
-      <button className="btn btn-light btn-small" onClick={() => setOpen(true)}>
+      <button className="btn btn-social btn-small" onClick={() => setOpen(true)}>
         Post to YouTube
       </button>
     );
@@ -180,7 +180,7 @@ export default function YouTubePost({ url, w, h, seconds, words }: { url: string
       </p>
       {error && <span className="error small">{error}</span>}
       <div>
-        <button className="btn btn-small" disabled={busy} onClick={upload}>
+        <button className="btn btn-go btn-small" disabled={busy} onClick={upload}>
           {busy ? "Uploading…" : "Upload"}
         </button>{" "}
         <button className="btn btn-light btn-small" disabled={busy} onClick={() => setOpen(false)}>
