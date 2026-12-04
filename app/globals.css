@@ -2418,7 +2418,7 @@ input:where([type="range"]) { accent-color: #c9cfdd; }
     radial-gradient(ellipse 62% 58% at 50% 52%, rgba(7,7,10,0.8) 0%, rgba(7,7,10,0.6) 55%, rgba(7,7,10,0.3) 100%),
     linear-gradient(to bottom, rgba(7,7,10,0.5), transparent 20%, transparent 75%, var(--bg));
 }
-.l-lede { color: #ffffff; font-weight: 500; line-height: 1.55; text-shadow: none; }
+.l-lede { color: #ffffff; font-weight: 500; line-height: 1.75; text-shadow: none; }
 .l-hero-text h1 { color: #ffffff; }
 .l-hero-text h1 em { filter: brightness(1.2); }
 /* Rob's idea: blur the pictures just behind the words, fading out softly so it never looks boxed in. */
@@ -2430,3 +2430,16 @@ input:where([type="range"]) { accent-color: #c9cfdd; }
 }
 .l-fine { color: #f1f3f9; font-weight: 500; }
 @media (max-width: 560px) { .l-lede { font-size: 16px; } .l-hero::after { -webkit-mask-image: radial-gradient(ellipse 80% 50% at 50% 52%, #000 0%, #000 50%, transparent 100%); mask-image: radial-gradient(ellipse 80% 50% at 50% 52%, #000 0%, #000 50%, transparent 100%); } }
+
+/* Hero lede: a soft pink highlighter stroke under each line (Rob, 2026-12-04) */
+.l-lede { max-width: 46em; }
+.l-lede .l-hl {
+  padding: 0 0.25em;
+  border-radius: 0.5em 0.3em 0.6em 0.35em;
+  background-image: linear-gradient(98deg, rgba(255, 94, 170, 0.28) 0%, rgba(255, 94, 170, 0.55) 6%, rgba(255, 120, 186, 0.48) 94%, rgba(255, 94, 170, 0.22) 100%);
+  background-size: 100% 42%;
+  background-position: 0 88%;
+  background-repeat: no-repeat;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}

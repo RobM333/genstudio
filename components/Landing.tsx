@@ -95,8 +95,9 @@ export default function Landing({ signIn = false }: { signIn?: boolean }) {
             Your AI content producer. <em>Pictures and videos for your brand, checked before you see them.</em>
           </h1>
           <p className="l-lede">
-            Describe what you want, or upload a photo of your product and pick a scene. {BRAND_NAME} checks the result before
-            you see it, and if it&apos;s still not right, the remake is free. You see an estimated price before anything is made.
+            <span className="l-hl">{BRAND_NAME} checks the result before you see it, and if it&apos;s still not right, the remake is free.</span>
+            <br />
+            <span className="l-hl">You see an estimated price before anything is made.</span>
           </p>
           <div className="l-hero-actions">
             <FoundingButton />
