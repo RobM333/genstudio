@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { BRAND_LOGO, BRAND_LOGO_SIZE, BRAND_NAME, LOGO_HAS_NAME, OFFER, TOTAL_SPOTS } from "@/lib/founding";
 import { COPYRIGHT_NOTICE } from "@/lib/appBrand";
 import { GlassIcon, type GlassName } from "@/components/GlassIcon";
-import { dealColumns, makeLink, STUDIO_OPEN, STUDIO_PATH, templateLink, WALL, WALL_FILTERS, wallIn, type WallGroup, type WallItem } from "@/lib/landing";
+import { dealColumns, HERO_WALL, makeLink, STUDIO_OPEN, STUDIO_PATH, templateLink, WALL, WALL_FILTERS, wallIn, type WallGroup, type WallItem } from "@/lib/landing";
 import { TEMPLATE_MEDIA } from "@/lib/showcase";
 import { sizeLabel, TEMPLATES } from "@/lib/templates";
 
@@ -51,7 +51,7 @@ export default function Landing({ signIn = false }: { signIn?: boolean }) {
   const [filter, setFilter] = useState<WallGroup | "all">("all");
   const [open, setOpen] = useState<WallItem | null>(null);
   const shown = wallIn(filter);
-  const columns = dealColumns(WALL, HERO_COLUMNS);
+  const columns = dealColumns(HERO_WALL, HERO_COLUMNS);
 
   return (
     <div className="landing">

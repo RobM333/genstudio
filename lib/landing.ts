@@ -64,6 +64,13 @@ export const WALL: WallItem[] = [
   pic("email-header", "business", "Email header", "“Spring news from our studio” newsletter header", "email-header"),
 ];
 
+/** Examples with words written in them (headlines, names, banners). They stay in the examples grid, but the
+ *  moving wall behind the headline leaves them out so their words never clash with ours (Rob, 2026-12-04). */
+const HAS_WORDS = new Set(["story-ad", "thumbnail", "sale-banner", "teams-background", "youtube-banner", "zoom-background", "brand-announcement", "facebook-cover", "profile-picture", "linkedin-banner", "email-header"]);
+
+/** The moving wall behind the headline: only examples without words in them. */
+export const HERO_WALL: WallItem[] = WALL.filter((w) => !HAS_WORDS.has(w.src.replace(/^\/showcase\/|\.\w+$/g, "")));
+
 export const WALL_FILTERS: { id: WallGroup | "all"; label: string }[] = [
   { id: "all", label: "Everything" },
   { id: "video", label: "Video" },

@@ -33,4 +33,9 @@ assert.equal(makeLink({ template: "product-hero" }, true), "/studio?template=pro
 assert.equal(makeLink({}, true), "/studio?view=create");
 assert.equal(templateLink("story-ad", true), "/studio?template=story-ad");
 
+// The wall behind the headline has no examples with words in them, and still enough to fill it.
+import { HERO_WALL } from "../lib/landing";
+assert.ok(HERO_WALL.length >= 8);
+assert.ok(!HERO_WALL.some((w) => /brand-announcement|sale-banner|email-header/.test(w.src)));
+assert.ok(HERO_WALL.every((w) => WALL.includes(w)));
 console.log("landing tests passed");
