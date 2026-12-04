@@ -6,7 +6,7 @@
 import { useId } from "react";
 import type { Place } from "@/lib/help";
 
-export type GlassName = Place | "spark" | "more" | "signout";
+export type GlassName = Place | "spark" | "more" | "signout" | "upload" | "download" | "check" | "clock" | "warn";
 
 const DARK = "#14151c";
 
@@ -137,6 +137,42 @@ function Shape({ name, g }: { name: GlassName; g: string }) {
         <>
           <path d="M4.5 3h8A1.5 1.5 0 0 1 14 4.5V8h-2.4V5.4H6.4v13.2h5.2V16H14v3.5a1.5 1.5 0 0 1-1.5 1.5h-8A1.5 1.5 0 0 1 3 19.5v-15A1.5 1.5 0 0 1 4.5 3z" fill={fill} />
           <path d="M16.6 7.4 21.5 12l-4.9 4.6v-3.3H9.5v-2.6h7.1z" fill={fill} />
+        </>
+      );
+    case "upload":
+      return (
+        <>
+          <path d="M12 2.5 18.5 9h-4.2v6.5H9.7V9H5.5z" fill={fill} />
+          <rect x="3.5" y="17.5" width="17" height="3.5" rx="1.75" fill={fill} />
+        </>
+      );
+    case "download":
+      return (
+        <>
+          <path d="M9.7 2.5h4.6V9h4.2L12 15.5 5.5 9h4.2z" fill={fill} />
+          <rect x="3.5" y="17.5" width="17" height="3.5" rx="1.75" fill={fill} />
+        </>
+      );
+    case "check":
+      return (
+        <>
+          <circle cx="12" cy="12" r="10" fill={fill} />
+          <path d="M7.2 12.3 10.6 15.6 16.9 8.9" fill="none" stroke={DARK} strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+        </>
+      );
+    case "clock":
+      return (
+        <>
+          <circle cx="12" cy="12" r="10" fill={fill} />
+          <path d="M12 6.5V12l3.6 2.4" fill="none" stroke={DARK} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+        </>
+      );
+    case "warn":
+      return (
+        <>
+          <path d="M10.3 3.4a2 2 0 0 1 3.4 0l8.4 14.6a2 2 0 0 1-1.7 3H3.6a2 2 0 0 1-1.7-3z" fill={fill} />
+          <rect x="10.8" y="8.5" width="2.4" height="6.5" rx="1.2" fill={DARK} />
+          <circle cx="12" cy="17.6" r="1.4" fill={DARK} />
         </>
       );
     case "spark":

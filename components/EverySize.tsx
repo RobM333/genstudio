@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import type { AppMode } from "@/lib/config";
+import { GlassIcon } from "./GlassIcon";
 import PostPack from "./PostPack";
 
 // "Post Everywhere" in the studio's menu: one post becomes every size, starting from
@@ -54,7 +55,9 @@ export default function EverySize({ mode, posts, onMake }: { mode: AppMode; post
   return (
     <div className="page everysize">
       <div className="page-head">
-        <h1>📣 Post Everywhere</h1>
+        <h1 className="glass-title">
+          <GlassIcon name="sizes" size={30} /> Post Everywhere
+        </h1>
         <p className="muted">Already have a post? Upload it (even one that&apos;s already on Instagram or TikTok) and get it at the right size and length for TikTok, Reels, Stories, the Instagram feed, Shorts, YouTube, Facebook, X, LinkedIn and Pinterest. You can also pick something you made here, or make a new one.</p>
       </div>
 
@@ -72,21 +75,25 @@ export default function EverySize({ mode, posts, onMake }: { mode: AppMode; post
         <>
           <div className="everysize-upload">
             <input ref={fileRef} type="file" accept={[...PICTURE_TYPES, ...VIDEO_TYPES].join(",")} hidden onChange={(e) => onFile(e.target.files?.[0])} />
-            <button className="btn btn-light" onClick={() => fileRef.current?.click()} disabled={uploading || mode === "locked"}>
-              {uploading ? "Uploading…" : "⬆️ Upload your own picture or video"}
+            <button className="btn btn-glass-go" onClick={() => fileRef.current?.click()} disabled={uploading || mode === "locked"}>
+              {uploading ? "Uploading…" : <><GlassIcon name="upload" size={18} /> Upload your own picture or video</>}
             </button>
             <span className="muted small">Uploading is free. Pictures: JPG, PNG or WebP. Videos: MP4, MOV or WebM. Only use posts you own or have the right to use.</span>
           </div>
           {error && <p className="error small">{error}</p>}
           <div className="everysize-make">
             <strong>Don&apos;t have one yet?</strong>
-            <span className="muted small">Make it here first. When it&apos;s finished, press &quot;📣 Post everywhere&quot; under it.</span>
+            <span className="muted small">Make it here first. When it&apos;s finished, press{" "}
+              <span className="inline-glass">
+                <GlassIcon name="sizes" size={14} />
+              </span>{" "}
+              <strong>Post everywhere</strong> under it.</span>
             <div className="everysize-make-actions">
               <button className="btn btn-small" onClick={() => onMake("script")}>
-                📜 Turn a script into a video
+                <GlassIcon name="script" size={16} /> Turn a script into a video
               </button>
               <button className="btn btn-small" onClick={() => onMake("create")}>
-                ✨ Make a picture or video
+                <GlassIcon name="spark" size={16} /> Make a picture or video
               </button>
             </div>
           </div>

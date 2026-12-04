@@ -33,6 +33,7 @@ import {
 import { CAPTIONS_MODEL, RESIZE_VIDEO_MODEL, TRANSCRIBE_MODEL, TRIM_MODEL } from "@/lib/models";
 import { post, waitFor } from "./storyRunner";
 import { mediaSeconds } from "./scriptRunner";
+import { GlassIcon } from "./GlassIcon";
 import PostPack from "./PostPack";
 
 // "Clip my video" in the studio's menu: the person's own long video becomes
@@ -671,13 +672,13 @@ export default function ClipMyVideo({
                     <video src={c.url} controls playsInline preload="metadata" />
                     <div className="clip-done-side">
                       <a className="btn btn-small" href={c.url} download target="_blank" rel="noreferrer">
-                        ⬇️ Download
+                        <GlassIcon name="download" size={15} /> Download
                       </a>
                       <button className="btn btn-small" onClick={() => copy(m)}>
-                        {copied === m.id ? "Copied ✓" : "📋 Copy post words"}
+                        {copied === m.id ? <><GlassIcon name="check" size={15} /> Copied</> : <><GlassIcon name="script" size={15} /> Copy post words</>}
                       </button>
                       <button className="btn btn-small" onClick={() => setOpenPack(openPack === m.id ? "" : m.id)}>
-                        📣 Post everywhere
+                        <GlassIcon name="sizes" size={15} /> Post everywhere
                       </button>
                       <p className="muted small clip-words">{clipPostText(m)}</p>
                     </div>

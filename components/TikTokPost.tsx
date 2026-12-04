@@ -9,6 +9,7 @@
 // disclosure, the "By posting, you agree…" line, and a status after posting.
 
 import { useEffect, useRef, useState } from "react";
+import { GlassIcon } from "./GlassIcon";
 import { agreeLine, labelNote, postBlocker, privacyName, TT_BRANDED_URL, TT_MUSIC_URL, TT_TITLE_MAX, type CreatorInfo, type TikTokPrivacy } from "@/lib/social/tiktokRules";
 
 type Status = { open: boolean; connected?: boolean };
@@ -118,8 +119,8 @@ export default function TikTokPost({ url, seconds, words }: { url: string; secon
   if (!status?.open) return null;
   if (result)
     return (
-      <p className={result.failed ? "error small" : "small"}>
-        {result.done ? "✅ " : result.failed ? "" : "⏳ "}
+      <p className={result.failed ? "error small" : "small glass-line"}>
+        {result.done ? <GlassIcon name="check" size={15} /> : result.failed ? null : <GlassIcon name="clock" size={15} />}
         {result.text}
       </p>
     );

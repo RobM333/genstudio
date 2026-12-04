@@ -8,6 +8,7 @@
 // YouTube's Terms of Service.
 
 import { useEffect, useState } from "react";
+import { GlassIcon } from "./GlassIcon";
 import { suggestTitle, YOUTUBE_TERMS_URL, YT_DESCRIPTION_MAX, YT_PRIVACY, YT_TITLE_MAX, type YouTubePrivacy } from "@/lib/social/youtubeRules";
 
 type Status = { open: boolean; connected?: boolean; email?: string | null };
@@ -93,8 +94,8 @@ export default function YouTubePost({ url, w, h, seconds, words }: { url: string
   if (!status?.open) return null;
   if (posted)
     return (
-      <p className="small">
-        ✅ Posted to YouTube.{" "}
+      <p className="small glass-line">
+        <GlassIcon name="check" size={15} /> Posted to YouTube.{" "}
         <a href={posted} target="_blank" rel="noreferrer">
           Open it
         </a>
