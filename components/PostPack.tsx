@@ -238,8 +238,8 @@ export default function PostPack({ item, mode, startOpen = false }: { item: Post
         </div>
       </div>
       {!pack.done && (
-        <p className="muted small">
-          ⏳ {pack.step ?? "Starting"}… {done.length} of {pack.versions.length} done. You can keep working; this carries on.
+        <p className="muted small glass-line">
+          <GlassIcon name="clock" size={15} /> {pack.step ?? "Starting"}… {done.length} of {pack.versions.length} done. You can keep working; this carries on.
         </p>
       )}
       {error && <p className="error small">{error}</p>}
@@ -315,8 +315,16 @@ function VersionCard({ pack, v }: { pack: Pack; v: PackVersion }) {
           {v.w}×{v.h}
           {v.seconds ? `, ${Math.round(v.seconds)}s` : ""}
         </span>
-        {v.note && <span className="muted small">✨ {v.note}</span>}
-        {v.warn && <span className="small postpack-warn">⚠️ {v.warn}</span>}
+        {v.note && (
+          <span className="muted small glass-line">
+            <GlassIcon name="spark" size={14} /> {v.note}
+          </span>
+        )}
+        {v.warn && (
+          <span className="small postpack-warn glass-line">
+            <GlassIcon name="warn" size={14} /> {v.warn}
+          </span>
+        )}
         {v.error && <span className="error small">{v.error}</span>}
         {v.status === "done" && (
           <button className="btn btn-light btn-small" onClick={() => downloadOne(pack, v)}>
