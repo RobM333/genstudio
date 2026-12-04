@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import type { AppMode } from "@/lib/config";
 import { seasonFor, weekDays, type Idea } from "@/lib/ideas";
 import { brandInfo, hasBrand, type Brand } from "./BrandKit";
+import { InlineIcon, IconText } from "./GlassIcon";
 
 // Idea helpers for people who don't know what to make yet:
 // "Give me ideas" (5 concepts from their business and goal), "Plan my week"
@@ -58,7 +59,7 @@ function IdeaCard({ idea, onUse }: { idea: Idea; onUse: (i: Idea) => void }) {
       <div className="director-card-head">
         <strong>{idea.title}</strong>
         <span className="muted small">
-          {idea.kind === "video" ? `🎬 Video ${idea.seconds}s` : "🖼 Picture"} · {idea.shape}
+          <IconText text={idea.kind === "video" ? `🎬 Video ${idea.seconds}s` : "🖼 Picture"} /> · {idea.shape}
         </span>
       </div>
       <p className="small">{idea.why}</p>
@@ -127,7 +128,7 @@ export function WeekPlan({ brand, mode, onUse, compact }: { brand: Brand; mode: 
       )}
       <div className="idea-actions">
         <button className="pill active" onClick={plan} disabled={busy || !ready || mode === "locked"}>
-          {busy ? "Planning your week..." : week.length ? "📅 Plan a new week" : "📅 Plan my week of posts"}
+          <IconText text={busy ? "Planning your week..." : week.length ? "📅 Plan a new week" : "📅 Plan my week of posts"} />
         </button>
         <span className="tag">{mode === "demo" ? "Free" : "under 1 cent"}</span>
         {week.length > 0 && made && <span className="muted small">Planned {made}</span>}
@@ -196,7 +197,7 @@ export function IdeasBox({
     return (
       <button className="director-ask ideas-ask" onClick={() => onOpen(true)} disabled={mode === "locked"}>
         <span>
-          💡 <strong>Not sure what to make? Give me ideas</strong>
+          <InlineIcon name="bulb" /> <strong>Not sure what to make? Give me ideas</strong>
           <span className="muted small"> Tell us your business and goal, and get 5 ad and post ideas, each ready to make with one click.</span>
         </span>
         <span className="tag">{mode === "demo" ? "Free" : "under 1 cent"}</span>
@@ -206,7 +207,7 @@ export function IdeasBox({
   return (
     <div className="director-box ideas-box">
       <div className="director-head">
-        <strong>💡 Ideas for your business</strong>
+        <strong><InlineIcon name="bulb" /> Ideas for your business</strong>
         <button className="link-btn" onClick={() => onOpen(false)}>
           Close
         </button>
@@ -316,7 +317,7 @@ export function AdaptBox({
   return (
     <div className="director-box adapt-box">
       <div className="director-head">
-        <strong>✨ Make one like this for my brand</strong>
+        <strong><InlineIcon name="spark" /> Make one like this for my brand</strong>
         {onClose && (
           <button className="link-btn" onClick={onClose}>
             Close

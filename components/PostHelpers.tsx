@@ -7,6 +7,7 @@ import { useState } from "react";
 import type { Idea, IdeaPostWords } from "@/lib/ideas";
 import type { AppMode } from "@/lib/config";
 import type { BrandInfo } from "@/lib/brand";
+import { InlineIcon, IconText } from "./GlassIcon";
 
 export function OtherIdeas({ ideas, made, current, onMake }: { ideas: Idea[]; made: (i: Idea) => boolean; current?: Idea; onMake: (i: Idea) => void }) {
   const [open, setOpen] = useState(false);
@@ -15,7 +16,7 @@ export function OtherIdeas({ ideas, made, current, onMake }: { ideas: Idea[]; ma
   return (
     <div className="other-ideas">
       <button className="other-ideas-head" onClick={() => setOpen(!open)} aria-expanded={open}>
-        <strong>💡 {left ? `Make your other ${left} idea${left === 1 ? "" : "s"}` : `Your ${ideas.length} ideas`}</strong>
+        <strong><InlineIcon name="bulb" /> {left ? `Make your other ${left} idea${left === 1 ? "" : "s"}` : `Your ${ideas.length} ideas`}</strong>
         <span className="muted small">{left ? "" : "all made"}</span>
         <span className="other-ideas-toggle">{open ? "Hide" : "Show"}</span>
       </button>
@@ -32,7 +33,7 @@ export function OtherIdeas({ ideas, made, current, onMake }: { ideas: Idea[]; ma
                     {i.title || `Idea ${n + 1}`}
                   </strong>
                   <span className="muted small">
-                    {i.kind === "video" ? `🎬 ${i.seconds || 5}s video` : "🖼️ Picture"} · {i.shape === "9:16" ? "Tall" : i.shape === "16:9" ? "Wide" : "Square"}
+                    <IconText text={i.kind === "video" ? `🎬 ${i.seconds || 5}s video` : "🖼️ Picture"} /> · {i.shape === "9:16" ? "Tall" : i.shape === "16:9" ? "Wide" : "Square"}
                     {here ? " · this one" : done ? " · made ✓" : ""}
                   </span>
                 </span>
@@ -112,7 +113,7 @@ export function PostWords({
       {!words ? (
         <button className="director-ask" onClick={write} disabled={busy || mode === "locked"}>
           <span>
-            ✍️ <strong>{busy ? "Writing your post..." : "Write the post words"}</strong>
+            <InlineIcon name="pencil" /> <strong>{busy ? "Writing your post..." : "Write the post words"}</strong>
             <span className="muted small"> A hook, a caption and hashtags to paste with this {kind === "video" ? "video" : "picture"}.</span>
           </span>
           <span className="tag">Free</span>
@@ -120,7 +121,7 @@ export function PostWords({
       ) : (
         <>
           <div className="post-words-head">
-            <strong>✍️ Words to post with it</strong>
+            <strong><InlineIcon name="pencil" /> Words to post with it</strong>
             <span>
               <button className="pill active" onClick={copy}>
                 {copied ? "Copied ✓" : "Copy"}

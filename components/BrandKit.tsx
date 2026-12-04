@@ -14,6 +14,7 @@ import type { Idea } from "@/lib/ideas";
 import Characters from "./Characters";
 import ColourPicker from "./ColourPicker";
 import { MAX_CHARACTERS, type Character } from "@/lib/characters";
+import { InlineIcon } from "./GlassIcon";
 
 // The brand kit page: save the brand once, then switch it on in any project.
 // It lives in this browser until accounts arrive.
@@ -455,7 +456,7 @@ function LearnMyBrand({ brand, onChange, mode }: { brand: Brand; onChange: (b: B
   return (
     <section className="g-step brain-learn">
       <div className="g-head">
-        <span className="g-num">🧠</span>
+        <span className="g-num"><InlineIcon name="brain" /></span>
         <h2>Learn my brand</h2>
         <span className="step-opt">the quick way to fill this page</span>
       </div>

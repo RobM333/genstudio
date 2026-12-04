@@ -26,6 +26,7 @@ import {
 import { finishReference, shrink } from "./ReferencesBox";
 import { post, waitForResult } from "./storyRunner";
 import { useAccount } from "./account/Account";
+import { InlineIcon } from "./GlassIcon";
 
 export type TalkVoice = { id: string; token: string; sampleUrl?: string; at: number };
 export type TalkPhoto = { url: string; token: string; shape?: "1:1" | "16:9" | "9:16" }; // the video keeps the photo's shape
@@ -222,7 +223,7 @@ export function VoiceSetup({ mode, onDone, onCancel }: { mode: AppMode; onDone: 
           </button>
         ) : (
           <button className="btn btn-light" onClick={start} disabled={!code || !!busy || mode === "locked"}>
-            🎙️ {clip ? "Record again" : "Start recording"}
+            <InlineIcon name="talk" /> {clip ? "Record again" : "Start recording"}
           </button>
         )}
         {recording && <span className={seconds >= MIN_RECORD_SECONDS ? "small" : "muted small"}>{seconds < MIN_RECORD_SECONDS ? `Keep going, at least ${MIN_RECORD_SECONDS}s` : "Great, stop when you finish reading"}</span>}
@@ -344,7 +345,7 @@ export function TalkForm({
           <span className="step-opt">set up once</span>
         </div>
         <div className="talk-part">
-          <strong>🎙️ Your voice</strong>
+          <strong><InlineIcon name="talk" /> Your voice</strong>
           {setup.voice && !redoVoice ? (
             <div className="talk-ready">
               <span>✓ Ready</span>
@@ -366,7 +367,7 @@ export function TalkForm({
           )}
         </div>
         <div className="talk-part">
-          <strong>🙂 Your photo</strong>
+          <strong><InlineIcon name="person" /> Your photo</strong>
           {setup.photo && !redoPhoto ? (
             <div className="talk-ready">
               {/* eslint-disable-next-line @next/next/no-img-element */}

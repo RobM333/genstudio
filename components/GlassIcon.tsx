@@ -3,10 +3,15 @@
 // Silver glass icons (Rob, 2026-12-03): solid chrome-silver shapes with a soft glow,
 // optionally sitting on a frosted glass tile. One set for the start cards, menus and phone menu.
 
-import { useId } from "react";
+import { useId, type ReactNode } from "react";
 import type { Place } from "@/lib/help";
 
-export type GlassName = Place | "spark" | "more" | "signout" | "upload" | "download" | "check" | "clock" | "warn" | "feedback" | "star";
+export type GlassName =
+  | Place | "spark" | "more" | "signout" | "upload" | "download" | "check" | "clock" | "warn"
+  | "sound" | "mute" | "music" | "bulb" | "brain" | "wrench" | "pencil" | "search" | "shield"
+  | "thumbup" | "thumbdown" | "camera" | "paperclip" | "link" | "box" | "tag" | "person" | "mascot"
+  | "globe" | "calendar" | "star" | "sliders" | "target" | "refresh" | "phone" | "tv" | "leaf"
+  | "mail" | "briefcase" | "dot" | "square" | "speak" | "feedback";
 
 const DARK = "#14151c";
 
@@ -182,8 +187,218 @@ function Shape({ name, g }: { name: GlassName; g: string }) {
           <path d="M12 5.6l1.3 2.7 3 .4-2.2 2.1.5 3L12 12.4l-2.6 1.4.5-3-2.2-2.1 3-.4z" fill={DARK} />
         </>
       );
+    case "sound":
+      return (
+        <>
+          <path d="M3 9h4l5.5-4.5v15L7 15H3z" fill={fill} />
+          <path d="M15.6 8.6a5 5 0 0 1 0 6.8M18.4 5.8a9 9 0 0 1 0 12.4" stroke={fill} strokeWidth="2" strokeLinecap="round" fill="none" />
+        </>
+      );
+    case "mute":
+      return (
+        <>
+          <path d="M3 9h4l5.5-4.5v15L7 15H3z" fill={fill} />
+          <path d="M15.5 9.2 21 14.8M21 9.2l-5.5 5.6" stroke={fill} strokeWidth="2.2" strokeLinecap="round" />
+        </>
+      );
+    case "music":
+      return (
+        <>
+          <path d="M9.2 18V5.3L20 3v12.6" stroke={fill} strokeWidth="2.2" fill="none" strokeLinejoin="round" />
+          <circle cx="6.4" cy="18" r="3.2" fill={fill} />
+          <circle cx="17.2" cy="15.8" r="3.2" fill={fill} />
+        </>
+      );
+    case "bulb":
+      return (
+        <>
+          <path d="M12 2.3a7 7 0 0 0-4.2 12.6c.8.6 1.3 1.5 1.3 2.6h5.8c0-1.1.5-2 1.3-2.6A7 7 0 0 0 12 2.3z" fill={fill} />
+          <rect x="9" y="18.6" width="6" height="1.7" rx="0.8" fill={fill} />
+          <rect x="9.9" y="20.9" width="4.2" height="1.5" rx="0.75" fill={fill} />
+        </>
+      );
+    case "brain":
+      return (
+        <>
+          <path d="M11.2 4.3a3.2 3.2 0 0 0-5.9 1.6A3.6 3.6 0 0 0 3.3 12a3.6 3.6 0 0 0 2.6 5.6 3.3 3.3 0 0 0 5.3 2.3z" fill={fill} />
+          <path d="M12.8 4.3a3.2 3.2 0 0 1 5.9 1.6 3.6 3.6 0 0 1 2 6.1 3.6 3.6 0 0 1-2.6 5.6 3.3 3.3 0 0 1-5.3 2.3z" fill={fill} />
+          <path d="M8.6 7.6c1.1.4 1.6 1.3 1.4 2.4M6.2 13c1.4-.3 2.7.2 3.4 1.4M15.4 7.6c-1.1.4-1.6 1.3-1.4 2.4M17.8 13c-1.4-.3-2.7.2-3.4 1.4" stroke={DARK} strokeWidth="1.2" strokeLinecap="round" fill="none" opacity="0.7" />
+        </>
+      );
+    case "wrench":
+      return <path d="M14.6 3.2a5.1 5.1 0 0 0-4.9 6.7l-6.3 6.3a2.2 2.2 0 0 0 3.1 3.1l6.3-6.3a5.1 5.1 0 0 0 6.7-4.9l-3 3-3-.9-.9-3z" fill={fill} />;
+    case "pencil":
+      return (
+        <>
+          <path d="M15.8 3.5a2 2 0 0 1 2.8 0l1.9 1.9a2 2 0 0 1 0 2.8L9 19.7l-5.6 1 1-5.6z" fill={fill} />
+          <path d="M13.9 5.5l4.6 4.6" stroke={DARK} strokeWidth="1.3" />
+        </>
+      );
+    case "search":
+      return (
+        <>
+          <circle cx="10.3" cy="10.3" r="6.2" stroke={fill} strokeWidth="2.6" fill="none" />
+          <path d="M15 15l5.6 5.6" stroke={fill} strokeWidth="3" strokeLinecap="round" />
+        </>
+      );
+    case "shield":
+      return (
+        <>
+          <path d="M12 2.3 20.2 5.4v6.1c0 5.1-3.5 8.9-8.2 10.2-4.7-1.3-8.2-5.1-8.2-10.2V5.4z" fill={fill} />
+          <path d="M8.3 12.1l2.6 2.6 4.9-5.2" stroke={DARK} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" fill="none" />
+        </>
+      );
+    case "thumbup":
+    case "thumbdown":
+      return (
+        <g transform={name === "thumbdown" ? "rotate(180 12 12)" : undefined}>
+          <path d="M7.8 10.4 11.6 3c1.7 0 2.8 1.4 2.5 3L13.5 9.2H19a2 2 0 0 1 2 2.3l-1.3 7.4a2 2 0 0 1-2 1.6H7.8z" fill={fill} />
+          <rect x="2.6" y="10.4" width="3.8" height="10.1" rx="1.1" fill={fill} />
+        </g>
+      );
+    case "camera":
+      return (
+        <>
+          <path d="M8 7.2 9.7 4.4h4.6L16 7.2z" fill={fill} />
+          <rect x="2.5" y="7" width="19" height="13.5" rx="3" fill={fill} />
+          <circle cx="12" cy="13.6" r="4.2" fill={DARK} />
+          <circle cx="12" cy="13.6" r="2.4" fill={fill} />
+        </>
+      );
+    case "paperclip":
+      return <path d="M16.6 7.4 8.7 15.3a2 2 0 0 0 2.8 2.8l8-8a4 4 0 0 0-5.7-5.6l-8 8a6 6 0 0 0 8.5 8.5l6.1-6.1" stroke={fill} strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" fill="none" />;
+    case "link":
+      return (
+        <>
+          <path d="M10 14a4.2 4.2 0 0 0 6 0l3.2-3.2a4.2 4.2 0 0 0-6-6l-1.6 1.6" stroke={fill} strokeWidth="2.5" strokeLinecap="round" fill="none" />
+          <path d="M14 10a4.2 4.2 0 0 0-6 0l-3.2 3.2a4.2 4.2 0 0 0 6 6l1.6-1.6" stroke={fill} strokeWidth="2.5" strokeLinecap="round" fill="none" />
+        </>
+      );
+    case "box":
+      return (
+        <>
+          <path d="M12 2.3 21 6.8v10.4l-9 4.5-9-4.5V6.8z" fill={fill} />
+          <path d="M3.4 7 12 11.4 20.6 7M12 11.4v10" stroke={DARK} strokeWidth="1.3" fill="none" strokeLinejoin="round" />
+        </>
+      );
+    case "tag":
+      return (
+        <>
+          <path d="M3 4.5A1.5 1.5 0 0 1 4.5 3h7.1l9.4 9.4a1.6 1.6 0 0 1 0 2.2l-6.4 6.4a1.6 1.6 0 0 1-2.2 0L3 11.6z" fill={fill} />
+          <circle cx="7.8" cy="7.8" r="1.8" fill={DARK} />
+        </>
+      );
+    case "person":
+      return (
+        <>
+          <circle cx="12" cy="7.8" r="4.6" fill={fill} />
+          <path d="M3.5 21.3a8.5 8.5 0 0 1 17 0z" fill={fill} />
+        </>
+      );
+    case "mascot":
+      return (
+        <>
+          <circle cx="5.8" cy="6.2" r="3.2" fill={fill} />
+          <circle cx="18.2" cy="6.2" r="3.2" fill={fill} />
+          <circle cx="12" cy="13.2" r="8.6" fill={fill} />
+          <circle cx="8.9" cy="11.6" r="1.3" fill={DARK} />
+          <circle cx="15.1" cy="11.6" r="1.3" fill={DARK} />
+          <ellipse cx="12" cy="16" rx="2.4" ry="1.7" fill={DARK} />
+        </>
+      );
+    case "globe":
+      return (
+        <>
+          <circle cx="12" cy="12" r="10" fill={fill} />
+          <ellipse cx="12" cy="12" rx="4.2" ry="9.6" stroke={DARK} strokeWidth="1.3" fill="none" />
+          <path d="M2.4 12h19.2M4 7h16M4 17h16" stroke={DARK} strokeWidth="1.2" fill="none" opacity="0.8" />
+        </>
+      );
+    case "calendar":
+      return (
+        <>
+          <rect x="3" y="4.5" width="18" height="16.5" rx="3" fill={fill} />
+          <rect x="6.6" y="2.3" width="2.2" height="4.6" rx="1.1" fill={fill} />
+          <rect x="15.2" y="2.3" width="2.2" height="4.6" rx="1.1" fill={fill} />
+          <rect x="3" y="9" width="18" height="1.5" fill={DARK} />
+          {[7.5, 12, 16.5].map((x) => (
+            <g key={x}>
+              <rect x={x - 1.2} y="12.6" width="2.4" height="2.2" rx="0.5" fill={DARK} />
+              <rect x={x - 1.2} y="16.4" width="2.4" height="2.2" rx="0.5" fill={DARK} />
+            </g>
+          ))}
+        </>
+      );
     case "star":
-      return <path d="M12 2.2l2.95 6.1 6.7.95-4.85 4.7 1.15 6.65L12 17.45 6.05 20.6l1.15-6.65L2.35 9.25l6.7-.95z" fill={fill} />;
+      return <path d="M12 2.4l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.2l-5.9 3.3 1.3-6.6-4.9-4.6 6.6-.8z" fill={fill} />;
+    case "sliders":
+      return (
+        <>
+          <path d="M6 3v18M12 3v18M18 3v18" stroke={fill} strokeWidth="1.8" strokeLinecap="round" opacity="0.6" />
+          <rect x="3.4" y="12.5" width="5.2" height="4" rx="1.4" fill={fill} />
+          <rect x="9.4" y="5.5" width="5.2" height="4" rx="1.4" fill={fill} />
+          <rect x="15.4" y="14.5" width="5.2" height="4" rx="1.4" fill={fill} />
+        </>
+      );
+    case "target":
+      return (
+        <>
+          <circle cx="12" cy="12" r="10" fill={fill} />
+          <circle cx="12" cy="12" r="6.6" fill={DARK} />
+          <circle cx="12" cy="12" r="3.6" fill={fill} />
+        </>
+      );
+    case "refresh":
+      return (
+        <>
+          <path d="M19.6 12.5a7.6 7.6 0 1 1-2.6-6.3" stroke={fill} strokeWidth="2.6" strokeLinecap="round" fill="none" />
+          <path d="M21 2.8v7h-7z" fill={fill} />
+        </>
+      );
+    case "phone":
+      return (
+        <>
+          <rect x="6" y="2" width="12" height="20" rx="3" fill={fill} />
+          <rect x="8" y="4.6" width="8" height="12.6" rx="1" fill={DARK} />
+          <circle cx="12" cy="19.4" r="1.1" fill={DARK} />
+        </>
+      );
+    case "tv":
+      return (
+        <>
+          <rect x="2" y="4.5" width="20" height="13.5" rx="2.6" fill={fill} />
+          <rect x="4.2" y="6.7" width="15.6" height="9.1" rx="1.2" fill={DARK} />
+          <path d="M8 21h8" stroke={fill} strokeWidth="2.2" strokeLinecap="round" />
+        </>
+      );
+    case "leaf":
+      return <path d="M20.6 3.4C11 3.4 4 8 4 15.5c0 1.6.4 3 1 4.2 3-6.7 7-9.7 10.5-11.2C11 11.5 8 15 6.5 20.5c1.1.6 2.4 1 3.9 1 7 0 10.2-7.9 10.2-18.1z" fill={fill} />;
+    case "mail":
+      return (
+        <>
+          <rect x="2.5" y="5" width="19" height="14" rx="2.6" fill={fill} />
+          <path d="M3.6 6.6 12 13l8.4-6.4" stroke={DARK} strokeWidth="1.5" fill="none" strokeLinejoin="round" />
+        </>
+      );
+    case "briefcase":
+      return (
+        <>
+          <path d="M8.6 7V5.2a1.7 1.7 0 0 1 1.7-1.7h3.4a1.7 1.7 0 0 1 1.7 1.7V7" stroke={fill} strokeWidth="2" fill="none" />
+          <rect x="2.5" y="7" width="19" height="13.5" rx="2.6" fill={fill} />
+          <rect x="2.5" y="12.2" width="19" height="1.4" fill={DARK} opacity="0.7" />
+        </>
+      );
+    case "dot":
+      return <circle cx="12" cy="12" r="7.5" fill={fill} />;
+    case "square":
+      return <rect x="4.5" y="4.5" width="15" height="15" rx="3.5" fill={fill} />;
+    case "speak":
+      return (
+        <>
+          <path d="M9.5 3a6.5 6.5 0 0 0-6.5 6.5c0 2 .8 3.6 2 4.8V21h7v-2.5h2a1.5 1.5 0 0 0 1.5-1.5v-3l1.6-.6-1.7-3.4A6.5 6.5 0 0 0 9.5 3z" fill={fill} />
+          <path d="M18.2 7.6a5 5 0 0 1 0 5.8M20.8 5a9 9 0 0 1 0 11" stroke={fill} strokeWidth="1.8" strokeLinecap="round" fill="none" />
+        </>
+      );
     case "spark":
     case "create":
     default:
@@ -192,7 +407,7 @@ function Shape({ name, g }: { name: GlassName; g: string }) {
 }
 
 /** A chrome-silver icon. `tile` puts it on a frosted glass square, like the start cards. */
-export function GlassIcon({ name, size = 22, tile = false }: { name: GlassName; size?: number; tile?: boolean }) {
+export function GlassIcon({ name, size = 22, tile = false }: { name: GlassName; size?: number | string; tile?: boolean }) {
   const g = `gi${useId().replace(/[^a-z0-9]/gi, "")}`;
   const svg = (
     <svg className="glass-svg" width={size} height={size} viewBox="0 0 24 24" aria-hidden focusable="false">
@@ -213,4 +428,50 @@ export function GlassIcon({ name, size = 22, tile = false }: { name: GlassName; 
   ) : (
     svg
   );
+}
+
+/** Each coloured emoji the app used to show, and the silver glass icon that replaces it (Rob, 2026-12-04: no coloured emoji anywhere). */
+export const EMOJI_ICONS: Record<string, GlassName> = {
+  "🎬": "ad", "🎞": "film", "🎥": "video", "🖼": "image", "📸": "camera", "📷": "camera",
+  "🎨": "brand", "✂": "clips", "📜": "script", "📣": "sizes", "📐": "sizes", "🗂": "gallery", "🧩": "templates",
+  "🎙": "talk", "🎤": "talk", "🗣": "speak", "🔊": "sound", "🔇": "mute", "🎵": "music", "♪": "music",
+  "💡": "bulb", "🧠": "brain", "🔧": "wrench", "✏": "pencil", "✍": "pencil", "📝": "script", "🗒": "script",
+  "🔍": "search", "🔎": "search", "🛡": "shield", "👍": "thumbup", "👎": "thumbdown",
+  "📎": "paperclip", "🔗": "link", "📦": "box", "🏷": "tag", "🙂": "person", "🧸": "mascot",
+  "🌐": "globe", "📅": "calendar", "⭐": "star", "⏳": "clock", "⏱": "clock", "🎛": "sliders",
+  "🎯": "target", "🔄": "refresh", "✅": "check", "⚠": "warn", "⬆": "upload", "⏺": "dot",
+  "💼": "briefcase", "✉": "mail", "🔵": "dot", "🟪": "square", "📱": "phone", "📺": "tv", "🌿": "leaf", "✨": "spark",
+};
+
+const EMOJI_RE = new RegExp(`(${Object.keys(EMOJI_ICONS).join("|")})\uFE0F?`, "gu");
+
+/** A small silver icon that sits in a line of text, sized to the text. */
+export function InlineIcon({ name }: { name: GlassName }) {
+  return (
+    <span className="glass-inline" aria-hidden>
+      <GlassIcon name={name} size="1.15em" />
+    </span>
+  );
+}
+
+/** Shows text with any old emoji swapped for the matching silver glass icon. The words stay exactly the same. */
+export function IconText({ text }: { text: string | null | undefined }) {
+  if (!text) return null;
+  const parts: ReactNode[] = [];
+  let last = 0;
+  let k = 0;
+  for (const m of text.matchAll(EMOJI_RE)) {
+    const at = m.index ?? 0;
+    if (at > last) parts.push(text.slice(last, at));
+    parts.push(<InlineIcon key={k++} name={EMOJI_ICONS[m[1]]} />);
+    last = at + m[0].length;
+  }
+  if (!parts.length) return <>{text}</>;
+  if (last < text.length) parts.push(text.slice(last));
+  return <>{parts}</>;
+}
+
+/** The text without any emoji, for places that need a plain string (tooltips, page titles). */
+export function stripEmoji(text: string): string {
+  return text.replace(EMOJI_RE, "").replace(/^\s+/, "");
 }

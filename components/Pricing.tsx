@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { creditExamples, PLANS, planPrice, YEARLY_DISCOUNT } from "@/lib/pricing";
 import { ADVERTISE_PROMISE, FAULTS, MONTHLY_CAP, NOT_COVERED } from "@/lib/promise";
 import { remakeAllowance, remakeDetail, REMAKE_HEADLINE, rolloverCap, rolloverDetail, ROLLOVER_HEADLINE } from "@/lib/remake";
+import { InlineIcon, IconText } from "./GlassIcon";
 
 // The proposed plans. Nothing can be bought yet: there are no accounts or
 // payments, so the buttons only say so.
@@ -41,7 +42,7 @@ export default function Pricing() {
             <span className="fair-icon" aria-hidden>↺</span>
             <span>
               <strong>{REMAKE_HEADLINE}</strong>
-              <span className="muted small">Tap 👎, say what&apos;s off, and we make it again on us. Once per result.</span>
+              <span className="muted small">Tap <InlineIcon name="thumbdown" />, say what&apos;s off, and we make it again on us. Once per result.</span>
             </span>
           </a>
           <a className="fair-card" href="#fair">
@@ -129,7 +130,7 @@ export default function Pricing() {
         <div className="fair-detail">
           <div>
             <h3>↺ {REMAKE_HEADLINE}</h3>
-            <p className="muted small">{remakeDetail()}</p>
+            <p className="muted small"><IconText text={remakeDetail()} /></p>
           </div>
           <div>
             <h3>⇥ {ROLLOVER_HEADLINE}</h3>
@@ -142,7 +143,7 @@ export default function Pricing() {
       {showPromise && (
         <section className="pricing-section promise" id="promise">
           {!ADVERTISE_PROMISE && <p className="notice warn small">Preview only. This isn&apos;t shown to visitors until the checks are tested.</p>}
-          <h2>🛡️ Pay only for videos that work</h2>
+          <h2><InlineIcon name="shield" /> Pay only for videos that work</h2>
           <p className="muted small">
             If a job doesn&apos;t finish, it uses no credits. Every finished video is checked automatically, and if the check finds one of these clear faults, the
             credits for it come back by themselves. You don&apos;t have to ask.

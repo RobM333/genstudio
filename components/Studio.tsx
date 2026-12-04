@@ -10,7 +10,7 @@ import { brandValues, coverCrop, fillTemplate, sizeLabel, TEMPLATE_CATEGORIES, t
 import type { AppMode } from "@/lib/config";
 import { INSPIRATION, TEMPLATE_MEDIA, type ShowcaseMedia } from "@/lib/showcase";
 import { FirstTip, Info, MobileNav, StartCards, Toasty, useIsNewcomer } from "@/components/Help";
-import { GlassIcon, type GlassName } from "@/components/GlassIcon";
+import { GlassIcon, InlineIcon, IconText, stripEmoji, type GlassName } from "@/components/GlassIcon";
 import { shapeName, type Place } from "@/lib/help";
 import { checkPrompt } from "@/lib/safety";
 import AgreeModal, { hasAcceptedTerms } from "./AgreeModal";
@@ -2441,7 +2441,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
         }}
         title="Upload a photo of your product, logo, a person who agreed, or a style to match"
       >
-        <span aria-hidden>📎</span> Reference{refs.length ? ` · ${refs.length}` : ""}
+        <span aria-hidden><InlineIcon name="paperclip" /></span> Reference{refs.length ? ` · ${refs.length}` : ""}
       </button>
       )}
       <button
@@ -2450,7 +2450,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
         onClick={() => setCanvaOpen((o) => !o)}
         title="Bring in a design you made in Canva, then animate it, resize it or turn it into an ad"
       >
-        <span aria-hidden>🎨</span> From Canva
+        <span aria-hidden><InlineIcon name="brand" /></span> From Canva
       </button>
       <VoiceButton onText={(t) => speak(t, home)} onError={setVoiceError} />
     </div>
@@ -2554,7 +2554,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
       key={it.id}
       className={`tile tile-${it.aspectRatio.replace(":", "x")} tile-${it.status}`}
       onClick={() => openItem(it)}
-      title={shownPrompt(it)}
+      title={stripEmoji(shownPrompt(it))}
     >
       {it.status === "pending" && <PendingTile item={it} />}
       {it.status === "failed" && (
@@ -2565,9 +2565,9 @@ export default function Studio({ mode }: { mode: AppMode }) {
       )}
       {it.status === "done" && it.url && <Media item={it} thumb />}
       <span className="tile-overlay">
-        <span className="tile-prompt">{shownPrompt(it)}</span>
+        <span className="tile-prompt"><IconText text={shownPrompt(it)} /></span>
         <span className="tile-label">
-          {it.kind === "video" ? (it.hasAudio ? "🔊 " : "▶ ") : ""}
+          <IconText text={it.kind === "video" ? (it.hasAudio ? "🔊 " : "▶ ") : ""} />
           {it.modelName}
         </span>
       </span>
@@ -2605,7 +2605,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
           />
         ) : (
           <button className="link-btn inspo-mine" onClick={() => setAdaptFor(i)}>
-            ✨ Make one like this for my brand
+            <InlineIcon name="spark" /> Make one like this for my brand
           </button>
         )}
         </div>
@@ -3258,7 +3258,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
         {threadMsgs.map((m) => (
           <div key={m.id} className={`chat-msg ${m.from}`}>
             <p>
-              {m.text}
+              {m.from === "you" ? m.text : <IconText text={m.text} />}
               {m.state === "working" && <span className="spinner tiny chat-spin" />}
             </p>
             {m.problems && (
@@ -3272,7 +3272,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
               <div className="chat-offers">
                 {m.offers.map((o, i) => (
                   <button key={o.label} className={i === 0 ? "pill active" : "pill"} onClick={() => acceptOffer(m, o)} disabled={mode === "locked" && o.act.type !== "remember" && o.act.type !== "brainSkip"}>
-                    {o.act.type === "brainSkip" ? o.label : `${o.label} · ${mode === "demo" || o.free ? "Free" : `est. ${formatCost(o.cost)}`}`}
+                    <IconText text={o.act.type === "brainSkip" ? o.label : `${o.label} · ${mode === "demo" || o.free ? "Free" : `est. ${formatCost(o.cost)}`}`} />
                   </button>
                 ))}
                 <button className="link-btn" onClick={() => patchMsg(m.id, { state: "cancelled" })}>
@@ -3291,7 +3291,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
           return (
             <div className="chat-chips">
               <button className="chip" onClick={() => openCardEdit(it)}>
-                ✏️ Edit end card
+                <InlineIcon name="pencil" /> Edit end card
               </button>
             </div>
           );
@@ -3324,11 +3324,11 @@ export default function Studio({ mode }: { mode: AppMode }) {
             <div className="chat-offers">
               {hasPicture && (
                 <button className="pill active" disabled={!plan || mode === "locked"} onClick={() => applyCardEdit(it, false)}>
-                  ✏️ Update words · {costLabel(wordsCost)}
+                  <InlineIcon name="pencil" /> Update words · {costLabel(wordsCost)}
                 </button>
               )}
               <button className={hasPicture ? "pill" : "pill active"} disabled={!plan || mode === "locked"} onClick={() => applyCardEdit(it, true)}>
-                🖼️ {hasPicture ? "New background" : "Remake end card"} · {costLabel(bgCost)}
+                <InlineIcon name="image" /> {hasPicture ? "New background" : "Remake end card"} · {costLabel(bgCost)}
               </button>
               <button className="link-btn" onClick={() => setCardEdit(null)}>
                 Cancel
@@ -3341,7 +3341,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
         <div className="chat-chips">
           {chips.map((c) => (
             <button key={c.label} className="chip" onClick={() => sendChat(c.text)}>
-              {c.label}
+              <IconText text={c.label} />
             </button>
           ))}
         </div>
@@ -3382,7 +3382,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
       {!directorShown && (
         <button className="director-ask" onClick={() => askDirector()} disabled={directorBusy || mode === "locked"}>
           <span>
-            {kind === "image" ? "📸" : "🎬"} <strong>{directorBusy ? "The director is thinking..." : `Ask the creative director for your ${kind === "image" ? "picture" : "video"}`}</strong>
+            <IconText text={kind === "image" ? "📸" : "🎬"} /> <strong>{directorBusy ? "The director is thinking..." : `Ask the creative director for your ${kind === "image" ? "picture" : "video"}`}</strong>
             <span className="muted small">
               {kind === "image"
                 ? " Get 3 ways to frame it as one still shot: angle, lens, light and composition. Pick one with a click."
@@ -3395,7 +3395,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
       {directorShown && (
         <div className="director-box">
           <div className="director-head">
-            <strong>{kind === "image" ? "📸 Directing your picture" : "🎬 Directing your video"}</strong>
+            <strong><IconText text={kind === "image" ? "📸 Directing your picture" : "🎬 Directing your video"} /></strong>
             <button className="link-btn" onClick={() => setDirector(null)}>
               Close
             </button>
@@ -3486,10 +3486,10 @@ export default function Studio({ mode }: { mode: AppMode }) {
     {voiceError && <p className="notice warn small-notice">{voiceError}</p>}
     {kind === "image" && describesSeveralShots(prompt) && (
       <div className="notice warn small-notice shots-warning">
-        <span>⚠️ This describes more than one shot, with a cut. A picture can only show one shot, so the result would mix them up.</span>
+        <span><InlineIcon name="warn" /> This describes more than one shot, with a cut. A picture can only show one shot, so the result would mix them up.</span>
         <span className="shots-actions">
           <button className="pill active" onClick={() => switchKind("video")}>
-            🎬 Make it a video
+            <InlineIcon name="ad" /> Make it a video
           </button>
           <button className="pill" onClick={() => setPrompt(firstShot(prompt))}>
             Keep only the first shot
@@ -3507,7 +3507,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
       {template && (
         <div className="fields">
           <div className="fields-head">
-            {template.emoji} {template.name}
+            <IconText text={template.emoji} /> {template.name}
             <span className="fields-actions">
               <button
                 className="link"
@@ -3526,18 +3526,18 @@ export default function Studio({ mode }: { mode: AppMode }) {
           </div>
           {template.size && (
             <p className="muted small tpl-size">
-              📐 Comes out at {sizeLabel(template.size)} pixels, the right size for {template.use}.
+              <InlineIcon name="sizes" /> Comes out at {sizeLabel(template.size)} pixels, the right size for {template.use}.
             </p>
           )}
           {template.category === "business" &&
             (brandOn ? (
               <p className="muted small tpl-size">
-                🎨 Uses your brand kit{brand.name ? ` (${brand.name})` : ""}: colours and style
+                <InlineIcon name="brand" /> Uses your brand kit{brand.name ? ` (${brand.name})` : ""}: colours and style
                 {brand.pictures.some((r) => r.kind === "logo") ? ", and your logo is added below" : ". Add your logo to the kit to put it on the design"}.
               </p>
             ) : (
               <button className="link-btn brand-setup" onClick={() => go("brand")}>
-                🎨 {hasBrand(brand) ? "Switch on “Use my brand kit” in step 1" : "Set up your brand kit"} so this uses your name, colours and logo
+                <InlineIcon name="brand" /> {hasBrand(brand) ? "Switch on “Use my brand kit” in step 1" : "Set up your brand kit"} so this uses your name, colours and logo
               </button>
             ))}
           {template.fields.map((f) => (
@@ -3576,7 +3576,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
           <span className="model-name">
             {m.name}
             {m.kind === "video" && (
-              <span className={m.audio ? "tag tag-sound" : "tag"}>{m.audio ? "🔊 Sound" : "🔇 Silent"}</span>
+              <span className={m.audio ? "tag tag-sound" : "tag"}><IconText text={m.audio ? "🔊 Sound" : "🔇 Silent"} /></span>
             )}
           </span>
           <span className="model-tag">
@@ -3607,7 +3607,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
     <label className="enhance-toggle">
       <input type="checkbox" checked={enhance} onChange={(e) => setEnhance(e.target.checked)} />
       <span>
-        <strong>✨ Enhance my prompt</strong>
+        <strong><InlineIcon name="spark" /> Enhance my prompt</strong>
         <span className="muted small">
           {" "}
           Adds lighting, camera and style details so results look more professional. Untick to use your exact words.
@@ -3666,7 +3666,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
         {storyOn ? (
           <div className="story-advice on">
             <strong>
-              🎞️ {storyShots * shotSeconds}-second video · est. {formatCost(nowCost)}
+              <InlineIcon name="film" /> {storyShots * shotSeconds}-second video · est. {formatCost(nowCost)}
             </strong>
             <span className="muted small">
               We plan your idea moment by moment and make it as {storyShots} linked shots, each continuing from the last
@@ -3679,7 +3679,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
         ) : (
           lengthAdvice(plan, length) && (
             <div className="story-advice">
-              <span>⏱️ {lengthAdvice(plan, length)?.replace(/ We recommend \d+ linked shots\./, "")}</span>
+              <span><InlineIcon name="clock" /> {lengthAdvice(plan, length)?.replace(/ We recommend \d+ linked shots\./, "")}</span>
               <button
                 className="pill active"
                 onClick={() => setStoryLen(Math.min(MAX_STORY_SECONDS, plan!.neededSeconds))}
@@ -3690,7 +3690,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
             </div>
           )
         )}
-        {!storyOn && sceneWarning(prompt) && <p className="notice warn small-notice">⚠️ {sceneWarning(prompt)}</p>}
+        {!storyOn && sceneWarning(prompt) && <p className="notice warn small-notice"><InlineIcon name="warn" /> {sceneWarning(prompt)}</p>}
       </>
     )}
 
@@ -3699,11 +3699,11 @@ export default function Studio({ mode }: { mode: AppMode }) {
         <div className="sub-label">Sound</div>
         <div className="segmented">
           <button className={sound ? "seg active" : "seg"} onClick={() => setSound(true)}>
-            <strong>🔊 With sound</strong>
+            <strong><InlineIcon name="sound" /> With sound</strong>
             <span>est. {formatCost(costWith)}</span>
           </button>
           <button className={!sound ? "seg active" : "seg"} onClick={() => setSound(false)}>
-            <strong>🔇 No sound</strong>
+            <strong><InlineIcon name="mute" /> No sound</strong>
             <span>est. {formatCost(costWithout)}</span>
           </button>
         </div>
@@ -3748,7 +3748,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
     <BrandSwitch brand={brand} on={useBrand} onChange={setUseBrand} onEdit={() => go("brand")} />
   ) : (
     <button className="link-btn brand-setup" onClick={() => go("brand")}>
-      🎨 Set up a brand kit, so everything you make uses your name, colours and pictures
+      <InlineIcon name="brand" /> Set up a brand kit, so everything you make uses your name, colours and pictures
     </button>
   );
 
@@ -3763,7 +3763,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
         </div>
         <div className="product-link">
           <label className="sub-label" htmlFor="ad-link">
-            🔗 Start from your product page <span className="step-opt">optional</span>
+            <InlineIcon name="link" /> Start from your product page <span className="step-opt">optional</span>
           </label>
           <form
             className="product-link-row"
@@ -3889,7 +3889,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
         </div>
         {adError && <p className="error">{adError}</p>}
         <button className="generate" onClick={() => planAd()} disabled={!!adBusy || mode === "locked"}>
-          <span className="generate-label">{adBusy ?? "📝 Plan my ad"}</span>
+          <span className="generate-label"><IconText text={adBusy ?? "📝 Plan my ad"} /></span>
           <span className="generate-cost">{mode === "demo" ? "Free" : "under 1 cent"}</span>
         </button>
         <p className="hint">You get a concept and a scene-by-scene plan to review. Nothing is made until you press Build.</p>
@@ -3944,7 +3944,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
                 </label>
               </div>
               <label className="ad-label">
-                🎙️ Voiceover{" "}
+                <InlineIcon name="talk" /> Voiceover{" "}
                 <VoiceCount line={sc.voice} seconds={SCENE_SECONDS} language={brief.language} />
                 <input className="text-input" maxLength={200} value={sc.voice} onChange={(e) => editScene(i, { voice: e.target.value })} />
               </label>
@@ -3981,7 +3981,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
               </label>
             </div>
             <label className="ad-label">
-              🎙️ Voiceover
+              <InlineIcon name="talk" /> Voiceover
               <input className="text-input" maxLength={160} value={adPlan.endCard.voice} onChange={(e) => editPlan({ endCard: { ...adPlan.endCard, voice: e.target.value } })} />
             </label>
           </li>
@@ -3989,11 +3989,11 @@ export default function Studio({ mode }: { mode: AppMode }) {
 
         <div className="ad-row">
           <label className="ad-label">
-            🎵 Music
+            <InlineIcon name="music" /> Music
             <input className="text-input" maxLength={200} value={adPlan.music} onChange={(e) => editPlan({ music: e.target.value })} />
           </label>
           <label className="ad-label">
-            🎙️ Voice
+            <InlineIcon name="talk" /> Voice
             <select className="text-input" value={adPlan.voice} onChange={(e) => editPlan({ voice: e.target.value })}>
               <OwnVoiceOptions eleven={eleven} current={adPlan.voice} />
             </select>
@@ -4042,7 +4042,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
         <label className="check-toggle">
           <input type="checkbox" checked={adCheck} onChange={(e) => setAdCheck(e.target.checked)} />
           <span>
-            <strong>🔍 Quality check</strong> <span className="tag tag-rec">Recommended</span>
+            <strong><InlineIcon name="search" /> Quality check</strong> <span className="tag tag-rec">Recommended</span>
             <br />
             <span className="muted small">
               An AI looks at every shot before it&apos;s filmed and at every finished scene, then fixes clearly wrong ones on its own (wrong product, broken hands,
@@ -4052,7 +4052,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
           </span>
         </label>
         <button className="generate" onClick={buildPlannedAd} disabled={mode === "locked" || !!adBusy}>
-          <span className="generate-label">🎬 Build my {adPlan.seconds}-second ad</span>
+          <span className="generate-label"><InlineIcon name="ad" /> Build my {adPlan.seconds}-second ad</span>
           <span className="generate-cost">{mode === "demo" ? "Free" : `est. ${formatCost(adCost(adPlan, refs.length > 0, adCheck))}`}</span>
         </button>
         <p className="hint">
@@ -4113,7 +4113,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
             }}
           >
             <span className="tab-icon" aria-hidden>
-              🎬
+              <InlineIcon name="ad" />
             </span>
             Full ad
           </button>
@@ -4128,7 +4128,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
             }}
           >
             <span className="tab-icon" aria-hidden>
-              🗣️
+              <InlineIcon name="speak" />
             </span>
             You, talking <span className="tag tag-rec">New</span>
           </button>
@@ -4141,7 +4141,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
         )}
         {!adMode && !talkMode && (
           <button className="film-teaser" onClick={() => go("film")}>
-            <span aria-hidden>🎬</span>
+            <span aria-hidden><InlineIcon name="ad" /></span>
             <span>
               <strong>Want to direct it like a film?</strong> Pick the camera angle, lens, light and look shot by shot, with the same characters in every shot.
             </span>
@@ -4178,7 +4178,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
       <section className="g-step">
         <div className="g-head">
           <span className="g-num">2</span>
-          <h2>{template ? `${template.emoji} ${template.name}: fill in the blanks` : `Describe your ${kind}`}</h2>
+          <h2><IconText text={template ? `${template.emoji} ${template.name}: fill in the blanks` : `Describe your ${kind}`} /></h2>
         </div>
         {template ? (
           <>
@@ -4200,7 +4200,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
               />
             ) : (
               <button className="link-btn adapt-open" onClick={() => setAdaptTemplate(true)}>
-                ✨ Make one like this for my brand: we fill in the blanks for your product
+                <InlineIcon name="spark" /> Make one like this for my brand: we fill in the blanks for your product
               </button>
             )}
             {templateFields}
@@ -4252,7 +4252,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
 
   const sideSettings = (
     <details className="side-settings">
-      <summary>✏️ Prompt and settings for a new {adMode ? "ad" : kind}</summary>
+      <summary><InlineIcon name="pencil" /> Prompt and settings for a new {adMode ? "ad" : kind}</summary>
       {kindTabs}
       <label className="sub-label" htmlFor="prompt">
         Describe your {kind}
@@ -4275,7 +4275,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
           key={it.id}
           className={selected?.id === it.id ? "film active" : "film"}
           onClick={() => setSelectedId(it.id)}
-          title={shownPrompt(it)}
+          title={stripEmoji(shownPrompt(it))}
         >
           {it.status === "done" && it.url ? <Media item={it} thumb /> : <span className="film-state">{it.status === "failed" ? "!" : <span className="spinner small" />}</span>}
         </button>
@@ -4317,12 +4317,12 @@ export default function Studio({ mode }: { mode: AppMode }) {
       <div className="details">
         <div className="details-text">
           <p className="viewer-prompt">
-            {selected.design ? `🎨 Brought in from Canva${selected.design.name ? `: ${selected.design.name}` : ""}` : selected.prompt.startsWith(DESIGN_MOTION_PROMPT) ? shownPrompt(selected) : basePrompt(selected)}
+            {selected.design ? <IconText text={`🎨 Brought in from Canva${selected.design.name ? `: ${selected.design.name}` : ""}`} /> : selected.prompt.startsWith(DESIGN_MOTION_PROMPT) ? <IconText text={shownPrompt(selected)} /> : basePrompt(selected)}
           </p>
-          {selected.fixNote && <p className="fix-note">🔧 Fixed: {selected.fixNote}</p>}
+          {selected.fixNote && <p className="fix-note"><InlineIcon name="wrench" /> Fixed: {selected.fixNote}</p>}
           {selected.enhancedPrompt && selected.enhancedPrompt !== selected.prompt && (
             <details className="enhanced-peek">
-              <summary>✨ Enhanced prompt used</summary>
+              <summary><InlineIcon name="spark" /> Enhanced prompt used</summary>
               <p>{selected.enhancedPrompt}</p>
               <button
                 className="btn"
@@ -4379,11 +4379,11 @@ export default function Studio({ mode }: { mode: AppMode }) {
           <dt>Made</dt>
           <dd>{new Date(selected.createdAt).toLocaleString()}</dd>
         </dl>
-        {selected.enhanceNote && <p className="enhance-note">💡 {selected.enhanceNote}</p>}
-        {selected.status === "done" && selected.takes?.best && <p className="muted small">🎯 {takesNote(selected.kind, selected.takes)}</p>}
-        {selected.promiseCheck === "running" && <p className="muted small promise-note">🔍 Checking it for clear faults…</p>}
-        {selected.status === "done" && checkedNote(selected.finalCheck) && <p className="muted small">✅ {checkedNote(selected.finalCheck)}</p>}
-        {selected.promise && <p className="promise-note">🛡️ {selected.promise.note}</p>}
+        {selected.enhanceNote && <p className="enhance-note"><InlineIcon name="bulb" /> {selected.enhanceNote}</p>}
+        {selected.status === "done" && selected.takes?.best && <p className="muted small"><InlineIcon name="target" /> {takesNote(selected.kind, selected.takes)}</p>}
+        {selected.promiseCheck === "running" && <p className="muted small promise-note"><InlineIcon name="search" /> Checking it for clear faults…</p>}
+        {selected.status === "done" && checkedNote(selected.finalCheck) && <p className="muted small"><InlineIcon name="check" /> {checkedNote(selected.finalCheck)}</p>}
+        {selected.promise && <p className="promise-note"><InlineIcon name="shield" /> {selected.promise.note}</p>}
         {selected.status === "done" && selected.url && !selected.design && (
           <p className="rate-row muted small">
             {selected.rated ? (
@@ -4395,16 +4395,16 @@ export default function Studio({ mode }: { mode: AppMode }) {
             ) : (
               <>
                 Is this what you wanted?
-                <button className="rate-btn" aria-label="Yes, it's right" title="Yes, it's right" onClick={() => rateResult(selected, true)}>👍</button>
+                <button className="rate-btn" aria-label="Yes, it's right" title="Yes, it's right" onClick={() => rateResult(selected, true)}><InlineIcon name="thumbup" /></button>
                 <button
                   className="rate-btn"
                   aria-label={freeRemakeOk(selected) ? "No, something's off. Get one free remake" : "No, something's off"}
                   title={freeRemakeOk(selected) ? "No, something's off. Get one free remake" : "No, something's off"}
                   onClick={() => rateResult(selected, false)}
                 >
-                  👎
+                  <InlineIcon name="thumbdown" />
                 </button>
-                {freeRemakeOk(selected) && <span className="rate-hint">Not quite? 👎 gets you one free remake.</span>}
+                {freeRemakeOk(selected) && <span className="rate-hint">Not quite? <InlineIcon name="thumbdown" /> gets you one free remake.</span>}
               </>
             )}
           </p>
@@ -4488,7 +4488,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
       <p className="home-or">Or just describe it here</p>
       {ADVERTISE_PROMISE && (
         <p className="home-promise">
-          🛡️ Pay only for videos that work. <Link href="/pricing#promise">How it works</Link>
+          <InlineIcon name="shield" /> Pay only for videos that work. <Link href="/pricing#promise">How it works</Link>
         </p>
       )}
 
@@ -4511,7 +4511,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
         {canvaOpen && <CanvaImport mode={mode} onDone={importDesign} onClose={() => setCanvaOpen(false)} />}
         {prompt.trim() && (
           <p className="kind-note">
-            {kind === "image" ? "📸 You'll get a picture" : "🎬 You'll get a video"}
+            <IconText text={kind === "image" ? "📸 You'll get a picture" : "🎬 You'll get a video"} />
             {kindWhy && !kindPicked ? `, because ${kindWhy}.` : "."}{" "}
             <button className="link" onClick={() => pickKind(kind === "image" ? "video" : "image")}>
               Make {kind === "image" ? "a video" : "a picture"} instead
@@ -4565,7 +4565,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
             </select>
             {kind === "video" && (
               <button className={sound ? "mini-toggle on" : "mini-toggle"} onClick={() => setSound(!sound)}>
-                {sound ? "🔊 Sound on" : "🔇 Sound off"}
+                <IconText text={sound ? "🔊 Sound on" : "🔇 Sound off"} />
               </button>
             )}
             <button
@@ -4573,7 +4573,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
               onClick={() => setEnhance(!enhance)}
               title="Adds lighting, camera and style details. Turn off to use your exact words."
             >
-              {enhance ? "✨ Enhance on" : "✨ Enhance off"}
+              <IconText text={enhance ? "✨ Enhance on" : "✨ Enhance off"} />
             </button>
             <button
               className="link"
@@ -4600,7 +4600,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
           go("create");
         }}
       >
-        💡 Not sure what to make? Get 5 ideas for your business
+        <InlineIcon name="bulb" /> Not sure what to make? Get 5 ideas for your business
       </button>
 
       {notices}
@@ -4699,7 +4699,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
           <p className="muted small tpl-hint">{c.hint}</p>
           {c.id === "business" && !hasBrand(brand) && (
             <button className="link-btn brand-setup" onClick={() => go("brand")}>
-              🎨 Set up your brand kit first, so these use your name, colours and logo
+              <InlineIcon name="brand" /> Set up your brand kit first, so these use your name, colours and logo
             </button>
           )}
           <div className="template-grid">{templatesIn(c.id).map(templateCard)}</div>
@@ -4889,12 +4889,12 @@ export default function Studio({ mode }: { mode: AppMode }) {
               key={it.id}
               className={view === "create" && selected?.id === it.id ? "recent active" : "recent"}
               onClick={() => openItem(it)}
-              title={shownPrompt(it)}
+              title={stripEmoji(shownPrompt(it))}
             >
               <span className="recent-thumb">
                 {it.status === "done" && it.url ? <Media item={it} thumb /> : <span className="spinner tiny" />}
               </span>
-              <span className="recent-text">{shownPrompt(it)}</span>
+              <span className="recent-text"><IconText text={shownPrompt(it)} /></span>
             </button>
           ))}
         </div>
@@ -5268,7 +5268,7 @@ function AnimateBox({ pic, onAnimate }: { pic: Item; onAnimate: (p: Item) => voi
   return (
     <div className="final-box">
       <button className="generate small" onClick={() => onAnimate(pic)}>
-        🎬 Looks right, animate it
+        <InlineIcon name="ad" /> Looks right, animate it
       </button>
       <p className="hint">
         Turns this picture into a {d}s video with {m.name.replace(" (animate)", "")}
@@ -5513,7 +5513,7 @@ function TemplateMock({ t, colors, name }: { t: Template; colors?: string[]; nam
       <span className={ratio >= 1 ? "tpl-mock wide" : "tpl-mock tall"} style={{ aspectRatio: String(ratio) }}>
         {call && <span className="tpl-person" />}
         <span className="tpl-mock-label">
-          {t.emoji} {name && t.category === "business" ? name : ""}
+          <IconText text={t.emoji} /> {name && t.category === "business" ? name : ""}
         </span>
       </span>
     </span>
@@ -5569,22 +5569,22 @@ function VoiceCount({ line, seconds, language }: { line: string; seconds: number
 function AdSummary({ job }: { job: AdJob }) {
   return (
     <details className="enhanced-peek ad-summary">
-      <summary>🎬 The plan this ad was made from</summary>
+      <summary><InlineIcon name="ad" /> The plan this ad was made from</summary>
       <ol>
         {job.plan.scenes.map((s, i) => (
           <li key={i}>
-            <strong>Scene {i + 1}.</strong> {s.visual} <span className="muted">{speaksOnScreen(s) ? "🗣️ said on screen:" : "🎙️"} {s.voice}</span>
+            <strong>Scene {i + 1}.</strong> {s.visual} <span className="muted"><IconText text={speaksOnScreen(s) ? "🗣️ said on screen:" : "🎙️"} /> {s.voice}</span>
           </li>
         ))}
         <li>
           <strong>End card.</strong> {job.plan.endCard.headline}
-          {job.plan.endCard.tagline ? `, ${job.plan.endCard.tagline}` : ""} <span className="muted">🎙️ {job.plan.endCard.voice}</span>
+          {job.plan.endCard.tagline ? `, ${job.plan.endCard.tagline}` : ""} <span className="muted"><InlineIcon name="talk" /> {job.plan.endCard.voice}</span>
         </li>
       </ol>
       <p className="muted small">Music: {job.plan.music}</p>
       {job.check?.on && (
         <div className="check-log">
-          <strong>🔍 Quality check</strong>
+          <strong><InlineIcon name="search" /> Quality check</strong>
           {job.check.log.length ? (
             <ul>
               {job.check.log.map((l) => (

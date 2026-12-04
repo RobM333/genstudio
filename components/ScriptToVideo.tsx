@@ -39,6 +39,7 @@ import { brandInfo, type Brand } from "./BrandKit";
 import type { RefItem } from "./ReferencesBox";
 import { usableVoices, type ElevenConnection } from "./elevenConnect";
 import { mediaSeconds } from "./scriptRunner";
+import { InlineIcon } from "./GlassIcon";
 
 // Script to Video: paste your own script (any length), keep every word, and
 // see every line beside the shot planned under it, with the price, before
@@ -317,7 +318,7 @@ export default function ScriptToVideo({
   return (
     <div className="guided script-set" aria-label={SCRIPT_NAME}>
       <div className="guided-head">
-        <span className="film-badge">📜 {SCRIPT_NAME}</span>
+        <span className="film-badge"><InlineIcon name="script" /> {SCRIPT_NAME}</span>
         <h1>
           Your script, <em>turned into a video</em>
         </h1>
@@ -399,7 +400,7 @@ export default function ScriptToVideo({
         {!d.plan && (
           <div className="generate-bar">
             <button className="generate" onClick={plan} disabled={!!busy || mode === "locked" || !lines.length}>
-              <span className="generate-label">🗒️ Plan my shots</span>
+              <span className="generate-label"><InlineIcon name="script" /> Plan my shots</span>
               <span className="generate-cost">{mode === "demo" ? "Free" : "under 1 cent"}</span>
             </button>
             <p className="muted small g-hint">Nothing is made yet. Next you see every line with its shot and the price. Your own clips, voice, captions and music are further down, and you can change them any time before you make the video.</p>
@@ -520,7 +521,7 @@ export default function ScriptToVideo({
           <span>These are my clips, or I have the rights to use them, and anyone in them agreed.</span>
         </label>
         <label className={busy || mode === "locked" ? "btn btn-light file-btn disabled" : "btn btn-light file-btn"}>
-          ⬆️ Upload my clips
+          <InlineIcon name="upload" /> Upload my clips
           <input
             type="file"
             className="sr-only"
@@ -534,7 +535,7 @@ export default function ScriptToVideo({
           <ul className="script-clips">
             {d.clips.map((c, k) => (
               <li key={k}>
-                🎞️ {c.name} · {c.seconds}s{" "}
+                <InlineIcon name="film" /> {c.name} · {c.seconds}s{" "}
                 <button className="link-btn" onClick={() => removeClip(k)} aria-label={`Remove ${c.name}`}>
                   ✕
                 </button>
@@ -563,11 +564,11 @@ export default function ScriptToVideo({
           ))}
           {ownVoices.map((v) => (
             <button key={v.id} className={d.voice.kind === "eleven" && d.voice.voice === `el:${v.id}` ? "pill active" : "pill"} onClick={() => set({ voice: { kind: "eleven", voice: `el:${v.id}` } })}>
-              🎙️ {v.name} (your ElevenLabs)
+              <InlineIcon name="talk" /> {v.name} (your ElevenLabs)
             </button>
           ))}
           <button className={d.voice.kind === "recording" ? "pill active" : "pill"} onClick={() => setError(d.voice.kind === "recording" ? null : "Upload your recording below to use your own voice.")}>
-            🎤 My own recording
+            <InlineIcon name="talk" /> My own recording
           </button>
         </div>
         {!ownVoices.length && <p className="muted small">Have an ElevenLabs voice? Connect it in the Brand kit and it shows up here.</p>}
@@ -595,7 +596,7 @@ export default function ScriptToVideo({
         <>
           <div className="generate-bar">
             <button className="generate" onClick={go} disabled={mode === "locked" || !!busy}>
-              <span className="generate-label">🎬 Make my video</span>
+              <span className="generate-label"><InlineIcon name="ad" /> Make my video</span>
               <span className="generate-cost">{price(range(cost))}</span>
             </button>
           </div>
