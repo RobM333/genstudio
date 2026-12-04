@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ADD_SOUND_MODEL, animateModelFor, costRange, EDIT_IMAGE_MODEL, estimateCost, HD_IMAGE_MODEL, HD_VIDEO_MODEL, hdScaleFor, KEYFRAME_MODEL_ID, PRODUCT_IMAGE_MODEL, REFERENCE_IMAGE_MODEL, referenceModelFor, formatCost, COST_NOTE, getModel, MODELS, type AspectRatio, type MediaKind } from "@/lib/models";
+import { ADD_SOUND_MODEL, animateModelFor, costRange, EDIT_IMAGE_MODEL, FILL_IMAGE_MODEL, estimateCost, HD_IMAGE_MODEL, HD_VIDEO_MODEL, hdScaleFor, KEYFRAME_MODEL_ID, PRODUCT_IMAGE_MODEL, REFERENCE_IMAGE_MODEL, referenceModelFor, formatCost, COST_NOTE, getModel, MODELS, type AspectRatio, type MediaKind } from "@/lib/models";
 import { allClearlyWrong, CHECK_PICTURE_USD, checksPicture, extraCost, isNewImage, isTextToVideo, jobCost, pickBest, takesFor } from "@/lib/quality";
 import { checkedNote, lengthProblem, remakePrompt, shapeProblem, shouldRemake, trustText, withTechnical, type FinalCheck } from "@/lib/finalcheck";
 import { probeVideo } from "./scriptCheck";
@@ -18,7 +18,7 @@ import Link from "next/link";
 import { progressView, type Phase } from "@/lib/progress";
 import ReferencesBox, { finishReference, loadRefs, saveRefs, type RefItem } from "./ReferencesBox";
 import ProductStudio, { type ProductJob } from "./ProductStudio";
-import { LOOK_STYLES, lookPrompt, looksCost } from "@/lib/productscenes";
+import { LOOK_STYLES, lookPrompt, looksCost, productPrompt, type ProductScene } from "@/lib/productscenes";
 import { loadEleven, type ElevenConnection } from "./elevenConnect";
 import { OwnVoiceOptions } from "./VoiceOptions";
 import { isOwnVoice } from "@/lib/elevenlabs";
@@ -37,8 +37,11 @@ import { DESIGN_MOTION_PROMPT, nearestShape } from "@/lib/canva";
 import { addSoundTo, animateShot, joinShots, lastFrame, lockFrame, planStory, startPicture, waitFor, type Story } from "./storyRunner";
 import { lengthAdvice, LONG_LENGTHS, MAX_STORY_SECONDS, type ShotPlan } from "@/lib/storyboard";
 import { nextLength, readChat } from "@/lib/chat";
-import { AD_LANGUAGES, AD_LENGTHS, AD_PRICES, AD_TONES, AD_VOICES, adCost, languageFromLocale, maxVoiceChars, checkCost, endCardSeconds, maxRedos, maxVoiceWords, redoCap, SCENE_SECONDS, sceneCount, sceneRemakeCost, sceneVideoCost, speaksOnScreen, type AdBrief, type AdPlan } from "@/lib/adplan";
+import { AD_LANGUAGES, AD_LENGTHS, AD_PRICES, AD_TONES, AD_VOICES, adCost, languageFromLocale, maxVoiceChars, checkCost, endCardSeconds, maxRedos, maxVoiceWords, redoCap, SCENE_SECONDS, sceneCount, sceneRemakeCost, sceneVideoCost, speaksOnScreen, fitLine, type AdBrief, type AdPlan, type AdScene } from "@/lib/adplan";
 import { AD_T2V, buildAd, cardWords, changedAdJob, checkPart, drawCardText, newAdJob, type AdJob } from "./adRunner";
+import { AdVersionsPanel, PictureVersionsPanel, VersionsRow, type VersionCard } from "./MakeVersions";
+import { otherShapes, pictureVersionsCost, sampleHook, SHAPE_PX, versionLetter, versionScenes, withHook, type VersionCount, type VersionShape } from "@/lib/versions";
+import { tool as runTool } from "./postPackRunner";
 import { ADVERTISE_PROMISE, asksForSpeech, decide, MONTHLY_CAP, promiseNote, type PromiseOutcome } from "@/lib/promise";
 import type { Analysis } from "@/lib/analyze";
 import { creditsFor } from "@/lib/pricing";
@@ -126,6 +129,22 @@ type Item = {
   turnedDownOf?: string; // this is the free remake of a result the person turned down (👎)
   remakeUsed?: boolean; // this result was turned down and already had its free remake
   looks?: { group: string; style: string }; // My Product Studio: one of 4 looks to choose from
+  versions?: Versions; // one of several versions made from a finished ad or product picture
+};
+
+/**
+ * "Make versions": the group is the id of the result they were made from, which
+ * shows first in the row. An ad version has a new opening line; a picture
+ * version is a new scene, and may come in every shape.
+ */
+type Versions = {
+  group: string;
+  label: string;
+  n: number; // its place in the group, so the row keeps the order they were asked for
+  line?: string;
+  scene?: string;
+  wantShapes?: boolean;
+  shapes?: { shape: VersionShape; url?: string; state: "making" | "done" | "failed" }[];
 };
 
 /** Something the chat offers to do, always shown with its price first. */
@@ -235,6 +254,7 @@ type JobSpec = {
   scale?: number;
   hasAudio?: boolean; // the source already has sound (Sharpen to HD keeps it)
   looks?: { group: string; style: string };
+  versions?: Versions;
 };
 
 const AUTO = "auto";
@@ -300,6 +320,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
   const [filter, setFilter] = useState<"all" | MediaKind>("all");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [recreateAsk, setRecreateAsk] = useState<string | null>(null); // a result waiting for "yes" before an expensive new take
+  const [versionsFor, setVersionsFor] = useState<string | null>(null); // the result whose "Make versions" panel is open
   const [view, setView] = useState<View>("home");
   const newcomer = useIsNewcomer();
   // The side menu slides shut while making something; open it again from the Menu button.
@@ -1366,7 +1387,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
     setAdPlan((p) => (p ? { ...p, ...patch } : p));
   }
 
-  function startAd(job: AdJob, opts: { parentId?: string; fixNote?: string; aspectRatio: AspectRatio }) {
+  function startAd(job: AdJob, opts: { parentId?: string; fixNote?: string; aspectRatio: AspectRatio; versions?: Versions; creditUsd?: number; keepSelection?: boolean }) {
     const item: Item = {
       id: crypto.randomUUID(),
       kind: "video",
@@ -1384,11 +1405,12 @@ export default function Studio({ mode }: { mode: AppMode }) {
       enhance: true,
       autoReason: `${job.plan.scenes.length} scenes, an end card, voiceover and music`,
       ad: job,
-      creditUsd: adStartCost(job, opts.parentId),
+      creditUsd: opts.creditUsd ?? adStartCost(job, opts.parentId),
+      versions: opts.versions,
     };
     madeHere.current.add(item.id);
     setItems((prev) => [item, ...prev]);
-    setSelectedId(item.id);
+    if (!opts.keepSelection) setSelectedId(item.id);
     setView("create");
     setComposing(false);
     runAd(item);
@@ -1678,7 +1700,6 @@ export default function Studio({ mode }: { mode: AppMode }) {
         });
       }
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [items, loaded]);
 
   /** Looks at a finished video (and listens, when nobody asked for speech) for the clear faults the promise covers. */
@@ -2020,6 +2041,145 @@ export default function Studio({ mode }: { mode: AppMode }) {
       offers: [{ label: "🔧 Make the change", cost, act: { type: "ad", plan, note: request, card: cardOpts } }],
       state: "open",
     });
+  }
+
+  // ---------- Make versions ----------
+
+  /** The result a group of versions was made from. It shows first in the row. */
+  function versionRoot(it: Item): Item {
+    return (it.versions && items.find((x) => x.id === it.versions!.group)) || it;
+  }
+  function versionsIn(group: string): Item[] {
+    return items.filter((x) => x.versions?.group === group).sort((a, b) => a.versions!.n - b.versions!.n);
+  }
+  /** Which "Make versions" a finished result can have: new hooks for a full ad, new scenes for a My Product Studio picture. */
+  function versionKind(it: Item): "ad" | "picture" | null {
+    if (it.status !== "done" || !it.url) return null;
+    if (it.ad && it.ad.plan.scenes.length) return "ad";
+    if (it.kind === "image" && it.templateName === "My Product Studio" && it.refs?.some((r) => r.kind === "product" || r.kind === "person")) return "picture";
+    return null;
+  }
+
+  /** One new opening: only scene 1, its line, the join and the mix are made again, plus the check of that scene. */
+  function hookVersionCost(job: AdJob, hook: AdScene): number {
+    return adChangeCost(job, withHook(job.plan, hook)) + (job.check?.on ? checkCost(1) : 0);
+  }
+  function hooksPrice(job: AdJob, count: number, hooks?: AdScene[]): number {
+    const list = hooks ?? Array.from({ length: count }, () => sampleHook(job.plan));
+    return list.reduce((t, h) => t + hookVersionCost(job, h), 0);
+  }
+  async function writeHooks(job: AdJob, count: VersionCount): Promise<{ hooks?: AdScene[]; error?: string }> {
+    try {
+      const res = await fetch("/api/adhooks", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ brief: job.brief, plan: job.plan, count }) });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && Array.isArray(data.hooks) && data.hooks.length) return { hooks: data.hooks as AdScene[] };
+      return { error: data.error };
+    } catch {
+      return {};
+    }
+  }
+  function makeHookVersions(root: Item, hooks: AdScene[]): string | null {
+    const job = root.ad!;
+    const fitted = hooks.map((h) => ({ ...h, voice: fitLine(h.voice.replace(/\s+/g, " ").trim(), SCENE_SECONDS, job.brief.language) }));
+    for (const h of fitted) {
+      const safe = checkPrompt(h.voice);
+      if (!safe.ok) return safe.reason;
+    }
+    const before = versionsIn(root.id).length;
+    fitted.forEach((hook, i) => {
+      const plan = withHook(job.plan, hook);
+      startAd(changedAdJob(job, plan).job, {
+        fixNote: `New opening: “${hook.voice}”`,
+        aspectRatio: root.aspectRatio,
+        versions: { group: root.id, label: `Version ${versionLetter(before + i)}`, n: before + i, line: hook.voice },
+        creditUsd: hookVersionCost(job, hook),
+        keepSelection: true,
+      });
+    });
+    setVersionsFor(null);
+    setSelectedId(root.id);
+    return null;
+  }
+
+  function pictureSubject(it: Item): "product" | "person" {
+    return it.refs?.some((r) => r.kind === "product") ? "product" : "person";
+  }
+  function pictureVersionScenes(root: Item, count: number): ProductScene[] {
+    const used = versionsIn(root.id).map((v) => v.versions?.scene ?? "");
+    return versionScenes(pictureSubject(root), basePrompt(root), count, used);
+  }
+  function pictureVersionsPrice(root: Item, count: number, everyShape: boolean): number {
+    return pictureVersionsCost(refPictureCost(root.refs ?? [{ kind: "product" }]), estimateCost(FILL_IMAGE_MODEL), count, everyShape);
+  }
+  function makePictureVersions(root: Item, scenes: ProductScene[], everyShape: boolean) {
+    const refsNow = root.refs ?? [];
+    const subject = pictureSubject(root);
+    const before = versionsIn(root.id).length;
+    scenes.forEach((sc, i) =>
+      runJob({
+        kind: "image",
+        modelId: referenceModelFor(refsNow.map((r) => r.kind)).id,
+        refs: refsNow,
+        prompt: productPrompt(subject, sc.where),
+        aspectRatio: root.aspectRatio,
+        enhance: true,
+        autoReason: `a version in a new scene: ${sc.name.toLowerCase()}`,
+        templateName: "My Product Studio",
+        versions: { group: root.id, label: sc.name, n: before + i, scene: sc.id, wantShapes: everyShape || undefined },
+      }),
+    );
+    setVersionsFor(null);
+    setSelectedId(root.id);
+  }
+
+  /** "Every shape": once a picture version is checked and shown, AI fills in its edges for the other two shapes. */
+  async function makeShapes(it: Item) {
+    const v = it.versions!;
+    let list: NonNullable<Versions["shapes"]> = otherShapes(it.aspectRatio).map((shape) => v.shapes?.find((x) => x.shape === shape && x.state === "done") ?? { shape, state: "making" as const });
+    const save = () => update(it.id, { versions: { ...v, shapes: list } });
+    save();
+    const own = SHAPE_PX[it.aspectRatio as VersionShape] ?? { w: 1024, h: 1024 };
+    const size = (await probeImage(it.url!)) ?? { width: own.w, height: own.h };
+    await Promise.all(
+      list.map(async (x) => {
+        if (x.state === "done") return;
+        const px = SHAPE_PX[x.shape];
+        let next: (typeof list)[number];
+        try {
+          const url = await runTool({ tool: "fill-image", imageUrl: it.url, width: px.w, height: px.h, srcWidth: size.width, srcHeight: size.height }, FILL_IMAGE_MODEL.id);
+          next = { shape: x.shape, url, state: "done" };
+        } catch {
+          next = { shape: x.shape, state: "failed" };
+        }
+        list = list.map((y) => (y.shape === x.shape ? next : y));
+        save();
+      }),
+    );
+  }
+  const shapeRuns = useRef(new Set<string>());
+  useEffect(() => {
+    if (!loaded) return;
+    for (const it of items) {
+      const v = it.versions;
+      if (!v?.wantShapes || it.status !== "done" || !it.url || shapeRuns.current.has(it.id)) continue;
+      // New ones, and ones left half-made when the page was closed.
+      if (v.shapes && !v.shapes.some((x) => x.state === "making")) continue;
+      if (!v.shapes && !madeHere.current.has(it.id)) continue;
+      shapeRuns.current.add(it.id);
+      makeShapes(it);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [items, loaded]);
+
+  async function downloadVersions(root: Item) {
+    for (const x of [root, ...versionsIn(root.id)]) {
+      if (x.status !== "done" || !x.url) continue;
+      await download(x);
+      for (const s of x.versions?.shapes ?? []) {
+        if (s.state === "done" && s.url) await download({ ...x, id: `${s.shape.replace(":", "x")}-${x.id}`, aspectRatio: s.shape, url: s.url });
+      }
+      await new Promise((r) => setTimeout(r, 400));
+    }
   }
 
   /** Makes every unfinished shot in order, then joins them and adds sound. Safe to call again to resume. */
@@ -4417,9 +4577,63 @@ export default function Studio({ mode }: { mode: AppMode }) {
     </div>
   );
 
+  // "Make versions": the result they were made from, then each version, side by side.
+  const vRoot = selected ? versionRoot(selected) : null;
+  const vItems = vRoot ? versionsIn(vRoot.id) : [];
+  const versionCards: VersionCard[] = vRoot && vItems.length
+    ? [vRoot, ...vItems].map((x) => ({
+        id: x.id,
+        name: x.id === vRoot.id ? (vRoot.ad ? "Your ad" : "Your picture") : x.versions!.label,
+        line: x.ad ? (x.versions?.line ?? x.ad.plan.scenes[0]?.voice) : undefined,
+        status: x.status,
+        checked: x.status === "done" && x.id !== vRoot.id && Boolean(x.ad?.check?.on || x.finalCheck?.state === "done"),
+        shapes: x.versions?.wantShapes ? (x.versions.shapes ?? otherShapes(x.aspectRatio).map((shape) => ({ shape, state: "making" as const }))) : undefined,
+      }))
+    : [];
+  const versionsRow = selected && vRoot && versionCards.length > 1 && (
+    <VersionsRow
+      cards={versionCards}
+      selectedId={selected.id}
+      isAd={Boolean(vRoot.ad)}
+      thumb={(id) => {
+        const x = items.find((y) => y.id === id);
+        return x ? <Media item={x} thumb /> : null;
+      }}
+      onSelect={setSelectedId}
+      onDownloadAll={() => downloadVersions(vRoot)}
+      onMore={() => setVersionsFor(vRoot.id)}
+      onDownloadShape={(id, shape, url) => {
+        const x = items.find((y) => y.id === id);
+        if (x) download({ ...x, id: `${shape.replace(":", "x")}-${x.id}`, aspectRatio: shape, url });
+      }}
+    />
+  );
+  const versionsKind = vRoot ? versionKind(vRoot) : null;
+  const versionsPanel = vRoot && versionsFor === vRoot.id && versionsKind && (
+    versionsKind === "ad" ? (
+      <AdVersionsPanel
+        mode={mode}
+        talking={speaksOnScreen(vRoot.ad!.plan.scenes[0])}
+        price={(count, hooks) => hooksPrice(vRoot.ad!, count, hooks)}
+        writeHooks={(count) => writeHooks(vRoot.ad!, count)}
+        onMake={(hooks) => makeHookVersions(vRoot, hooks)}
+        onClose={() => setVersionsFor(null)}
+      />
+    ) : (
+      <PictureVersionsPanel
+        mode={mode}
+        scenes={(count) => pictureVersionScenes(vRoot, count)}
+        price={(count, every) => pictureVersionsPrice(vRoot, count, every)}
+        onMake={(scenes, every) => makePictureVersions(vRoot, scenes, every)}
+        onClose={() => setVersionsFor(null)}
+      />
+    )
+  );
+
   const stage = selected ? (
     <div className="canvas-wrap">
       {looksPicker}
+      {versionsRow}
       <div
         className={`canvas canvas-${selected.aspectRatio.replace(":", "x")}${selSize ? " canvas-sized" : ""}`}
         style={selSize ? ({ aspectRatio: `${selSize.w} / ${selSize.h}`, "--ar": selSize.w / selSize.h } as React.CSSProperties) : undefined}
@@ -4561,10 +4775,16 @@ export default function Studio({ mode }: { mode: AppMode }) {
               Reuse prompt
             </button>
           )}
+          {versionsKind && vRoot && (
+            <button className={versionsFor === vRoot.id ? "btn btn-light" : "btn"} onClick={() => setVersionsFor(versionsFor === vRoot.id ? null : vRoot.id)} title={vRoot.ad ? "New openings to test, same ad" : "Your product in new scenes and every shape"}>
+              <InlineIcon name="versions" /> Make versions
+            </button>
+          )}
           <button className="btn btn-danger" onClick={() => remove(selected.id)}>
             Delete
           </button>
         </div>
+        {versionsPanel}
         {selected.status === "done" && selected.url && (selected.kind === "image" || selected.kind === "video") && (
           <PostPack
             item={{ id: selected.id, kind: selected.kind, url: selected.url, prompt: selected.enhancedPrompt || selected.prompt, hasAudio: selected.hasAudio, voiced: Boolean(selected.ad || selected.script || selected.talk) }}
