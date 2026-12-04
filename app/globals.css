@@ -2405,3 +2405,10 @@ input:where([type="range"]) { accent-color: #c9cfdd; }
 .founding-btn:hover .founding-btn-arrow { transform: translateX(3px); }
 .founding-btn:focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; }
 @media (prefers-reduced-motion: reduce) { .founding-btn-edge { animation: none; } .founding-btn, .founding-btn-arrow { transition: none; } }
+/* Hero: the founding button on its own line, "See how it works" smaller and quieter underneath (Rob, 2026-12-04). */
+.l-hero-actions { flex-direction: column; align-items: center; gap: 10px; }
+.l-hero-actions .l-ghost {
+  padding: 7px 16px; border-radius: 999px; font-size: 14px; font-weight: 500; color: #c9d2e3;
+  border: 1px solid rgba(255,255,255,0.12); background: rgba(16,16,24,0.55);
+}
+.l-hero-actions .l-ghost:hover { color: var(--text); border-color: rgba(127,231,255,0.45); }
