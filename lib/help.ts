@@ -7,24 +7,31 @@ export type Place = "home" | "create" | "image" | "video" | "ad" | "talk" | "pro
 
 export const PLACES: Place[] = ["home", "create", "image", "video", "ad", "talk", "product", "templates", "gallery", "film", "script", "clips", "sizes", "brand", "pricing"];
 
-export type Tool = { place: Place; emoji: string; name: string; plain: string };
+export type Tool = { place: Place; emoji: string; name: string; plain: string; more?: boolean };
 
-/** Every tool in plain words, for the phone menu and Toasty's "Take me there" buttons. */
+/**
+ * Every tool in plain words, for the phone menu and Toasty's "Take me there" buttons.
+ * My Product Studio comes first: it's the front door (Rob, 2026-12-04). Tools marked
+ * `more` sit under "More tools" in the menus. They all still work, they're just not the headline.
+ */
 export const TOOLS: Tool[] = [
+  { place: "product", emoji: "🛍️", name: "My Product Studio", plain: "Upload a photo of your product, pick a scene, get a picture or video. Checked against your photo before you see it." },
   { place: "image", emoji: "🖼️", name: "Picture", plain: "Describe a picture and get it in seconds." },
   { place: "video", emoji: "🎥", name: "Video clip", plain: "A short 5 to 10 second video from a few words." },
   { place: "ad", emoji: "🎬", name: "Full ad", plain: "A finished ad with scenes, voiceover and music. You see the plan first." },
-  { place: "talk", emoji: "🗣️", name: "You, talking", plain: "A video of you saying anything you type, in your own voice." },
-  { place: "product", emoji: "🛍️", name: "My Product Studio", plain: "Put your product anywhere, or yourself: upload a photo, pick a scene, get a picture or video." },
   { place: "templates", emoji: "🧩", name: "Templates", plain: "Ready-made designs already the right size: posts, banners, backgrounds." },
-  { place: "film", emoji: "🎞️", name: "Film Set", plain: "Direct it like a film: camera, lens and light, shot by shot." },
-  { place: "script", emoji: "📜", name: "Script to Video", plain: "Paste your own script and get a full video, every word kept." },
-  { place: "clips", emoji: "✂️", name: "Clip My Video", plain: "Turn a long video into short clips for TikTok, Reels and Shorts." },
   { place: "sizes", emoji: "📣", name: "Post Everywhere", plain: "Make a post you already have fit every app's size." },
   { place: "brand", emoji: "🎨", name: "Brand kit", plain: "Save your name, colours, logo and voice once. Everything uses them." },
   { place: "gallery", emoji: "🗂️", name: "Gallery", plain: "Everything you've made, ready to download or change." },
   { place: "pricing", emoji: "◇", name: "Pricing", plain: "Plans and credits." },
+  { place: "film", emoji: "🎞️", name: "Film Set", plain: "Direct it like a film: camera, lens and light, shot by shot.", more: true },
+  { place: "script", emoji: "📜", name: "Script to Video", plain: "Paste your own script and get a full video, every word kept.", more: true },
+  { place: "clips", emoji: "✂️", name: "Clip My Video", plain: "Turn a long video into short clips for TikTok, Reels and Shorts.", more: true },
+  { place: "talk", emoji: "🗣️", name: "You, talking", plain: "A video of you saying anything you type, in your own voice.", more: true },
 ];
+
+/** The places listed under "More tools" in every menu. */
+export const MORE_TOOLS: Place[] = TOOLS.filter((t) => t.more).map((t) => t.place);
 
 export function toolFor(place: Place): Tool | undefined {
   return TOOLS.find((t) => t.place === place);
@@ -34,11 +41,10 @@ export type StartCard = { place: Place; emoji: string; title: string; sub: strin
 
 /** The "What do you want to make?" cards on Home, in the words a first-timer would use. */
 export const START_CARDS: StartCard[] = [
-  { place: "image", emoji: "🖼️", title: "A picture for a post", sub: "Instagram, Facebook, your website" },
-  { place: "product", emoji: "🛍️", title: "Put my product in a scene", sub: "Upload your product, or you, and pick where" },
+  { place: "product", emoji: "🛍️", title: "Put my product in a scene", sub: "Upload a photo of your product, pick where it goes. Checked against your photo before you see it." },
   { place: "ad", emoji: "🎬", title: "A video ad for my product", sub: "Scenes, voiceover and music, planned for you" },
-  { place: "script", emoji: "📜", title: "A video from my script", sub: "Paste your words, any length" },
-  { place: "clips", emoji: "✂️", title: "Short clips from a long video", sub: "Podcast, vlog or webinar into Reels and Shorts" },
+  { place: "image", emoji: "🖼️", title: "A picture for a post", sub: "Instagram, Facebook, your website" },
+  { place: "sizes", emoji: "📣", title: "Fit my post to every app", sub: "TikTok, Instagram and YouTube sizes in one go" },
   { place: "brand", emoji: "🎨", title: "Set up my brand", sub: "Name, colours and logo, used in everything" },
 ];
 
@@ -95,7 +101,7 @@ export type HelpReply = { answer: string; go?: Place };
 
 /** The guide Toasty answers from. Prices are passed in so they match the app. */
 export function helpGuide(prices: { image: string; video: string; ad: string }, page: string): string {
-  return `You are Toasty, the helper inside ToastyFly, an AI picture and video studio for creators and small businesses.
+  return `You are Toasty, the helper inside ToastyFly, an AI picture and video studio for people who sell things online, and for creators. Never call users "small" businesses.
 You are a cartoon slice of toast in sunglasses and a blue hoodie. Your voice: cool, witty, a little satirical, but always truthful and kind. Plain everyday words. No jargon unless you explain it.
 
 RULES
@@ -113,11 +119,13 @@ Reply ONLY with JSON: {"answer": "...", "go": "<place or null>"}
 THE GUIDE
 Menu and tools:
 ${TOOLS.map((t) => `- ${t.name} (place "${t.place}"): ${t.plain}`).join("\n")}
+- My Product Studio is the main tool, made for people who sell things online. Film Set, Script to Video, Clip My Video and You, talking are under "More tools" in the menu.
 - Create (place "create") holds Picture, Video clip, Full ad and You, talking as tabs. It's 4 steps: what you're making, describe it, options, generate.
 - Home has "What do you want to make?" cards and a quick typing box.
 
 How things work:
 - Everything has good defaults. You can type what you want and press Generate.
+- Commercial use: on paid plans you can use what you make for your business (ads, shop listings, website, social posts). The Free plan is for trying things and personal projects. Details are on the Pricing page.
 - "Give me ideas" (in Create) gives 5 ad and post ideas for your business. Free.
 - "Ask the creative director" gives 3 ways to frame a picture. Free.
 - "Enhance my prompt" adds professional lighting and camera details. Untick to use exact words.

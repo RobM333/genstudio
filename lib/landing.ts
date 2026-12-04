@@ -57,12 +57,19 @@ export const WALL: WallItem[] = [
   pic("teams-background", "business", "Teams background", "A bright office with plants for a made-up shop called Bloom Studio", "teams-background"),
   pic("youtube-banner", "social", "YouTube banner", "Soft watercolour flowers on cream with the channel name", "youtube-banner"),
   pic("zoom-background", "business", "Zoom background", "A warm wooden wall with the business name and a plant", "zoom-background"),
-  pic("brand-announcement", "business", "Announcement post", "“Now open on Sundays” for a small business", "brand-announcement"),
+  pic("brand-announcement", "business", "Announcement post", "“Now open on Sundays” for a local shop", "brand-announcement"),
   pic("facebook-cover", "business", "Facebook cover", "Fresh flowers on a sunny shop counter with the shop's name", "facebook-cover"),
   pic("profile-picture", "business", "Profile picture", "A clean round emblem with the business's first letter", "profile-picture"),
   pic("linkedin-banner", "business", "LinkedIn banner", "A calm header with the business name and a short line", "linkedin-banner"),
   pic("email-header", "business", "Email header", "“Spring news from our studio” newsletter header", "email-header"),
 ];
+
+/** Examples with words written in them (headlines, names, banners). They stay in the examples grid, but the
+ *  moving wall behind the headline leaves them out so their words never clash with ours (Rob, 2026-12-04). */
+const HAS_WORDS = new Set(["story-ad", "thumbnail", "sale-banner", "teams-background", "youtube-banner", "zoom-background", "brand-announcement", "facebook-cover", "profile-picture", "linkedin-banner", "email-header"]);
+
+/** The moving wall behind the headline: only examples without words in them. */
+export const HERO_WALL: WallItem[] = WALL.filter((w) => !HAS_WORDS.has(w.src.replace(/^\/showcase\/|\.\w+$/g, "")));
 
 export const WALL_FILTERS: { id: WallGroup | "all"; label: string }[] = [
   { id: "all", label: "Everything" },

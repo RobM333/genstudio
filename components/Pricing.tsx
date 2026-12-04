@@ -36,7 +36,7 @@ export default function Pricing() {
         <h1>
           Create without <em>limits</em>
         </h1>
-        <p className="muted">One AI creative studio, from your first picture to finished commercials.</p>
+        <p className="muted">Product photos and ads for what you sell, from your first picture to finished video ads.</p>
         <div className="fair-cards">
           <a className="fair-card" href="#fair">
             <span className="fair-icon" aria-hidden>↺</span>
@@ -166,6 +166,57 @@ export default function Pricing() {
         </section>
       )}
 
+      {/*
+        Commercial use, stated plainly (Rob, 2026-12-04). Based on our own Terms (section 4), fal.ai's Terms of Service
+        (updated 2026-09-08) and API Services terms, the "Commercial use" label on each fal.ai model page we call (all
+        checked 2026-12-04), Google's Gemini API terms ("Google won't claim ownership") and the Pexels and Pixabay
+        licences for stock clips. Kept conservative on purpose. NEEDS A LAWYER'S REVIEW BEFORE LAUNCH.
+      */}
+      <section className="pricing-section" id="commercial">
+        <h2>What you can do with what you make</h2>
+        <div className="fair-detail">
+          <div>
+            <h3>On paid plans (Creator, Pro, Studio)</h3>
+            <p className="muted small">
+              You can use the pictures, videos and voiceovers you make to sell and promote your business: ads, product listings, your shop and website,
+              emails and social posts. As between you and us, you own what you make, as far as the law allows. We don&apos;t claim it, and we don&apos;t
+              use it to train AI.
+            </p>
+          </div>
+          <div>
+            <h3>On the Free plan</h3>
+            <p className="muted small">
+              Free credits are for trying things out and personal projects. Founding members&apos; free month is on Creator, so it counts as a paid plan. Anything
+              made while on a paid plan can still be used for your business after you move to Free.
+            </p>
+          </div>
+        </div>
+        <ul className="muted small commercial-list">
+          <li>
+            <strong>Use what you have the right to use.</strong> Your product photos, logos and voice are yours to upload. Only upload a person with their
+            OK, and don&apos;t copy other brands, logos or famous people.
+          </li>
+          <li>
+            <strong>Check before you post.</strong> AI can get details wrong, so check prices, labels and claims in an ad before it goes out.
+          </li>
+          <li>
+            <strong>Label it as AI where it&apos;s needed.</strong> Some apps (like TikTok, Instagram and Facebook) and some laws ask you to say when
+            realistic content was made with AI.
+          </li>
+          <li>
+            <strong>It may not be one of a kind.</strong> AI can make something similar for someone else, and the law may not give AI-made work the same
+            copyright protection as work made by a person.
+          </li>
+          <li>
+            <strong>Stock clips and AI providers.</strong> Script to Video can add free stock clips from Pexels or Pixabay, under their licences. Every AI
+            model we use is offered for commercial use by our AI provider, and their terms apply too.
+          </li>
+        </ul>
+        <p className="muted small">
+          The full rules are in our <Link href="/terms">Terms</Link> and <Link href="/acceptable-use">Acceptable Use Policy</Link>.
+        </p>
+      </section>
+
       <section className="pricing-section">
         <h2>Done for you</h2>
         <p className="muted small">Prefer we make it? Our team plans and produces it with you. Coming soon.</p>
@@ -181,8 +232,8 @@ export default function Pricing() {
       </section>
 
       <p className="muted small pricing-foot">
-        *Commercial use follows our <Link href="/terms">Terms</Link> and the licences of the AI services we use. Credits are estimates and the final use may vary
-        slightly. Plans, prices and credits are proposals and may change before launch.
+        Commercial use follows our <Link href="/terms">Terms</Link> and the licences of the AI services we use (<a href="#commercial">details</a>). Credits are
+        estimates and the final use may vary slightly. Plans, prices and credits are proposals and may change before launch.
       </p>
     </div>
   );

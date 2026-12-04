@@ -2323,3 +2323,153 @@ input:where([type="range"]) { accent-color: #c9cfdd; }
 .look-name { font-size: 12px; text-align: center; }
 .looks-go { width: 100%; }
 @media (max-width: 560px) { .looks-row { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* My Product Studio is the front door (Rob, 2026-12-04): the first start card runs full width with the
+   thin cyan-to-violet glass edge; other tools sit under "More tools" in every menu. */
+.start-card.start-hero {
+  grid-column: 1 / -1; padding: 16px 18px; gap: 14px; border: 1px solid transparent;
+  background: linear-gradient(160deg, rgba(30,32,46,0.94), rgba(18,18,26,0.94)) padding-box, linear-gradient(120deg, rgba(127,231,255,0.75), rgba(155,140,255,0.75)) border-box;
+  box-shadow: 0 0 22px -8px rgba(127,231,255,0.35), 0 22px 44px -26px rgba(0,0,0,0.95);
+}
+.start-card.start-hero:hover { background: linear-gradient(160deg, rgba(38,40,56,0.94), rgba(22,22,32,0.94)) padding-box, linear-gradient(120deg, #7fe7ff, #9b8cff) border-box; }
+.start-card.start-hero .glass-tile { width: 48px; height: 48px; border-radius: 13px; }
+.start-card.start-hero .start-text strong { font-size: 17px; }
+.start-card.start-hero .start-text span { font-size: 13px; }
+.start-more { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px 14px; max-width: 920px; margin: -10px auto 22px; font-size: 13px; color: var(--muted); }
+.start-more .link { font-size: 13px; }
+.nav-more-toggle { display: flex; align-items: center; justify-content: space-between; width: 100%; border: 0; background: none; cursor: pointer; text-align: left; font-family: inherit; font-size: 11px; font-weight: 600; letter-spacing: 0.04em; color: var(--faint); }
+.nav-more-toggle[aria-expanded="true"], .nav-more-toggle:hover { color: var(--muted); }
+.nav-more-toggle .nav-more-arrow { font-size: 10px; transition: transform .15s; }
+.nav-more-toggle[aria-expanded="true"] .nav-more-arrow { transform: rotate(90deg); }
+.mobile-more-group { font-size: 11px; font-weight: 600; letter-spacing: 0.04em; color: var(--faint); padding: 10px 4px 2px; }
+
+/* Landing: My Product Studio steps and "Why sellers pick ToastyFly" (Rob, 2026-12-04) */
+.l-product-steps { list-style: none; margin: 0 0 30px; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; counter-reset: pstep; }
+.l-product-steps li {
+  display: flex; align-items: flex-start; gap: 14px; padding: 16px; border-radius: 18px; counter-increment: pstep;
+  border: 1px solid rgba(255,255,255,0.11); background: linear-gradient(160deg, rgba(255,255,255,0.07) 0%, rgba(255,255,255,0.02) 60%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.1);
+}
+.l-product-steps li .glass-tile { width: 44px; height: 44px; border-radius: 13px; }
+.l-product-steps li > span:not(.glass-tile) { display: flex; flex-direction: column; gap: 4px; color: var(--muted); font-size: 14px; line-height: 1.45; }
+.l-product-steps li strong { color: var(--text); font-size: 16px; }
+.l-product-steps li strong::before { content: counter(pstep) ". "; color: var(--muted); }
+.l-edge-head { font-size: 20px; letter-spacing: -0.01em; margin: 0 0 14px; }
+.l-edge { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+.l-edge-card {
+  display: flex; flex-direction: column; gap: 8px; padding: 16px; border-radius: 18px; border: 1px solid transparent;
+  background: linear-gradient(160deg, rgba(30,32,46,0.94), rgba(18,18,26,0.94)) padding-box, linear-gradient(120deg, rgba(127,231,255,0.5), rgba(155,140,255,0.5)) border-box;
+}
+.l-edge-card .glass-tile { width: 40px; height: 40px; border-radius: 12px; }
+.l-edge-card strong { font-size: 16px; }
+.l-edge-card p { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.5; }
+.l-product-cta { margin-top: 22px; display: flex; justify-content: center; }
+@media (max-width: 960px) { .l-edge { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 760px) { .l-product-steps { grid-template-columns: 1fr; } }
+@media (max-width: 520px) { .l-edge { grid-template-columns: 1fr; } }
+.commercial-list { margin: 10px 0 12px; padding-left: 18px; display: grid; gap: 8px; line-height: 1.5; }
+/* With the full-width My Product Studio card on top, the other four sit two by two below it. */
+.start-cards:has(.start-hero) { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 760px; }
+@media (max-width: 560px) { .start-cards:has(.start-hero) { grid-template-columns: minmax(0, 1fr); } }
+.start-more { max-width: 760px; }
+.nav-more-toggle .nav-more-arrow { font-size: 14px; line-height: 1; }
+
+/* Icons sit dead centre in every glass square. */
+.glass-tile { display: grid; place-items: center; }
+.glass-tile > .glass-svg { display: block; margin: 0; }
+
+/* "Claim your founding spot" (Rob, 2026-12-04: more exciting). Dark glass, a light that sweeps slowly round
+   the cyan-to-violet edge, a silver spark, a gentle lift on hover. No white, no rainbow. */
+@property --fb-angle { syntax: "<angle>"; initial-value: 0deg; inherits: false; }
+.founding-btn {
+  position: relative; isolation: isolate; display: inline-flex; align-items: center; gap: 12px; padding: 14px 22px 14px 18px;
+  border-radius: 16px; color: var(--text); text-decoration: none; text-align: left;
+  background: linear-gradient(160deg, rgba(34,36,52,0.96), rgba(16,16,24,0.96));
+  box-shadow: 0 0 28px -6px rgba(127,231,255,0.45), 0 0 46px -14px rgba(155,140,255,0.55), 0 18px 40px -20px rgba(0,0,0,0.9);
+  transition: transform .2s ease, box-shadow .2s ease;
+}
+.founding-btn-edge {
+  position: absolute; inset: 0; z-index: -1; border-radius: inherit; padding: 1.5px; pointer-events: none;
+  background: conic-gradient(from var(--fb-angle), rgba(127,231,255,0.55), rgba(155,140,255,0.55) 25%, #e6f9ff 33%, rgba(127,231,255,0.9) 40%, rgba(155,140,255,0.55) 60%, rgba(127,231,255,0.55));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  animation: fb-spin 4s linear infinite;
+}
+@keyframes fb-spin { to { --fb-angle: 360deg; } }
+.founding-btn .glass-svg { filter: drop-shadow(0 0 8px rgba(225,232,255,0.75)); flex: none; }
+.founding-btn-text { display: flex; flex-direction: column; gap: 2px; }
+.founding-btn-text strong { font-size: 17px; letter-spacing: -0.01em; }
+.founding-btn-text span { font-size: 12.5px; color: #b9c6dc; }
+.founding-btn-arrow { margin-left: 6px; font-size: 18px; color: #bfefff; transition: transform .2s ease; }
+.founding-btn:hover { transform: translateY(-2px); box-shadow: 0 0 36px -4px rgba(127,231,255,0.6), 0 0 60px -12px rgba(155,140,255,0.7), 0 22px 44px -20px rgba(0,0,0,0.9); }
+.founding-btn:hover .founding-btn-arrow { transform: translateX(3px); }
+.founding-btn:focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) { .founding-btn-edge { animation: none; } .founding-btn, .founding-btn-arrow { transition: none; } }
+/* Hero: the founding button on its own line, "See how it works" smaller and quieter underneath (Rob, 2026-12-04). */
+.l-hero-actions { flex-direction: column; align-items: center; gap: 10px; }
+.l-hero-actions .l-ghost {
+  padding: 7px 16px; border-radius: 999px; font-size: 14px; font-weight: 500; color: #c9d2e3;
+  border: 1px solid rgba(255,255,255,0.12); background: rgba(16,16,24,0.55);
+}
+.l-hero-actions .l-ghost:hover { color: var(--text); border-color: rgba(127,231,255,0.45); }
+/* Easier to read over the moving wall (Rob, 2026-12-04): darker middle, brighter text, the paragraph on soft dark glass. */
+.l-scrim {
+  background:
+    radial-gradient(ellipse 62% 58% at 50% 52%, rgba(7,7,10,0.8) 0%, rgba(7,7,10,0.6) 55%, rgba(7,7,10,0.3) 100%),
+    linear-gradient(to bottom, rgba(7,7,10,0.5), transparent 20%, transparent 75%, var(--bg));
+}
+.l-lede { color: #ffffff; font-weight: 500; line-height: 1.75; text-shadow: none; }
+.l-hero-text h1 { color: #ffffff; }
+.l-hero-text h1 em { filter: brightness(1.2); }
+/* Rob's idea: blur the pictures just behind the words, fading out softly so it never looks boxed in. */
+.l-hero::after {
+  content: ""; position: absolute; inset: 0; z-index: 0; pointer-events: none;
+  backdrop-filter: blur(0.5px);
+  -webkit-mask-image: radial-gradient(ellipse 52% 48% at 50% 52%, #000 0%, #000 45%, transparent 100%);
+  mask-image: radial-gradient(ellipse 52% 48% at 50% 52%, #000 0%, #000 45%, transparent 100%);
+}
+.l-fine { color: #f1f3f9; font-weight: 500; }
+@media (max-width: 560px) { .l-lede { font-size: 16px; } .l-hero::after { -webkit-mask-image: radial-gradient(ellipse 80% 50% at 50% 52%, #000 0%, #000 50%, transparent 100%); mask-image: radial-gradient(ellipse 80% 50% at 50% 52%, #000 0%, #000 50%, transparent 100%); } }
+
+/* Hero lede: a soft pink highlighter stroke under each line (Rob, 2026-12-04) */
+.l-lede { max-width: 46em; }
+.l-lede .l-hl {
+  padding: 0 0.25em;
+  border-radius: 0.5em 0.3em 0.6em 0.35em;
+  background-image: linear-gradient(98deg, rgba(255, 94, 170, 0.28) 0%, rgba(255, 94, 170, 0.55) 6%, rgba(255, 120, 186, 0.48) 94%, rgba(255, 94, 170, 0.22) 100%);
+  background-size: 100% 42%;
+  background-position: 0 88%;
+  background-repeat: no-repeat;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+/* Hero wall feels alive (Rob, 2026-12-04): each picture slowly drifts and zooms like a camera move */
+.l-drift-frame { overflow: hidden; padding: 0; }
+.l-drift { display: block; width: 100%; height: auto; transform-origin: 50% 50%; will-change: transform; }
+.l-drift-0 { animation: l-drift-a 14s ease-in-out infinite alternate; }
+.l-drift-1 { animation: l-drift-b 17s ease-in-out infinite alternate; }
+.l-drift-2 { animation: l-drift-c 12s ease-in-out infinite alternate; }
+@keyframes l-drift-a { from { transform: scale(1.04) translate(-1.5%, 0); } to { transform: scale(1.14) translate(1.5%, -1.5%); } }
+@keyframes l-drift-b { from { transform: scale(1.12) translate(1.5%, 1%); } to { transform: scale(1.03) translate(-1%, -1%); } }
+@keyframes l-drift-c { from { transform: scale(1.03) translate(0, 1.5%); } to { transform: scale(1.12) translate(0, -1.5%); } }
+@media (prefers-reduced-motion: reduce) { .l-drift { animation: none; } }
+
+/* Landing order (Rob, 2026-12-04): key features first, then My Product Studio, then the other tools */
+.l-tool-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.l-tool-card {
+  display: flex; gap: 14px; align-items: flex-start; padding: 18px;
+  border-radius: 18px; border: 1px solid rgba(255,255,255,0.08);
+  background: linear-gradient(160deg, rgba(255,255,255,0.045), rgba(255,255,255,0.015));
+}
+.l-tool-card .glass-tile { width: 40px; height: 40px; border-radius: 12px; flex: none; }
+.l-tool-card strong { display: block; font-size: 16px; margin-bottom: 4px; }
+.l-tool-card p { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.5; }
+.l-tool-more { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 20px; }
+.l-tool-more-label { color: var(--muted); font-size: 13px; letter-spacing: 0.04em; text-transform: uppercase; margin-right: 4px; }
+.l-tool-chip {
+  display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px;
+  border: 1px solid rgba(255,255,255,0.1); background: rgba(255,255,255,0.03); font-size: 14px; color: #e6e8f0;
+}
+@media (max-width: 960px) { .l-tool-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 560px) { .l-tool-grid { grid-template-columns: 1fr; } }

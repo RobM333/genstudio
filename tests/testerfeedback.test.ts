@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { cleanFeedback, featureForPage, featureSummary, feedbackCsv, FEEDBACK_FEATURES, type TesterFeedback } from "../lib/testerFeedback";
 
 // The ten features Rob listed, in his order.
-assert.deepEqual([...FEEDBACK_FEATURES], ["Create", "Templates", "Film Set", "Script to Video", "Clip My Video", "Post Everywhere", "Brand kit", "Pricing", "Account and sign-in", "Other"]);
+assert.deepEqual([...FEEDBACK_FEATURES], ["My Product Studio", "Create", "Templates", "Film Set", "Script to Video", "Clip My Video", "Post Everywhere", "Brand kit", "Pricing", "Account and sign-in", "Other"]);
 
 // Opening Feedback from a page picks that feature first.
 assert.equal(featureForPage("film"), "Film Set");

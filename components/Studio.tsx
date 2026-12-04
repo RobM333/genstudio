@@ -9,7 +9,7 @@ import { autoAspectRatios, pickModel, type Quality } from "@/lib/router";
 import { brandValues, coverCrop, fillTemplate, sizeLabel, TEMPLATE_CATEGORIES, templateByName, templatesIn, TEMPLATES, type Template, type TemplateCategory, type TemplateSize } from "@/lib/templates";
 import type { AppMode } from "@/lib/config";
 import { INSPIRATION, TEMPLATE_MEDIA, type ShowcaseMedia } from "@/lib/showcase";
-import { FirstTip, Info, MobileNav, StartCards, Toasty, useIsNewcomer } from "@/components/Help";
+import { FirstTip, Info, MobileNav, StartCards, Toasty } from "@/components/Help";
 import { GlassIcon, InlineIcon, IconText, stripEmoji, type GlassName } from "@/components/GlassIcon";
 import { shapeName, type Place } from "@/lib/help";
 import { checkPrompt } from "@/lib/safety";
@@ -301,9 +301,9 @@ export default function Studio({ mode }: { mode: AppMode }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [recreateAsk, setRecreateAsk] = useState<string | null>(null); // a result waiting for "yes" before an expensive new take
   const [view, setView] = useState<View>("home");
-  const newcomer = useIsNewcomer();
   // The side menu slides shut while making something; open it again from the Menu button.
   const [menuOpen, setMenuOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false); // the "More tools" group in the side menu
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   // On computers with a mouse the shut menu also peeks out when the pointer rests on the slim strip at the left edge,
   // and slides back once the pointer has been in the work area for a moment. The short delays stop it flickering
@@ -4880,17 +4880,21 @@ export default function Studio({ mode }: { mode: AppMode }) {
 
   const menuShut = view !== "home" && !menuOpen;
   const peeking = menuShut && menuPeek;
+  // My Product Studio leads (Rob, 2026-12-04); the lesser-used tools come after a line, like "More tools" in the full menu.
   const RAIL: { place: View; label: string; icon: GlassName }[] = [
-    { place: "create", label: "Create", icon: "spark" },
     { place: "product", label: "My Product Studio", icon: "product" },
+    { place: "create", label: "Create", icon: "spark" },
     { place: "templates", label: "Templates", icon: "templates" },
-    { place: "film", label: FILM_NAME, icon: "film" },
-    { place: "script", label: SCRIPT_NAME, icon: "script" },
-    { place: "clips", label: CLIPS_NAME, icon: "clips" },
     { place: "sizes", label: "Post Everywhere", icon: "sizes" },
     { place: "brand", label: "Brand kit", icon: "brand" },
     { place: "gallery", label: "Gallery", icon: "gallery" },
   ];
+  const RAIL_MORE: { place: View; label: string; icon: GlassName }[] = [
+    { place: "film", label: FILM_NAME, icon: "film" },
+    { place: "script", label: SCRIPT_NAME, icon: "script" },
+    { place: "clips", label: CLIPS_NAME, icon: "clips" },
+  ];
+  const moreShown = moreOpen || view === "film" || view === "script" || view === "clips" || (view === "create" && talkMode);
 
   return (
     <div className={menuShut ? (peeking ? "app menu-shut menu-peek" : "app menu-shut") : menuOpen && view !== "home" ? "app menu-over" : "app"}>
@@ -4914,6 +4918,12 @@ export default function Studio({ mode }: { mode: AppMode }) {
           <span className="rail-line" aria-hidden />
           {RAIL.map((r) => (
             <button key={r.place} className={view === r.place ? "rail-btn active" : "rail-btn"} onClick={() => go(r.place)} aria-label={r.label} title={r.label}>
+              <GlassIcon name={r.icon} size={20} />
+            </button>
+          ))}
+          <span className="rail-line" aria-hidden />
+          {RAIL_MORE.map((r) => (
+            <button key={r.place} className={view === r.place ? "rail-btn active" : "rail-btn"} onClick={() => go(r.place)} aria-label={`More tools: ${r.label}`} title={`More tools: ${r.label}`}>
               <GlassIcon name={r.icon} size={20} />
             </button>
           ))}
@@ -4952,38 +4962,18 @@ export default function Studio({ mode }: { mode: AppMode }) {
 
         <nav className="side-nav" aria-label="Main">
           <div className="nav-group">Make</div>
-          {NAV.filter((n) => n.id === "create").map(navButton)}
           <button className={view === "product" ? "nav-item active" : "nav-item"} onClick={() => go("product")} title="Put your product anywhere, or yourself">
             <span className="nav-icon" aria-hidden>
               <GlassIcon name="product" size={18} />
             </span>
             My Product Studio <span className="soon-tag new-tag">New</span>
           </button>
-          {NAV.filter((n) => n.id === "templates").map(navButton)}
-          <button className={view === "film" ? "nav-item active" : "nav-item"} onClick={() => go("film")} title="Direct it like a film, shot by shot">
-            <span className="nav-icon" aria-hidden>
-              <GlassIcon name="film" size={18} />
-            </span>
-            {FILM_NAME} {newcomer && <span className="soon-tag new-tag">New</span>}
-          </button>
-          <button className={view === "script" ? "nav-item active" : "nav-item"} onClick={() => go("script")} title="Paste your script and get a full video">
-            <span className="nav-icon" aria-hidden>
-              <GlassIcon name="script" size={18} />
-            </span>
-            {SCRIPT_NAME} {newcomer && <span className="soon-tag new-tag">New</span>}
-          </button>
-          <div className="nav-group">Use what I have</div>
-          <button className={view === "clips" ? "nav-item active" : "nav-item"} onClick={() => go("clips")} title="Turn a long video into short clips">
-            <span className="nav-icon" aria-hidden>
-              <GlassIcon name="clips" size={18} />
-            </span>
-            {CLIPS_NAME} {newcomer && <span className="soon-tag new-tag">New</span>}
-          </button>
+          {NAV.filter((n) => n.id === "create" || n.id === "templates").map(navButton)}
           <button className={view === "sizes" ? "nav-item active" : "nav-item"} onClick={() => go("sizes")} title="Already have a post? Make it the right size for every app">
             <span className="nav-icon" aria-hidden>
               <GlassIcon name="sizes" size={18} />
             </span>
-            Post Everywhere {newcomer && <span className="soon-tag new-tag">New</span>}
+            Post Everywhere
           </button>
           <div className="nav-group">My brand</div>
           <button className={view === "brand" ? "nav-item active" : "nav-item"} onClick={() => go("brand")}>
@@ -4999,6 +4989,37 @@ export default function Studio({ mode }: { mode: AppMode }) {
             </span>
             Pricing
           </Link>
+          <button className="nav-group nav-more-toggle" onClick={() => setMoreOpen(!moreShown)} aria-expanded={moreShown}>
+            More tools <span className="nav-more-arrow" aria-hidden>›</span>
+          </button>
+          {moreShown && (
+            <>
+              <button className={view === "film" ? "nav-item active" : "nav-item"} onClick={() => go("film")} title="Direct it like a film, shot by shot">
+                <span className="nav-icon" aria-hidden>
+                  <GlassIcon name="film" size={18} />
+                </span>
+                {FILM_NAME}
+              </button>
+              <button className={view === "script" ? "nav-item active" : "nav-item"} onClick={() => go("script")} title="Paste your script and get a full video">
+                <span className="nav-icon" aria-hidden>
+                  <GlassIcon name="script" size={18} />
+                </span>
+                {SCRIPT_NAME}
+              </button>
+              <button className={view === "clips" ? "nav-item active" : "nav-item"} onClick={() => go("clips")} title="Turn a long video into short clips">
+                <span className="nav-icon" aria-hidden>
+                  <GlassIcon name="clips" size={18} />
+                </span>
+                {CLIPS_NAME}
+              </button>
+              <button className={view === "create" && talkMode ? "nav-item active" : "nav-item"} onClick={() => goPlace("talk")} title="A video of you saying anything you type, in your own voice">
+                <span className="nav-icon" aria-hidden>
+                  <GlassIcon name="talk" size={18} />
+                </span>
+                You, talking
+              </button>
+            </>
+          )}
           <div className="nav-divider" />
           {NAV.filter((n) => n.id === "gallery").map(navButton)}
           <button className="nav-item" onClick={() => setFeedbackOpen(true)} title="Tell us what you think of any feature">

@@ -4,24 +4,59 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { BRAND_LOGO, BRAND_LOGO_SIZE, BRAND_NAME, LOGO_HAS_NAME, OFFER, TOTAL_SPOTS } from "@/lib/founding";
 import { COPYRIGHT_NOTICE } from "@/lib/appBrand";
-import { dealColumns, makeLink, STUDIO_OPEN, STUDIO_PATH, templateLink, WALL, WALL_FILTERS, wallIn, type WallGroup, type WallItem } from "@/lib/landing";
+import { GlassIcon, type GlassName } from "@/components/GlassIcon";
+import { TOOLS } from "@/lib/help";
+import { dealColumns, HERO_WALL, makeLink, STUDIO_OPEN, STUDIO_PATH, templateLink, WALL, WALL_FILTERS, wallIn, type WallGroup, type WallItem } from "@/lib/landing";
 import { TEMPLATE_MEDIA } from "@/lib/showcase";
 import { sizeLabel, TEMPLATES } from "@/lib/templates";
 
-// Public landing page: a moving wall of real results first, then a wall to
+// Public landing page: a moving wall of real results first, then My Product
+// Studio (the front door, Rob 2026-12-04) and why it's different, then a wall to
 // scroll through, then templates and the Create page one step further in.
-// Wall videos are silent and play once each time they scroll into view; the
-// viewer plays them once with sound and a Replay button (never on a loop).
+// Wall videos are silent and play once each time they scroll into view (the
+// wall behind the headline loops them quietly and slowly moves its pictures);
+// the viewer plays them once with sound and a Replay button (never on a loop).
 
 const CLAIM = "/founding#claim";
 const START = STUDIO_OPEN ? `${STUDIO_PATH}?view=create` : CLAIM;
+const PRODUCT_START = STUDIO_OPEN ? `${STUDIO_PATH}?view=product` : CLAIM;
+
+/**
+ * What's different, in claims we can stand behind (see lib/remake.ts, lib/finalcheck.ts,
+ * lib/promise.ts). Keep these honest: no "perfect", no "never", no "no wasted credits".
+ */
+const EDGE: { icon: GlassName; title: string; text: string }[] = [
+  {
+    icon: "check",
+    title: "Checked before you see it",
+    text: "Every result gets a final check before it reaches you. Product pictures are also compared with your own photo, and if something clear is off, like a changed label, we remake it first.",
+  },
+  {
+    icon: "refresh",
+    title: "Not right? The remake is free",
+    text: "Tap thumbs down, say what's wrong, and the remake costs you nothing (within a day, up to a monthly allowance). Jobs that fail are refunded automatically.",
+  },
+  {
+    icon: "tag",
+    title: "Price shown first",
+    text: "Every job shows an estimated price before anything is made. Unused credits roll over for a month.",
+  },
+  {
+    icon: "mascot",
+    title: "Built for people serious about content",
+    text: "Studio-level results without the studio. Clear steps, plain words, no design degree required. Toasty has your back, and you get a direct line to the people who build it.",
+  },
+];
+/** The other tools, introduced after the key features and My Product Studio (Rob, 2026-12-04). */
+const MAIN_TOOLS = TOOLS.filter((t) => !t.more && !["product", "gallery", "pricing"].includes(t.place));
+const EXTRA_TOOLS = TOOLS.filter((t) => t.more);
 const HERO_COLUMNS = 5;
 
 export default function Landing({ signIn = false }: { signIn?: boolean }) {
   const [filter, setFilter] = useState<WallGroup | "all">("all");
   const [open, setOpen] = useState<WallItem | null>(null);
   const shown = wallIn(filter);
-  const columns = dealColumns(WALL, HERO_COLUMNS);
+  const columns = dealColumns(HERO_WALL, HERO_COLUMNS);
 
   return (
     <div className="landing">
@@ -34,6 +69,7 @@ export default function Landing({ signIn = false }: { signIn?: boolean }) {
           {!(BRAND_LOGO && LOGO_HAS_NAME) && <span>{BRAND_NAME}</span>}
         </Link>
         <nav className="l-nav" aria-label="Page sections">
+          <a href="#product">My Product Studio</a>
           <a href="#examples">Examples</a>
           <a href="#templates">Templates</a>
           <a href="#create">Create</a>
@@ -53,32 +89,118 @@ export default function Landing({ signIn = false }: { signIn?: boolean }) {
           {columns.map((col, c) => (
             <div className={`l-col l-col-${c}`} key={c} style={{ animationDuration: `${70 + ((c * 17) % 40)}s` }}>
               {[...col, ...col].map((item, i) => (
-                <WallMedia key={`${item.src}-${i}`} item={item} eager={i < 3} className="l-wall-tile" />
+                <WallMedia key={`${item.src}-${i}`} item={item} eager={i < 3} className="l-wall-tile" alive drift={(c + i) % 3} />
               ))}
             </div>
           ))}
         </div>
         <div className="l-scrim" aria-hidden />
         <div className="l-hero-text">
-          <p className="l-kicker">Everything here was made with {BRAND_NAME}</p>
           <h1>
-            Pictures and video ads that stop the scroll, <em>from one sentence</em>
+            Your AI content producer. <em>Pictures and videos for your brand, checked before you see them.</em>
           </h1>
           <p className="l-lede">
-            Describe it, drop in your product photo, or start from a template. {BRAND_NAME} picks the right AI model for the
-            job and shows you an estimated price before anything is made.
+            <span className="l-hl">{BRAND_NAME} checks the result before you see it, and if it&apos;s still not right, the remake is free.</span>
+            <br />
+            <span className="l-hl">You see an estimated price before anything is made.</span>
           </p>
           <div className="l-hero-actions">
-            <Link href={CLAIM} className="generate small">
-              Claim a founding spot
-            </Link>
-            <a href="#examples" className="l-ghost">
-              See what it makes ↓
+            <FoundingButton />
+            <a href="#why" className="l-ghost">
+              See how it works ↓
             </a>
           </div>
           <p className="l-fine">
-            First {TOTAL_SPOTS} people get {OFFER.freeMonths} month of {OFFER.freePlan} free. No card needed.
+            Invite only for now. Claim a spot and we email you when yours is ready.
           </p>
+        </div>
+      </section>
+
+      <section className="l-section l-why" id="why">
+        <div className="l-head">
+          <div>
+            <h2>Why people pick {BRAND_NAME}</h2>
+            <p className="muted">Whatever you&apos;re making, these come with it.</p>
+          </div>
+        </div>
+        <div className="l-edge">
+          {EDGE.map((e) => (
+            <div key={e.title} className="l-edge-card">
+              <GlassIcon name={e.icon} size={20} tile />
+              <strong>{e.title}</strong>
+              <p>{e.text}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section className="l-section l-product" id="product">
+        <div className="l-head">
+          <div>
+            <h2>Start with My Product Studio</h2>
+            <p className="muted">Your real product, in any scene. Three steps, and you see the price before the last one.</p>
+          </div>
+        </div>
+        <ol className="l-product-steps">
+          <li>
+            <GlassIcon name="upload" size={22} tile />
+            <span>
+              <strong>Upload a photo of your product</strong>
+              A phone photo is fine. Or upload yourself, with your OK.
+            </span>
+          </li>
+          <li>
+            <GlassIcon name="product" size={22} tile />
+            <span>
+              <strong>Pick a scene</strong>
+              A marble kitchen counter, a beach at sunset, a clean studio shot, or describe your own. Or see 4 looks and pick a favourite.
+            </span>
+          </li>
+          <li>
+            <GlassIcon name="download" size={22} tile />
+            <span>
+              <strong>Get a picture or a video</strong>
+              Sized for Instagram, TikTok and Reels, YouTube or your website.
+            </span>
+          </li>
+        </ol>
+        <div className="l-product-cta">
+          {STUDIO_OPEN ? (
+            <Link href={PRODUCT_START} className="generate small">
+              Put my product in a scene
+            </Link>
+          ) : (
+            <FoundingButton />
+          )}
+        </div>
+      </section>
+
+      <section className="l-section l-tools" id="tools">
+        <div className="l-head">
+          <div>
+            <h2>And everything else you need</h2>
+            <p className="muted">Pictures, videos and full ads from a few words, plus the tools to brand them and fit them to every app.</p>
+          </div>
+        </div>
+        <div className="l-tool-grid">
+          {MAIN_TOOLS.map((t) => (
+            <div key={t.place} className="l-tool-card">
+              <GlassIcon name={t.place as GlassName} size={20} tile />
+              <span>
+                <strong>{t.name}</strong>
+                <p>{t.plain}</p>
+              </span>
+            </div>
+          ))}
+        </div>
+        <div className="l-tool-more">
+          <span className="l-tool-more-label">More tools</span>
+          {EXTRA_TOOLS.map((t) => (
+            <span key={t.place} className="l-tool-chip" title={t.plain}>
+              <GlassIcon name={t.place as GlassName} size={16} />
+              {t.name}
+            </span>
+          ))}
         </div>
       </section>
 
@@ -186,14 +308,12 @@ export default function Landing({ signIn = false }: { signIn?: boolean }) {
       </section>
 
       <section className="l-band">
-        <h2>Be one of the first {TOTAL_SPOTS}</h2>
+        <h2>Be one of the Founding {TOTAL_SPOTS}</h2>
         <p className="muted">
           Founding members get {OFFER.freeMonths} month of {OFFER.freePlan} free ({OFFER.freeCredits} credits), a founding
           price if they stay, and a direct line to the people building it.
         </p>
-        <Link href={CLAIM} className="generate small">
-          Claim a founding spot
-        </Link>
+        <FoundingButton />
       </section>
 
       <footer className="l-foot muted small">
@@ -207,8 +327,36 @@ export default function Landing({ signIn = false }: { signIn?: boolean }) {
   );
 }
 
-/** A picture, or a silent video that plays once each time it scrolls into view. */
-function WallMedia({ item, className, eager }: { item: WallItem; className?: string; eager?: boolean }) {
+/**
+ * The "Claim your founding spot" button (Rob, 2026-12-04: make it more exciting). Dark glass with a slow shimmer
+ * running round its cyan-to-violet edge, a silver spark, and the offer underneath. The shimmer stops for people
+ * who turn motion off.
+ */
+function FoundingButton() {
+  return (
+    <Link href={CLAIM} className="founding-btn">
+      <span className="founding-btn-edge" aria-hidden />
+      <GlassIcon name="spark" size={22} />
+      <span className="founding-btn-text">
+        <strong>Claim your founding spot</strong>
+        <span>
+          Founding {TOTAL_SPOTS}: {OFFER.freeMonths} month of {OFFER.freePlan} free, no card
+        </span>
+      </span>
+      <span className="founding-btn-arrow" aria-hidden>
+        →
+      </span>
+    </Link>
+  );
+}
+
+/**
+ * A picture, or a silent video that plays once each time it scrolls into view.
+ * `alive` is for the moving wall behind the headline (Rob, 2026-12-04: the site
+ * should feel alive): videos there loop silently, and pictures slowly drift and
+ * zoom like a camera move. `drift` picks one of three moves so tiles differ.
+ */
+function WallMedia({ item, className, eager, alive, drift = 0 }: { item: WallItem; className?: string; eager?: boolean; alive?: boolean; drift?: number }) {
   const ref = useRef<HTMLVideoElement>(null);
 
   useEffect(() => {
@@ -219,6 +367,7 @@ function WallMedia({ item, className, eager }: { item: WallItem; className?: str
       ([entry]) => {
         if (entry.isIntersecting) {
           if (v.ended) v.currentTime = 0;
+          v.loop = !!alive;
           v.play().catch(() => {});
         } else {
           v.pause();
@@ -231,7 +380,15 @@ function WallMedia({ item, className, eager }: { item: WallItem; className?: str
   }, []);
 
   if (item.kind === "video") {
-    return <video ref={ref} className={className} src={item.src} muted playsInline preload="metadata" />;
+    return <video ref={ref} className={className} src={item.src} muted playsInline preload="metadata" loop={alive} />;
+  }
+  if (alive) {
+    return (
+      <span className={`${className ?? ""} l-drift-frame`}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img className={`l-drift l-drift-${drift}`} src={item.src} alt={item.what} loading={eager ? "eager" : "lazy"} decoding="async" />
+      </span>
+    );
   }
   // eslint-disable-next-line @next/next/no-img-element
   return <img className={className} src={item.src} alt={item.what} loading={eager ? "eager" : "lazy"} decoding="async" />;
