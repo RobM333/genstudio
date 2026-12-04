@@ -23,6 +23,7 @@ export const BACKUPS: Record<string, string[]> = {
   // Pictures with the person's own references
   "fal-ai/nano-banana/edit": ["fal-ai/nano-banana-pro/edit"],
   "fal-ai/nano-banana-pro/edit": ["fal-ai/nano-banana/edit"],
+  "fal-ai/nano-banana-2/edit": ["fal-ai/nano-banana-pro/edit", "fal-ai/nano-banana/edit"],
   // Words to video
   "fal-ai/kling-video/v2.5-turbo/pro/text-to-video": ["fal-ai/minimax/hailuo-02/standard/text-to-video"],
   "fal-ai/minimax/hailuo-02/standard/text-to-video": ["fal-ai/kling-video/v2.5-turbo/pro/text-to-video"],

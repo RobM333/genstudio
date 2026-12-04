@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getMode } from "@/lib/config";
-import { getModel, isFalMediaUrl, REFERENCE_IMAGE_MODEL, type AspectRatio } from "@/lib/models";
+import { getModel, isFalMediaUrl, PRODUCT_IMAGE_MODEL, REFERENCE_IMAGE_MODEL, REFERENCE_MODEL_IDS, type AspectRatio } from "@/lib/models";
 import { makeDemoMedia } from "@/lib/demo";
 import { fal } from "@/lib/fal";
 import { checkPrompt, checkWithPersonPhoto } from "@/lib/safety";
@@ -40,7 +40,8 @@ export async function POST(req: Request) {
   if (refs.length > 0 || productUrl) {
     if (model.kind !== "image" || model.needsSource)
       return NextResponse.json({ error: "Reference pictures are used to make a picture first." }, { status: 400 });
-    model = REFERENCE_IMAGE_MODEL;
+    // The faithful product model (or another reference model) when asked for by name; the usual one otherwise.
+    if (!REFERENCE_MODEL_IDS.includes(model.id)) model = REFERENCE_IMAGE_MODEL;
   }
 
   const prompt = (body.prompt ?? "").trim();
@@ -137,7 +138,8 @@ export async function POST(req: Request) {
 
   // With accounts on, the credits for this step come off the person's balance first.
   // A new picture made straight from words is looked over before it's shown (lib/finalcheck.ts), so the check is part of its price.
-  const checked = body.check === true && refs.length === 0 && checksPicture(model);
+  // Pictures of the person's own product are checked too: the checker compares the result with their photo.
+  const checked = body.check === true && (refs.length > 0 ? model.id === PRODUCT_IMAGE_MODEL.id : checksPicture(model));
   const pay = await payForStep(req, generateUsd(model, duration, body.sound !== false) + (checked ? CHECK_PICTURE_USD : 0), duration ? `${model.name}, ${duration}s` : model.name);
   if (pay.error) return pay.error;
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ADD_SOUND_MODEL, animateModelFor, costRange, EDIT_IMAGE_MODEL, estimateCost, HD_IMAGE_MODEL, HD_VIDEO_MODEL, hdScaleFor, KEYFRAME_MODEL_ID, REFERENCE_IMAGE_MODEL, formatCost, COST_NOTE, getModel, MODELS, type AspectRatio, type MediaKind } from "@/lib/models";
+import { ADD_SOUND_MODEL, animateModelFor, costRange, EDIT_IMAGE_MODEL, estimateCost, HD_IMAGE_MODEL, HD_VIDEO_MODEL, hdScaleFor, KEYFRAME_MODEL_ID, PRODUCT_IMAGE_MODEL, REFERENCE_IMAGE_MODEL, referenceModelFor, formatCost, COST_NOTE, getModel, MODELS, type AspectRatio, type MediaKind } from "@/lib/models";
 import { allClearlyWrong, CHECK_PICTURE_USD, checksPicture, extraCost, isNewImage, isTextToVideo, jobCost, pickBest, takesFor } from "@/lib/quality";
 import { checkedNote, lengthProblem, remakePrompt, shapeProblem, shouldRemake, trustText, withTechnical, type FinalCheck } from "@/lib/finalcheck";
 import { probeVideo } from "./scriptCheck";
@@ -17,6 +17,7 @@ import AgreeModal, { hasAcceptedTerms } from "./AgreeModal";
 import Link from "next/link";
 import { progressView, type Phase } from "@/lib/progress";
 import ReferencesBox, { finishReference, loadRefs, saveRefs, type RefItem } from "./ReferencesBox";
+import ProductStudio, { type ProductJob } from "./ProductStudio";
 import { loadEleven, type ElevenConnection } from "./elevenConnect";
 import { OwnVoiceOptions } from "./VoiceOptions";
 import { isOwnVoice } from "@/lib/elevenlabs";
@@ -192,9 +193,18 @@ function storyCost(videoModelId: string, shots: number, sound: boolean, withRefs
   return (
     shots * estimateCost(shot, seconds, false) +
     (sound ? estimateCost(ADD_SOUND_MODEL, shots * seconds, true) : 0) +
-    // With your own pictures: the opening picture, then one product check-and-correct before each later shot.
-    (withRefs ? shots * estimateCost(REFERENCE_IMAGE_MODEL) : 0)
+    // With your own pictures: the opening picture (on the faithful model), then one product check-and-correct before each later shot.
+    (withRefs ? estimateCost(PRODUCT_IMAGE_MODEL) + (shots - 1) * estimateCost(REFERENCE_IMAGE_MODEL) : 0)
   );
+}
+
+/** My Product Studio's short video: a 5 second shot that starts from the checked picture. */
+const PRODUCT_VIDEO_MODEL_ID = "fal-ai/kling-video/v2.5-turbo/pro/text-to-video";
+
+/** A single picture made from the person's own pictures: the model, plus the final check when it's the faithful one. */
+function refPictureCost(refs: { kind: string }[]): number {
+  const m = referenceModelFor(refs.map((r) => r.kind));
+  return estimateCost(m) + (m.id === PRODUCT_IMAGE_MODEL.id ? CHECK_PICTURE_USD : 0);
 }
 
 type JobSpec = {
@@ -225,7 +235,7 @@ const BRAND_MARK = "\n\nOn brand: ";
 /** Asking for a picture in another shape, like "other shapes" or "make it vertical for TikTok". */
 const RESHAPE = /\b(other shapes?|resize|re-size|reshape|(make it|turn it into|as an?) (vertical|square|landscape|portrait|wide|tall)|9:16|1:1|16:9|(for|to fit) (tiktok|reels?|shorts|instagram|youtube))\b/i;
 const SHAPE_USES: Record<string, string> = { "9:16": "TikTok, Reels and Shorts", "1:1": "the Instagram feed", "16:9": "YouTube and websites" };
-type View = "home" | "create" | "templates" | "gallery" | "brand" | "film" | "script" | "sizes" | "clips";
+type View = "home" | "create" | "product" | "templates" | "gallery" | "brand" | "film" | "script" | "sizes" | "clips";
 const STORAGE_KEY = "genstudio.gallery.v1";
 const MAX_ITEMS = 200;
 
@@ -270,6 +280,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
   const pictureFirst = false;
   const [askTerms, setAskTerms] = useState(false);
   const scriptAfterTerms = useRef<{ job: ScriptJob; parentId?: string } | null>(null);
+  const productAfterTerms = useRef<ProductJob | null>(null);
   const [prompt, setPrompt] = useState("");
   const [aspectRatio, setAspectRatio] = useState<AspectRatio>("1:1");
   const [duration, setDuration] = useState<number | undefined>(undefined);
@@ -439,7 +450,6 @@ export default function Studio({ mode }: { mode: AppMode }) {
   const cost = jobCost(model, length, kind === "video" && sound);
   const costWith = jobCost(model, length, true);
   const costWithout = jobCost(model, length, false);
-  const keyframeCost = estimateCost(getModel(KEYFRAME_MODEL_ID)!);
   const { seconds: shotSeconds } = storyModels(model.id);
   const storyShots = storyLen !== null ? Math.max(2, Math.round(storyLen / shotSeconds)) : 0;
   const storyOn = kind === "video" && storyLen !== null;
@@ -449,7 +459,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
       : kind === "video" && refs.length > 0
         ? storyCost(model.id, 1, sound, true)
         : refs.length > 0
-          ? keyframeCost
+          ? refPictureCost(refs)
           : cost;
 
   // Length advisor: once the user pauses typing a video idea, plan it into shots (about $0.001).
@@ -504,7 +514,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
     const t = TEMPLATES.find((x) => x.id === params.get("template"));
     const v = params.get("view");
     if (t) startTemplate(t);
-    else if (v === "create" || v === "templates" || v === "gallery" || v === "brand" || v === "film" || v === "script" || v === "sizes" || v === "clips") setView(v);
+    else if (v === "create" || v === "product" || v === "templates" || v === "gallery" || v === "brand" || v === "film" || v === "script" || v === "sizes" || v === "clips") setView(v);
     else return;
     window.history.replaceState(null, "", window.location.pathname);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -735,8 +745,15 @@ export default function Studio({ mode }: { mode: AppMode }) {
   function wantsFinalCheck(it: Item): boolean {
     if (mode !== "live" || it.demo || it.charged || it.design || it.ad || it.talk || it.film || it.script || it.story) return false;
     if (it.url?.startsWith("data:")) return false;
-    if (it.kind === "image") return checksPicture(getModel(it.modelId)) && !it.takes && !it.sourceUrl && !it.refs?.length && !it.editPrompt;
+    // Pictures of the person's own product (or of them) are checked too, against their photo.
+    if (it.kind === "image" && it.refs?.length) return it.modelId === PRODUCT_IMAGE_MODEL.id && !it.sourceUrl && !it.editPrompt;
+    if (it.kind === "image") return checksPicture(getModel(it.modelId)) && !it.takes && !it.sourceUrl && !it.editPrompt;
     return !it.scale;
+  }
+
+  /** The person's own product photo, so the checker can compare the result with it. People are never compared. */
+  function productPhoto(it: Item): string | undefined {
+    return it.kind === "image" ? it.refs?.find((r) => r.kind === "product")?.url : undefined;
   }
 
   /** One look at a result: the checking AI, a listen for unwanted speech, and the free shape and length checks. */
@@ -745,7 +762,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
     const words = basePrompt(it);
     const listen = video && it.hasAudio && !asksForSpeech(words);
     const [a, speech, tech] = await Promise.all([
-      checkPart(it.kind, url, words),
+      checkPart(it.kind, url, words, productPhoto(it)),
       listen ? speechCheck(url) : Promise.resolve(false),
       freeChecks(it, url),
     ]);
@@ -785,6 +802,8 @@ export default function Studio({ mode }: { mode: AppMode }) {
       enhance: it.enhance !== false,
       purpose: video ? (it.purpose === "animate" ? "animate" : undefined) : undefined,
       check: video ? undefined : true,
+      // A picture of the person's own product is remade from the same photo.
+      refs: !video && it.refs?.length ? it.refs.map(({ url, kind, token }) => ({ url, kind, token })) : undefined,
     });
     let usd = estimateCost(m, it.duration, Boolean(it.wantSound)) + (video ? 0 : CHECK_PICTURE_USD);
     if (!video || !it.wantSound || m.audio) return { url, usd };
@@ -970,7 +989,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
       // With reference pictures this is always the way, so your product is right before any video.
       runJob({
         kind: "image",
-        modelId: useRefs ? REFERENCE_IMAGE_MODEL.id : KEYFRAME_MODEL_ID,
+        modelId: useRefs ? referenceModelFor(useRefs.map((r) => r.kind)).id : KEYFRAME_MODEL_ID,
         refs: useRefs,
         prompt: text,
         aspectRatio,
@@ -991,7 +1010,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
     if (useRefs) {
       runJob({
         kind: "image",
-        modelId: REFERENCE_IMAGE_MODEL.id,
+        modelId: referenceModelFor(useRefs.map((r) => r.kind)).id,
         refs: useRefs,
         prompt: text,
         aspectRatio,
@@ -1051,7 +1070,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
       // from the original idea plus the correction, with the layout spelled out.
       runJob({
         ...common,
-        modelId: it.refs?.length ? REFERENCE_IMAGE_MODEL.id : KEYFRAME_MODEL_ID,
+        modelId: it.refs?.length ? referenceModelFor(it.refs.map((r) => r.kind)).id : KEYFRAME_MODEL_ID,
         refs: it.refs,
         autoReason: "remade with your fix, follows layout and camera directions closely",
         enhance: true,
@@ -2012,7 +2031,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
       }
       if (story.refs?.length && !story.startUrl) {
         story.step = "Placing your product";
-        save({ stepStartedAt: Date.now(), jobModelId: "fal-ai/nano-banana/edit" });
+        save({ stepStartedAt: Date.now(), jobModelId: referenceModelFor(story.refs.map((r) => r.kind)).id });
         story.startUrl = await startPicture(story, start.prompt, start.aspectRatio);
         save();
       }
@@ -2104,7 +2123,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
       // Pictures made from your references stay on the model that can use them.
       runJob({
         kind: "image",
-        modelId: REFERENCE_IMAGE_MODEL.id,
+        modelId: referenceModelFor(draft.refs.map((r) => r.kind)).id,
         refs: draft.refs,
         prompt: draft.prompt,
         aspectRatio: draft.aspectRatio,
@@ -2230,6 +2249,48 @@ export default function Studio({ mode }: { mode: AppMode }) {
     setSelectedId(it.id);
     setComposing(false);
     go("create");
+  }
+
+  /**
+   * My Product Studio: puts the person's own product (or them) into a scene.
+   * A picture goes on the faithful model and is checked against their photo;
+   * a video starts from that picture; a full ad opens with the photo added.
+   */
+  function startProductJob(job: ProductJob): string | null {
+    const safety = checkPrompt(job.prompt);
+    if (!safety.ok) return safety.reason;
+    if (!refs.some((r) => r.kind === job.subject)) return "Add your photo in step 1 first.";
+    if (job.output === "ad") {
+      setTemplate(null);
+      setAdPlan(null);
+      setAdShape(job.aspectRatio);
+      setTalkMode(false);
+      setAdMode(true);
+      setComposing(true);
+      go("create");
+      return null;
+    }
+    if (!hasAcceptedTerms()) {
+      productAfterTerms.current = job;
+      setAskTerms(true);
+      return null;
+    }
+    const templateName = "My Product Studio";
+    if (job.output === "video") {
+      startStory(job.prompt, [job.prompt], 1, { refs, templateName, aspectRatio: job.aspectRatio, sound: true, videoModelId: PRODUCT_VIDEO_MODEL_ID });
+      return null;
+    }
+    runJob({
+      kind: "image",
+      modelId: referenceModelFor(refs.map((r) => r.kind)).id,
+      refs,
+      prompt: job.prompt,
+      aspectRatio: job.aspectRatio,
+      enhance: true,
+      autoReason: job.subject === "product" ? "keeps your product as close to your photo as it can" : "keeps the person as they look in the photo",
+      templateName,
+    });
+    return null;
   }
 
   function newCreation() {
@@ -2732,14 +2793,14 @@ export default function Studio({ mode }: { mode: AppMode }) {
       return storyCost(it.story.firstModelId, Math.max(1, it.story.shots.length || it.story.wantShots || 1), it.story.sound, !!it.story.refs?.length);
     if (it.kind === "image")
       return how === "remake"
-        ? estimateCost(it.refs?.length ? REFERENCE_IMAGE_MODEL : getModel(KEYFRAME_MODEL_ID)!)
+        ? (it.refs?.length ? refPictureCost(it.refs) : estimateCost(getModel(KEYFRAME_MODEL_ID)!))
         : estimateCost(EDIT_IMAGE_MODEL);
     const m = getModel(it.modelId);
     return m ? jobCost(m, it.duration, it.wantSound !== false, it.quality) : 0;
   }
 
   function finalCost(draft: Item): number {
-    if (draft.refs?.length) return estimateCost(REFERENCE_IMAGE_MODEL);
+    if (draft.refs?.length) return refPictureCost(draft.refs);
     const pick = pickModel({ kind: draft.kind, prompt: draft.prompt, quality: "final", aspectRatio: draft.aspectRatio });
     const m = draft.purpose === "animate" ? animateModelFor(pick.model.id) : pick.model;
     return jobCost(m, fitDuration(m.durations, draft.duration), draft.kind === "video" && draft.wantSound !== false, "final");
@@ -3540,6 +3601,11 @@ export default function Studio({ mode }: { mode: AppMode }) {
                 <InlineIcon name="brand" /> {hasBrand(brand) ? "Switch on “Use my brand kit” in step 1" : "Set up your brand kit"} so this uses your name, colours and logo
               </button>
             ))}
+          {!refs.length && (
+            <button className="link-btn tpl-photo" onClick={() => setRefsSignal((n) => n + 1)}>
+              <InlineIcon name="upload" /> {template.fields.some((f) => f.key === "product") ? "Have a photo of your product? Add it and we use the real thing" : "Add your own photo: your product, your logo, or you"}
+            </button>
+          )}
           {template.fields.map((f) => (
             <label key={f.key} className="field">
               <span>{f.label}</span>
@@ -4761,6 +4827,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
   const peeking = menuShut && menuPeek;
   const RAIL: { place: View; label: string; icon: GlassName }[] = [
     { place: "create", label: "Create", icon: "spark" },
+    { place: "product", label: "My Product Studio", icon: "product" },
     { place: "templates", label: "Templates", icon: "templates" },
     { place: "film", label: FILM_NAME, icon: "film" },
     { place: "script", label: SCRIPT_NAME, icon: "script" },
@@ -4830,7 +4897,14 @@ export default function Studio({ mode }: { mode: AppMode }) {
 
         <nav className="side-nav" aria-label="Main">
           <div className="nav-group">Make</div>
-          {NAV.filter((n) => n.id === "create" || n.id === "templates").map(navButton)}
+          {NAV.filter((n) => n.id === "create").map(navButton)}
+          <button className={view === "product" ? "nav-item active" : "nav-item"} onClick={() => go("product")} title="Put your product anywhere, or yourself">
+            <span className="nav-icon" aria-hidden>
+              <GlassIcon name="product" size={18} />
+            </span>
+            My Product Studio <span className="soon-tag new-tag">New</span>
+          </button>
+          {NAV.filter((n) => n.id === "templates").map(navButton)}
           <button className={view === "film" ? "nav-item active" : "nav-item"} onClick={() => go("film")} title="Direct it like a film, shot by shot">
             <span className="nav-icon" aria-hidden>
               <GlassIcon name="film" size={18} />
@@ -4919,6 +4993,19 @@ export default function Studio({ mode }: { mode: AppMode }) {
             {createView}
           </>
         )}
+        {view === "product" && (
+          <ProductStudio
+            mode={mode}
+            refs={refs}
+            onRefs={setRefs}
+            kit={kitPics}
+            onSave={saveToKit}
+            costs={{ image: refPictureCost(refs.some((r) => r.kind === "product" || r.kind === "person") ? refs : [{ kind: "product" }]), video: storyCost(PRODUCT_VIDEO_MODEL_ID, 1, true, true) }}
+            templates={TEMPLATES.filter((t) => t.category === "ads" && t.fields.some((f) => f.key === "product"))}
+            onTemplate={startTemplate}
+            onMake={startProductJob}
+          />
+        )}
         {view === "templates" && templatesView}
         {view === "gallery" && galleryView}
         {view === "film" && (
@@ -4967,6 +5054,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
         <AgreeModal
           onCancel={() => {
             scriptAfterTerms.current = null;
+            productAfterTerms.current = null;
             setAskTerms(false);
           }}
           onAgree={() => {
@@ -4974,7 +5062,11 @@ export default function Studio({ mode }: { mode: AppMode }) {
             // Script to Video carries on with the video the person asked for; elsewhere the Create form starts.
             const waiting = scriptAfterTerms.current;
             scriptAfterTerms.current = null;
-            if (view === "script") {
+            const productJob = productAfterTerms.current;
+            productAfterTerms.current = null;
+            if (view === "product") {
+              if (productJob) setTimeout(() => startProductJob(productJob), 0);
+            } else if (view === "script") {
               if (waiting) setTimeout(() => startScript(waiting.job, waiting.parentId), 0);
             } else setTimeout(generate, 0);
           }}

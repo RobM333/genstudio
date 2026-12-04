@@ -3,9 +3,9 @@
 // answers "how do I..." questions from the guide below, so it stays truthful).
 
 /** Places Toasty and the start cards can take someone to. "ad" and "talk" open Create on that tab. */
-export type Place = "home" | "create" | "image" | "video" | "ad" | "talk" | "templates" | "gallery" | "film" | "script" | "clips" | "sizes" | "brand" | "pricing";
+export type Place = "home" | "create" | "image" | "video" | "ad" | "talk" | "product" | "templates" | "gallery" | "film" | "script" | "clips" | "sizes" | "brand" | "pricing";
 
-export const PLACES: Place[] = ["home", "create", "image", "video", "ad", "talk", "templates", "gallery", "film", "script", "clips", "sizes", "brand", "pricing"];
+export const PLACES: Place[] = ["home", "create", "image", "video", "ad", "talk", "product", "templates", "gallery", "film", "script", "clips", "sizes", "brand", "pricing"];
 
 export type Tool = { place: Place; emoji: string; name: string; plain: string };
 
@@ -15,6 +15,7 @@ export const TOOLS: Tool[] = [
   { place: "video", emoji: "🎥", name: "Video clip", plain: "A short 5 to 10 second video from a few words." },
   { place: "ad", emoji: "🎬", name: "Full ad", plain: "A finished ad with scenes, voiceover and music. You see the plan first." },
   { place: "talk", emoji: "🗣️", name: "You, talking", plain: "A video of you saying anything you type, in your own voice." },
+  { place: "product", emoji: "🛍️", name: "My Product Studio", plain: "Put your product anywhere, or yourself: upload a photo, pick a scene, get a picture or video." },
   { place: "templates", emoji: "🧩", name: "Templates", plain: "Ready-made designs already the right size: posts, banners, backgrounds." },
   { place: "film", emoji: "🎞️", name: "Film Set", plain: "Direct it like a film: camera, lens and light, shot by shot." },
   { place: "script", emoji: "📜", name: "Script to Video", plain: "Paste your own script and get a full video, every word kept." },
@@ -34,10 +35,10 @@ export type StartCard = { place: Place; emoji: string; title: string; sub: strin
 /** The "What do you want to make?" cards on Home, in the words a first-timer would use. */
 export const START_CARDS: StartCard[] = [
   { place: "image", emoji: "🖼️", title: "A picture for a post", sub: "Instagram, Facebook, your website" },
+  { place: "product", emoji: "🛍️", title: "Put my product in a scene", sub: "Upload your product, or you, and pick where" },
   { place: "ad", emoji: "🎬", title: "A video ad for my product", sub: "Scenes, voiceover and music, planned for you" },
   { place: "script", emoji: "📜", title: "A video from my script", sub: "Paste your words, any length" },
   { place: "clips", emoji: "✂️", title: "Short clips from a long video", sub: "Podcast, vlog or webinar into Reels and Shorts" },
-  { place: "sizes", emoji: "📣", title: "Resize a post I already have", sub: "Right size for TikTok, Reels, YouTube and more" },
   { place: "brand", emoji: "🎨", title: "Set up my brand", sub: "Name, colours and logo, used in everything" },
 ];
 
@@ -45,6 +46,7 @@ export const START_CARDS: StartCard[] = [
 export const FIRST_TIPS: Partial<Record<Place, string>> = {
   home: "Welcome! Pick what you want to make below, or just type it in the box. Everything shows an estimated price before you spend anything. I'm in the corner if you get stuck.",
   create: "Four steps, top to bottom. Everything already has a good setting, so you can type what you want and press Generate. Not sure what to type? Try \"Give me ideas\".",
+  product: "Upload a photo of your product, or of yourself, then pick a scene. We keep the real thing as close to your photo as we can, and check it before you see it.",
   templates: "Pick a design, fill in a couple of blanks, and it comes out the right size for where you'll post it.",
   gallery: "Everything you make lands here. Open one to download it, or tell me in the chat what to change.",
   film: "Write what happens in each shot. Leave the camera choices on Auto and we pick what suits the shot, or choose your own like a director.",
@@ -179,6 +181,7 @@ const RULES: { test: RegExp; reply: HelpReply }[] = [
   { test: /\b(script|voiceover|narrat)/i, reply: { answer: "Script to Video is your spot. Paste your script, pick a look and a voice, and you'll see every line with its shot and the price before anything is made.", go: "script" } },
   { test: /\b(clip|podcast|long video|webinar|vlog|shorts? from)\b/i, reply: { answer: "Clip My Video turns a long video into short clips. Upload it, pick where they'll be posted, and choose your favourite moments.", go: "clips" } },
   { test: /\b(resize|already have|repost|every app|all the apps|other sizes?)\b/i, reply: { answer: "Post Everywhere takes a post you already have and makes it fit every app's size. Upload it and pick the sizes.", go: "sizes" } },
+  { test: /\b(my (own )?product (photo|picture|image)|photo of my product|put my product|product (in|into|on) (a )?(scene|background)|(put|place) (me|myself) (in|into)|my own (photo|picture|product))\b/i, reply: { answer: "My Product Studio is made for that. Upload a photo of your product, or of yourself, pick a scene or describe one, then choose picture or video.", go: "product" } },
   { test: /\b(ad|advert|commercial|promo|product video)\b/i, reply: { answer: "Full ad is the one. Tell it what you sell and who it's for, and you get a scene-by-scene plan to check before anything is made.", go: "ad" } },
   { test: /\b(brand|logo|colou?rs?|my website)\b/i, reply: { answer: "Set up your Brand kit once and everything uses your name, colours and logo. Quickest way: type your website into Learn my brand.", go: "brand" } },
   { test: /\b(camera|lens|film set|director|shot by shot|character)\b/i, reply: { answer: "Film Set lets you direct it like a film: camera angle, lens and light for each shot, with the same characters every time. Leave anything on Auto if you're not sure.", go: "film" } },

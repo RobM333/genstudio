@@ -15,6 +15,8 @@ assert.equal(offlineAnswer("I want to turn my podcast into reels").go, "clips");
 assert.equal(offlineAnswer("paste my script").go, "script");
 assert.equal(offlineAnswer("make an ad for my candle shop").go, "ad");
 assert.equal(offlineAnswer("resize my post for every app").go, "sizes");
+assert.equal(offlineAnswer("Can I upload a photo of my product and put my product in a scene?").go, "product");
+assert.ok(START_CARDS.some((c) => c.place === "product"));
 assert.match(offlineAnswer("what does 9:16 mean").answer, /Tall 9:16/);
 assert.equal(offlineAnswer("how much does it cost").go, "pricing");
 assert.ok(offlineAnswer("zzz").answer.includes("hello@toastyfly.com"));

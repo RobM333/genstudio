@@ -274,6 +274,16 @@ function Shape({ name, g }: { name: GlassName; g: string }) {
           <path d="M14 10a4.2 4.2 0 0 0-6 0l-3.2 3.2a4.2 4.2 0 0 0 6 6l1.6-1.6" stroke={fill} strokeWidth="2.5" strokeLinecap="round" fill="none" />
         </>
       );
+    case "product":
+      // A shopping bag: My Product Studio.
+      return (
+        <>
+          <path d="M4.6 8h14.8l-1.1 12.2a1.6 1.6 0 0 1-1.6 1.4H7.3a1.6 1.6 0 0 1-1.6-1.4z" fill={fill} />
+          <path d="M8.6 10.5V6.6a3.4 3.4 0 0 1 6.8 0v3.9" stroke={fill} strokeWidth="1.9" strokeLinecap="round" fill="none" />
+          <circle cx="8.6" cy="10.7" r="1" fill={DARK} />
+          <circle cx="15.4" cy="10.7" r="1" fill={DARK} />
+        </>
+      );
     case "box":
       return (
         <>
@@ -437,7 +447,7 @@ export const EMOJI_ICONS: Record<string, GlassName> = {
   "🎙": "talk", "🎤": "talk", "🗣": "speak", "🔊": "sound", "🔇": "mute", "🎵": "music", "♪": "music",
   "💡": "bulb", "🧠": "brain", "🔧": "wrench", "✏": "pencil", "✍": "pencil", "📝": "script", "🗒": "script",
   "🔍": "search", "🔎": "search", "🛡": "shield", "👍": "thumbup", "👎": "thumbdown",
-  "📎": "paperclip", "🔗": "link", "📦": "box", "🏷": "tag", "🙂": "person", "🧸": "mascot",
+  "📎": "paperclip", "🔗": "link", "📦": "box", "🛍": "product", "🏷": "tag", "🙂": "person", "🧸": "mascot",
   "🌐": "globe", "📅": "calendar", "⭐": "star", "⏳": "clock", "⏱": "clock", "🎛": "sliders",
   "🎯": "target", "🔄": "refresh", "✅": "check", "⚠": "warn", "⬆": "upload", "⏺": "dot",
   "💼": "briefcase", "✉": "mail", "🔵": "dot", "🟪": "square", "📱": "phone", "📺": "tv", "🌿": "leaf", "✨": "spark",

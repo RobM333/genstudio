@@ -2,6 +2,8 @@
 // shot's last frame, then the shots are joined and one soundtrack is added.
 // Every step is a short fal job, so nothing hits the hosting time limit.
 
+import { referenceModelFor } from "@/lib/models";
+
 export type StoryShot = {
   prompt: string;
   url?: string; // the finished shot
@@ -68,15 +70,17 @@ export async function planStory(prompt: string, shotSeconds: number, targetSecon
 
 /** Makes the starting picture from the user's reference pictures (not shown on its own). */
 export async function startPicture(story: Story, prompt: string, aspectRatio: string): Promise<string> {
+  // The opening picture decides how the product looks for the whole video, so it uses the faithful model.
+  const modelId = referenceModelFor((story.refs ?? []).map((r) => r.kind)).id;
   const job = await post("/api/generate", {
-    modelId: "fal-ai/nano-banana/edit",
+    modelId,
     prompt: `${prompt}\nThis is the opening frame. Show the moment just before the first action: ${story.shots[0]?.prompt ?? ""}`.slice(0, 1990),
     aspectRatio,
     enhance: true,
     purpose: "keyframe",
     refs: story.refs,
   });
-  return waitFor(job.modelId ?? "fal-ai/nano-banana/edit", job);
+  return waitFor(job.modelId ?? modelId, job);
 }
 
 /**
