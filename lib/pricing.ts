@@ -31,7 +31,7 @@ export const PLANS: Plan[] = [
       { text: "All image and video models" },
       { text: "Saved characters and people" },
       { text: "Creative director" },
-      { text: "Commercial use*" },
+      { text: "Commercial use: ads, shop listings, your website and social posts" },
       { text: "HD downloads" },
     ],
   },

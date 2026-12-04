@@ -4,17 +4,47 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { BRAND_LOGO, BRAND_LOGO_SIZE, BRAND_NAME, LOGO_HAS_NAME, OFFER, TOTAL_SPOTS } from "@/lib/founding";
 import { COPYRIGHT_NOTICE } from "@/lib/appBrand";
+import { GlassIcon, type GlassName } from "@/components/GlassIcon";
 import { dealColumns, makeLink, STUDIO_OPEN, STUDIO_PATH, templateLink, WALL, WALL_FILTERS, wallIn, type WallGroup, type WallItem } from "@/lib/landing";
 import { TEMPLATE_MEDIA } from "@/lib/showcase";
 import { sizeLabel, TEMPLATES } from "@/lib/templates";
 
-// Public landing page: a moving wall of real results first, then a wall to
+// Public landing page: a moving wall of real results first, then My Product
+// Studio (the front door, Rob 2026-12-04) and why it's different, then a wall to
 // scroll through, then templates and the Create page one step further in.
 // Wall videos are silent and play once each time they scroll into view; the
 // viewer plays them once with sound and a Replay button (never on a loop).
 
 const CLAIM = "/founding#claim";
 const START = STUDIO_OPEN ? `${STUDIO_PATH}?view=create` : CLAIM;
+const PRODUCT_START = STUDIO_OPEN ? `${STUDIO_PATH}?view=product` : CLAIM;
+
+/**
+ * What's different, in claims we can stand behind (see lib/remake.ts, lib/finalcheck.ts,
+ * lib/promise.ts). Keep these honest: no "perfect", no "never", no "no wasted credits".
+ */
+const EDGE: { icon: GlassName; title: string; text: string }[] = [
+  {
+    icon: "check",
+    title: "Checked before you see it",
+    text: "Every product picture is compared with your own photo. If something clear is off, like a changed label, we remake it once before it reaches you.",
+  },
+  {
+    icon: "refresh",
+    title: "Not right? The remake is free",
+    text: "Tap thumbs down, say what's wrong, and the remake costs you nothing (within a day, up to a monthly allowance). Jobs that fail are refunded automatically.",
+  },
+  {
+    icon: "tag",
+    title: "Price shown first",
+    text: "Every job shows an estimated price before anything is made. Unused credits roll over for a month.",
+  },
+  {
+    icon: "mascot",
+    title: "Built for beginners",
+    text: "Numbered steps and plain words, no design skills needed. Toasty helps if you get stuck, and you get a direct line to the people who build it.",
+  },
+];
 const HERO_COLUMNS = 5;
 
 export default function Landing({ signIn = false }: { signIn?: boolean }) {
@@ -34,6 +64,7 @@ export default function Landing({ signIn = false }: { signIn?: boolean }) {
           {!(BRAND_LOGO && LOGO_HAS_NAME) && <span>{BRAND_NAME}</span>}
         </Link>
         <nav className="l-nav" aria-label="Page sections">
+          <a href="#product">My Product Studio</a>
           <a href="#examples">Examples</a>
           <a href="#templates">Templates</a>
           <a href="#create">Create</a>
@@ -60,25 +91,72 @@ export default function Landing({ signIn = false }: { signIn?: boolean }) {
         </div>
         <div className="l-scrim" aria-hidden />
         <div className="l-hero-text">
-          <p className="l-kicker">Everything here was made with {BRAND_NAME}</p>
+          <p className="l-kicker">For small shops and online sellers</p>
           <h1>
-            Pictures and video ads that stop the scroll, <em>from one sentence</em>
+            Product photos and ads for what you sell, <em>checked before you see it</em>
           </h1>
           <p className="l-lede">
-            Describe it, drop in your product photo, or start from a template. {BRAND_NAME} picks the right AI model for the
-            job and shows you an estimated price before anything is made.
+            Upload a photo of your product and pick a scene. {BRAND_NAME} checks the result against your photo before you see
+            it, and if it&apos;s still not right, the remake is free. You see an estimated price before anything is made.
           </p>
           <div className="l-hero-actions">
             <Link href={CLAIM} className="generate small">
               Claim a founding spot
             </Link>
-            <a href="#examples" className="l-ghost">
-              See what it makes ↓
+            <a href="#product" className="l-ghost">
+              See how it works ↓
             </a>
           </div>
           <p className="l-fine">
             First {TOTAL_SPOTS} people get {OFFER.freeMonths} month of {OFFER.freePlan} free. No card needed.
           </p>
+        </div>
+      </section>
+
+      <section className="l-section l-product" id="product">
+        <div className="l-head">
+          <div>
+            <h2>My Product Studio</h2>
+            <p className="muted">Your real product, in any scene. Three steps, and you see the price before the last one.</p>
+          </div>
+        </div>
+        <ol className="l-product-steps">
+          <li>
+            <GlassIcon name="upload" size={22} tile />
+            <span>
+              <strong>Upload a photo of your product</strong>
+              A phone photo is fine. Or upload yourself, with your OK.
+            </span>
+          </li>
+          <li>
+            <GlassIcon name="product" size={22} tile />
+            <span>
+              <strong>Pick a scene</strong>
+              A marble kitchen counter, a beach at sunset, a clean studio shot, or describe your own. Or see 4 looks and pick a favourite.
+            </span>
+          </li>
+          <li>
+            <GlassIcon name="download" size={22} tile />
+            <span>
+              <strong>Get a picture or a video</strong>
+              Sized for Instagram, TikTok and Reels, YouTube or your website.
+            </span>
+          </li>
+        </ol>
+        <h3 className="l-edge-head">Why sellers pick {BRAND_NAME}</h3>
+        <div className="l-edge">
+          {EDGE.map((e) => (
+            <div key={e.title} className="l-edge-card">
+              <GlassIcon name={e.icon} size={20} tile />
+              <strong>{e.title}</strong>
+              <p>{e.text}</p>
+            </div>
+          ))}
+        </div>
+        <div className="l-product-cta">
+          <Link href={PRODUCT_START} className="generate small">
+            {STUDIO_OPEN ? "Put my product in a scene" : "Claim a founding spot to start"}
+          </Link>
         </div>
       </section>
 

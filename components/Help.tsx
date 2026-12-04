@@ -4,10 +4,10 @@
 // Toasty on each page, little ⓘ tips for jargon, the phone menu, and Toasty the
 // helper chat in the corner.
 
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { GlassIcon } from "@/components/GlassIcon";
 import SignOutButton from "@/components/account/SignOutButton";
-import { FIRST_TIPS, INFO, START_CARDS, TOOLS, toolFor, type HelpTurn, type Place } from "@/lib/help";
+import { FIRST_TIPS, INFO, MORE_TOOLS, START_CARDS, TOOLS, toolFor, type HelpTurn, type Place } from "@/lib/help";
 
 const TOASTY = "/brand/toasty-face.webp";
 const TIPS_KEY = "toastyfly.tips.v1";
@@ -45,23 +45,33 @@ export function useIsNewcomer(): boolean {
   return fresh;
 }
 
-/** The big "What do you want to make?" cards on Home. */
+/** The big "What do you want to make?" cards on Home. The first one, My Product Studio, is the front door and runs full width. */
 export function StartCards({ onGo }: { onGo: (p: Place) => void }) {
   return (
-    <div className="start-cards" role="list">
-      {START_CARDS.map((c) => (
-        <button key={c.place} role="listitem" className="start-card" onClick={() => onGo(c.place)}>
-          <GlassIcon name={c.place} size={19} tile />
-          <span className="start-text">
-            <strong>{c.title}</strong>
-            <span>{c.sub}</span>
-          </span>
-          <span className="start-arrow" aria-hidden>
-            →
-          </span>
-        </button>
-      ))}
-    </div>
+    <>
+      <div className="start-cards" role="list">
+        {START_CARDS.map((c, i) => (
+          <button key={c.place} role="listitem" className={i === 0 ? "start-card start-hero" : "start-card"} onClick={() => onGo(c.place)}>
+            <GlassIcon name={c.place} size={i === 0 ? 26 : 19} tile />
+            <span className="start-text">
+              <strong>{c.title}</strong>
+              <span>{c.sub}</span>
+            </span>
+            <span className="start-arrow" aria-hidden>
+              →
+            </span>
+          </button>
+        ))}
+      </div>
+      <p className="start-more">
+        <span>More tools:</span>
+        {MORE_TOOLS.map((p) => (
+          <button key={p} className="link" onClick={() => onGo(p)}>
+            {toolFor(p)?.name}
+          </button>
+        ))}
+      </p>
+    </>
   );
 }
 
@@ -164,14 +174,19 @@ export function MobileNav({ current, onGo, onFeedback }: { current: Place; onGo:
               Close
             </button>
           </div>
-          {TOOLS.map((t) => (
-            <button key={t.place} className="mobile-tool" onClick={() => go(t.place)}>
-              <GlassIcon name={t.place} size={20} tile />
-              <span className="start-text">
-                <strong>{t.name}</strong>
-                <span>{t.plain}</span>
-              </span>
-            </button>
+          {[false, true].map((extra) => (
+            <Fragment key={String(extra)}>
+              {extra && <div className="mobile-more-group">More tools</div>}
+              {TOOLS.filter((t) => !!t.more === extra).map((t) => (
+                <button key={t.place} className="mobile-tool" onClick={() => go(t.place)}>
+                  <GlassIcon name={t.place} size={20} tile />
+                  <span className="start-text">
+                    <strong>{t.name}</strong>
+                    <span>{t.plain}</span>
+                  </span>
+                </button>
+              ))}
+            </Fragment>
           ))}
           {onFeedback && (
             <button

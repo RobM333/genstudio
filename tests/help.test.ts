@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { FIRST_TIPS, helpGuide, offlineAnswer, parseHelp, PLACES, shapeName, START_CARDS, TOOLS } from "../lib/help";
+import { FIRST_TIPS, helpGuide, MORE_TOOLS, offlineAnswer, parseHelp, PLACES, shapeName, START_CARDS, TOOLS } from "../lib/help";
 
 // The writer's JSON is read, and a place it doesn't know is dropped
 assert.deepEqual(parseHelp('{"answer":"Use Script to Video.","go":"script"}'), { answer: "Use Script to Video.", go: "script" });
@@ -25,7 +25,13 @@ assert.ok(offlineAnswer("zzz").answer.includes("hello@toastyfly.com"));
 for (const c of START_CARDS) assert.ok(PLACES.includes(c.place));
 for (const t of TOOLS) assert.ok(PLACES.includes(t.place));
 for (const k of Object.keys(FIRST_TIPS)) assert.ok(PLACES.includes(k as never));
-assert.equal(START_CARDS.length, 6);
+assert.equal(START_CARDS.length, 5);
+
+// My Product Studio is the front door: first card, first tool; the extras sit under "More tools" but are still there.
+assert.equal(START_CARDS[0].place, "product");
+assert.equal(TOOLS[0].place, "product");
+assert.deepEqual(MORE_TOOLS, ["film", "script", "clips", "talk"]);
+for (const p of MORE_TOOLS) assert.ok(!START_CARDS.some((c) => c.place === p));
 
 // Shapes get plain names
 assert.equal(shapeName("9:16"), "Tall 9:16");

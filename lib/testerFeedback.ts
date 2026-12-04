@@ -5,6 +5,7 @@
 // No "server-only" here: the form, the Owner page and the tests share it.
 
 export const FEEDBACK_FEATURES = [
+  "My Product Studio",
   "Create",
   "Templates",
   "Film Set",
@@ -34,6 +35,7 @@ const MAX_PAGE = 60;
 
 /** The studio pages, as the feature a tester most likely means when they open Feedback from there. */
 const PAGE_FEATURE: Record<string, FeedbackFeature> = {
+  product: "My Product Studio",
   create: "Create",
   templates: "Templates",
   film: "Film Set",
@@ -47,6 +49,7 @@ const PAGE_FEATURE: Record<string, FeedbackFeature> = {
 
 const PAGE_NAME: Record<string, string> = {
   home: "Home",
+  product: "My Product Studio",
   create: "Create",
   templates: "Templates",
   gallery: "Gallery",
