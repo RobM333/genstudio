@@ -33,7 +33,7 @@ import {
 import { CAPTIONS_MODEL, RESIZE_VIDEO_MODEL, TRANSCRIBE_MODEL, TRIM_MODEL } from "@/lib/models";
 import { post, waitFor } from "./storyRunner";
 import { mediaSeconds } from "./scriptRunner";
-import { GlassIcon } from "./GlassIcon";
+import { GlassIcon, InlineIcon, IconText } from "./GlassIcon";
 import PostPack from "./PostPack";
 
 // "Clip my video" in the studio's menu: the person's own long video becomes
@@ -409,7 +409,7 @@ export default function ClipMyVideo({
     return (
       <div className="guided clips-set" aria-label={CLIPS_NAME}>
         <div className="guided-head">
-          <span className="film-badge">✂️ {CLIPS_NAME}</span>
+          <span className="film-badge"><InlineIcon name="clips" /> {CLIPS_NAME}</span>
           <h1>
             One long video, <em>lots of short clips</em>
           </h1>
@@ -424,7 +424,7 @@ export default function ClipMyVideo({
           </div>
           <input ref={fileRef} type="file" accept={VIDEO_TYPES.join(",")} hidden onChange={(e) => onFile(e.target.files?.[0])} />
           <button className="btn btn-light" onClick={() => fileRef.current?.click()} disabled={!!busy || mode === "locked"}>
-            {file ? "Pick a different video" : "⬆️ Upload your video"}
+            <IconText text={file ? "Pick a different video" : "⬆️ Upload your video"} />
           </button>
           {file && preview && (
             <div className="clips-check">
@@ -483,7 +483,7 @@ export default function ClipMyVideo({
 
         <div className="generate-bar">
           <button className="generate" onClick={find} disabled={!file || !!busy || mode === "locked"}>
-            <span className="generate-label">{busy || "🔎 Find the best moments"}</span>
+            <span className="generate-label"><IconText text={busy || "🔎 Find the best moments"} /></span>
             <span className="generate-cost">{file ? `${price(findCost(fileSecs || 600))}` : "Upload a video first"}</span>
           </button>
         </div>
@@ -547,7 +547,7 @@ export default function ClipMyVideo({
   return (
     <div className="guided clips-set" aria-label={CLIPS_NAME}>
       <div className="guided-head">
-        <span className="film-badge">✂️ {CLIPS_NAME}</span>
+        <span className="film-badge"><InlineIcon name="clips" /> {CLIPS_NAME}</span>
         <h1>
           The best moments, <em>ready to clip</em>
         </h1>
@@ -644,7 +644,7 @@ export default function ClipMyVideo({
                     <strong>{m.title}</strong>
                   </label>
                   <span className="muted small">
-                    {timeLabel(m.start)}–{timeLabel(m.end)} · {Math.round(m.end - m.start)}s{m.score >= 8 ? " · ⭐ top pick" : ""}
+                    {timeLabel(m.start)}–{timeLabel(m.end)} · {Math.round(m.end - m.start)}s{m.score >= 8 ? <IconText text=" · ⭐ top pick" /> : ""}
                   </span>
                 </div>
                 {m.why && <p className="muted small clip-why">{m.why}</p>}
@@ -711,7 +711,7 @@ export default function ClipMyVideo({
       )}
       <div className="generate-bar">
         <button className="generate" onClick={() => make(toMake.map((m) => m.id))} disabled={!toMake.length || mode === "locked"}>
-          <span className="generate-label">{making ? "Making your clips…" : toMake.length ? `✂️ Make ${toMake.length} clip${toMake.length === 1 ? "" : "s"}` : picked.length ? "✓ Your clips are made" : "Tick the moments you want"}</span>
+          <span className="generate-label"><IconText text={making ? "Making your clips…" : toMake.length ? `✂️ Make ${toMake.length} clip${toMake.length === 1 ? "" : "s"}` : picked.length ? "✓ Your clips are made" : "Tick the moments you want"} /></span>
           <span className="generate-cost">{toMake.length ? `${price(clipsCost(toMake, job.captions, { look: needsLook(job.fit, jobFormat, job.srcW ?? 0, job.srcH ?? 0) && !job.decided, resize: jobFormat !== "original" }))} total · about ${clipMinutes(toMake.length)} min` : ""}</span>
         </button>
       </div>
@@ -765,7 +765,7 @@ function KeepOpen({ what, left }: { what: string; left: number }) {
   const mins = Math.round(left / 60);
   return (
     <p className="clips-keep small">
-      ⏳ <strong>{what}</strong>
+      <InlineIcon name="clock" /> <strong>{what}</strong>
       {left > 0 ? ` · about ${mins >= 1 ? `${mins} min` : "under a minute"} left` : ""}. This takes a few minutes. Please keep this page open (you can use other tabs). If it&apos;s closed or refreshed, the work pauses, and you can carry on from where it stopped.
     </p>
   );

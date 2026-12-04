@@ -6,7 +6,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { PLAN_NAMES, signOut, type Me } from "./Account";
-import { GlassIcon } from "../GlassIcon";
+import { GlassIcon, InlineIcon } from "../GlassIcon";
 import { clearDevice, SYNCED } from "./sync";
 import { BRAND_NAME } from "@/lib/founding";
 import { MONTHLY_CAP } from "@/lib/promise";
@@ -133,7 +133,7 @@ export default function AccountPage() {
           Automatic refunds and free remakes used this month: {me.promiseUsed} of {MONTHLY_CAP}.
         </p>
         <p className="muted small">
-          Free remakes left this month: about {Math.floor(me.remakeLeft ?? 0)} credits&apos; worth. When a picture or video isn&apos;t what you asked for, tap 👎 within a day
+          Free remakes left this month: about {Math.floor(me.remakeLeft ?? 0)} credits&apos; worth. When a picture or video isn&apos;t what you asked for, tap <InlineIcon name="thumbdown" /> within a day
           and tell us what&apos;s off. Its remake is free, once per result.
         </p>
         <p className="muted small">Unused credits roll over to the next month, up to one month&apos;s worth.</p>

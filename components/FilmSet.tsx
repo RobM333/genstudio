@@ -28,6 +28,7 @@ import type { Character } from "@/lib/characters";
 import type { Brand } from "./BrandKit";
 import Characters from "./Characters";
 import type { FilmCast, FilmJob } from "./filmRunner";
+import { InlineIcon, IconText } from "./GlassIcon";
 
 // Film Set: direct a picture or a short scene shot by shot, with the same
 // characters in every shot.
@@ -139,7 +140,7 @@ export default function FilmSet({
   return (
     <div className="guided film-set" aria-label={FILM_NAME}>
       <div className="guided-head">
-        <span className="film-badge">🎬 {FILM_NAME}</span>
+        <span className="film-badge"><InlineIcon name="ad" /> {FILM_NAME}</span>
         <h1>
           Direct it <em>like a film</em>
         </h1>
@@ -148,11 +149,11 @@ export default function FilmSet({
 
       <div className="film-switch" role="tablist" aria-label="What are you directing?">
         <button role="tab" aria-selected={d.still} className={d.still ? "film-switch-btn active" : "film-switch-btn"} onClick={() => set({ still: true })}>
-          <strong>🖼️ One frame</strong>
+          <strong><InlineIcon name="image" /> One frame</strong>
           <span>A single picture, like a still from a film</span>
         </button>
         <button role="tab" aria-selected={!d.still} className={!d.still ? "film-switch-btn active" : "film-switch-btn"} onClick={() => set({ still: false })}>
-          <strong>🎞️ A scene</strong>
+          <strong><InlineIcon name="film" /> A scene</strong>
           <span>A short video made of shots, with moving cameras</span>
         </button>
       </div>
@@ -344,7 +345,7 @@ export default function FilmSet({
 
       <div className="generate-bar">
         <button className="generate" onClick={go} disabled={mode === "locked"}>
-          <span className="generate-label">{d.still ? "🎬 Make the frame" : `🎬 Film ${shots.length} shot${shots.length === 1 ? "" : "s"}`}</span>
+          <span className="generate-label"><IconText text={d.still ? "🎬 Make the frame" : `🎬 Film ${shots.length} shot${shots.length === 1 ? "" : "s"}`} /></span>
           <span className="generate-cost">{price}</span>
         </button>
       </div>
@@ -409,7 +410,7 @@ export function FilmIcon({ group, choice }: { group: string; choice: Choice & { 
   let body: React.ReactNode = null;
 
   if (id === "auto") {
-    body = <path d="M28 9 L30.5 17.5 L39 20 L30.5 22.5 L28 31 L25.5 22.5 L17 20 L25.5 17.5 Z" fill="var(--iris)" />;
+    body = <path d="M28 9 L30.5 17.5 L39 20 L30.5 22.5 L28 31 L25.5 22.5 L17 20 L25.5 17.5 Z" fill="#dfe3ee" style={{ filter: "drop-shadow(0 0 3px rgba(225,232,255,0.5))" }} />;
   } else if (group === "light" && choice.colors) {
     body = (
       <>

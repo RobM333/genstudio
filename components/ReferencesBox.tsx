@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { AppMode } from "@/lib/config";
+import { InlineIcon, IconText, stripEmoji } from "./GlassIcon";
 
 // Lets people add their own pictures (product, logo, a person who agreed) so
 // ads show the real thing instead of a made-up look-alike. Each upload is
@@ -151,7 +152,7 @@ export default function ReferencesBox({
   if (!open) {
     return (
       <button className="refs-open" onClick={() => setOpen(true)}>
-        📎 Add a reference photo
+        <InlineIcon name="paperclip" /> Add a reference photo
         <span className="muted small"> (your product, logo, a person or a style) to guide the result</span>
       </button>
     );
@@ -160,7 +161,7 @@ export default function ReferencesBox({
   return (
     <div className="refs-box" ref={boxRef}>
       <div className="refs-head">
-        <strong>{library ? "🖼️ Your pictures" : "📎 Your references"}</strong>
+        <strong><IconText text={library ? "🖼️ Your pictures" : "📎 Your references"} /></strong>
         <span className="muted small">
           {library
             ? ` Up to ${max}. Name people (for example "Mia") so you can find them again. Pick them in any project with one click.`
@@ -181,12 +182,12 @@ export default function ReferencesBox({
                   className="ref-name"
                   aria-label="Name"
                   maxLength={40}
-                  placeholder={KINDS.find((k) => k.kind === r.kind)?.label ?? r.kind}
+                  placeholder={stripEmoji(KINDS.find((k) => k.kind === r.kind)?.label ?? r.kind)}
                   value={r.name ?? ""}
                   onChange={(e) => onChange(refs.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))}
                 />
               ) : (
-                <figcaption>{r.kind === "person" && r.name ? `🙂 ${r.name}` : KINDS.find((k) => k.kind === r.kind)?.label ?? r.kind}</figcaption>
+                <figcaption><IconText text={r.kind === "person" && r.name ? `🙂 ${r.name}` : KINDS.find((k) => k.kind === r.kind)?.label ?? r.kind} /></figcaption>
               )}
               {onSave && !kit?.some((k) => k.url === r.url) && (
                 <button className="ref-save" title="Save to your brand kit, to reuse in any project" onClick={() => onSave(r)}>
@@ -228,7 +229,7 @@ export default function ReferencesBox({
               <button key={k.url} className="ref-thumb ref-pick" title="Use in this project" onClick={() => onChange([...refs, k].slice(0, max))}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={k.url} alt={`${k.kind} from your brand kit`} />
-                <span className="ref-pick-label">＋ {k.name || KINDS.find((x) => x.kind === k.kind)?.label}</span>
+                <span className="ref-pick-label">＋ <IconText text={k.name || KINDS.find((x) => x.kind === k.kind)?.label} /></span>
               </button>
             ))}
           </div>
@@ -240,7 +241,7 @@ export default function ReferencesBox({
           <div className="pills refs-kinds">
             {KINDS.map((k) => (
               <button key={k.kind} className={k.kind === kind ? "pill active" : "pill"} onClick={() => setKind(k.kind)}>
-                {k.label}
+                <IconText text={k.label} />
               </button>
             ))}
           </div>

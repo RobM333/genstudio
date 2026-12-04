@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { MIN_PEOPLE, MIN_REPORTS, PROBLEMS, type LearnSummary, type RuleView } from "@/lib/learn";
 import { getModel } from "@/lib/models";
+import { IconText } from "./GlassIcon";
 
 // The owner's page for "learn from every fix". Shows what keeps going wrong,
 // the ready-made rules that enough people's fixes point to, and an on/off
@@ -236,7 +237,7 @@ function Stat({ n, label }: { n: number; label: string }) {
   return (
     <div className="learn-stat">
       <strong>{n}</strong>
-      <span className="muted small">{label}</span>
+      <span className="muted small"><IconText text={label} /></span>
     </div>
   );
 }

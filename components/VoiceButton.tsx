@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { IconText } from "./GlassIcon";
 
 // A microphone button: people say their idea and the words are typed into the
 // box for them. Uses the browser's own speech-to-text, so it costs nothing.
@@ -86,7 +87,7 @@ export default function VoiceButton({ onText, onError }: { onText: (spoken: stri
       aria-pressed={listening}
       title={listening ? "Stop listening" : "Say your idea instead of typing it"}
     >
-      <span aria-hidden>{listening ? "⏺" : "🎤"}</span> {listening ? "Listening… tap to stop" : "Speak"}
+      <span aria-hidden><IconText text={listening ? "⏺" : "🎤"} /></span> {listening ? "Listening… tap to stop" : "Speak"}
     </button>
   );
 }
