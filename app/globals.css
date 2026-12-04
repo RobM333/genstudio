@@ -2313,7 +2313,7 @@ input:where([type="range"]) { accent-color: #c9cfdd; }
 
 /* My Product Studio: 4 looks, choose your favourite */
 .ps-looks-note { margin: 6px 0 0; }
-.looks-picker { margin: 12px auto 4px; max-width: 760px; padding: 12px 14px; border-radius: var(--radius-sm); border: 1px solid var(--line-strong); background: var(--panel); }
+.looks-picker { margin: 0 auto 14px; max-width: 760px; padding: 12px 14px; border-radius: var(--radius-sm); border: 1px solid var(--line-strong); background: var(--panel); }
 .looks-head { margin-bottom: 10px; }
 .looks-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 12px; }
 .look { display: flex; flex-direction: column; gap: 4px; padding: 4px; border-radius: 12px; border: 1px solid var(--line); background: transparent; color: var(--text); cursor: pointer; }

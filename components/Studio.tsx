@@ -4397,7 +4397,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
     <div className="looks-picker">
       <div className="looks-head">
         <strong>Choose your favourite</strong>
-        <span className="muted small"> {lookItems.length} looks of your scene. Tap one to see it big.</span>
+        <span className="muted small"> {lookItems.every((it) => it.status !== "pending") ? "Tap the one you like, then press Make it." : "Your 4 looks are on their way. Tap one to see it bigger."}</span>
       </div>
       <div className="looks-row" role="list">
         {lookItems.map((it) => (
@@ -4409,16 +4409,17 @@ export default function Studio({ mode }: { mode: AppMode }) {
       </div>
       {bigPlan && !madeBig && (
         <button className="generate looks-go" onClick={() => doHd(selected)}>
-          <span className="generate-label">Make this one big</span>
+          <span className="generate-label">Make it</span>
           <span className="generate-cost">{mode === "demo" ? "Free" : `est. ${formatCost(bigPlan.cost)}`}</span>
         </button>
       )}
-      {madeBig && <p className="muted small">Made big. It&apos;s the newest picture in your history.</p>}
+      {madeBig && <p className="muted small">Done. Your finished picture is the newest one in your history.</p>}
     </div>
   );
 
   const stage = selected ? (
     <div className="canvas-wrap">
+      {looksPicker}
       <div
         className={`canvas canvas-${selected.aspectRatio.replace(":", "x")}${selSize ? " canvas-sized" : ""}`}
         style={selSize ? ({ aspectRatio: `${selSize.w} / ${selSize.h}`, "--ar": selSize.w / selSize.h } as React.CSSProperties) : undefined}
@@ -4432,7 +4433,6 @@ export default function Studio({ mode }: { mode: AppMode }) {
         )}
         {selected.status === "done" && selected.url && <Media item={selected} />}
       </div>
-      {looksPicker}
       {filmstrip}
 
       <div className="details">

@@ -172,7 +172,7 @@ export default function ProductStudio({
                   Just one picture
                 </button>
               </div>
-              {looks && <p className="muted small ps-looks-note">{LOOK_STYLES.map((l) => l.label).join(", ")}. Tap the one you like best and we make it bigger and sharper.</p>}
+              {looks && <p className="muted small ps-looks-note">{LOOK_STYLES.map((l) => l.label).join(", ")}. Pick your favourite, then press Make it.</p>}
             </>
           )}
           <div className="sub-label">Size</div>
@@ -198,7 +198,7 @@ export default function ProductStudio({
           <p className="hint">
             {output === "ad"
               ? "Opens Full ad with your photo added. You see the plan and an estimated price before anything is made."
-              : `${fourLooks ? "The price includes making your favourite bigger. " : ""}We keep your ${noun} as close to your photo as we can${subject === "product" ? ", and our final check compares the result with your photo before you see it" : ""}. Small print on labels can still come out soft.`}{" "}
+              : `${fourLooks ? "Price includes your finished favourite. " : ""}We keep your ${noun} as close to your photo as we can${subject === "product" ? " and check it before you see it" : ""}. Very small print can come out soft.`}{" "}
             {output !== "ad" && (mode === "demo" ? `Free in demo mode (live estimate ${formatCost(cost)}).` : COST_NOTE)}
           </p>
           {!hasSubject && <p className="muted small">Add your {subject === "product" ? "product photo" : "photo"} in step 1 to start.</p>}
