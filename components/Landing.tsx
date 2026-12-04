@@ -43,8 +43,8 @@ const EDGE: { icon: GlassName; title: string; text: string }[] = [
   },
   {
     icon: "mascot",
-    title: "Built for beginners",
-    text: "Numbered steps and plain words, no design skills needed. Toasty helps if you get stuck, and you get a direct line to the people who build it.",
+    title: "Built for people serious about content",
+    text: "Studio-level results without the studio. Clear steps, plain words, no design degree required. Toasty has your back, and you get a direct line to the people who build it.",
   },
 ];
 /** The other tools, introduced after the key features and My Product Studio (Rob, 2026-12-04). */
