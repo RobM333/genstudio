@@ -6,6 +6,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { PLAN_NAMES, signOut, type Me } from "./Account";
+import { GlassIcon } from "../GlassIcon";
 import { clearDevice, SYNCED } from "./sync";
 import { BRAND_NAME } from "@/lib/founding";
 import { MONTHLY_CAP } from "@/lib/promise";
@@ -99,8 +100,8 @@ export default function AccountPage() {
         <Link href="/studio" className="btn">
           ← Back to the studio
         </Link>
-        <button className="btn" onClick={() => signOut()}>
-          Sign out
+        <button className="btn btn-signout" onClick={() => signOut()}>
+          <GlassIcon name="signout" size={16} /> Sign out
         </button>
       </header>
 

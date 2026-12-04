@@ -1931,3 +1931,7 @@ select.text-input { appearance: auto; }
 @media (max-width: 700px) { .fair-cards, .fair-detail { grid-template-columns: 1fr; } }
 .rate-row { flex-wrap: wrap; }
 .rate-hint { color: var(--muted, #9aa); font-size: 0.85em; }
+
+/* Sign out (2026-12-04) */
+.signout-item:disabled, .signout-tool:disabled { opacity: 0.6; cursor: default; }
+.btn-signout { display: inline-flex; align-items: center; gap: 8px; }
