@@ -2443,3 +2443,14 @@ input:where([type="range"]) { accent-color: #c9cfdd; }
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
 }
+
+/* Hero wall feels alive (Rob, 2026-12-04): each picture slowly drifts and zooms like a camera move */
+.l-drift-frame { overflow: hidden; padding: 0; }
+.l-drift { display: block; width: 100%; height: auto; transform-origin: 50% 50%; will-change: transform; }
+.l-drift-0 { animation: l-drift-a 14s ease-in-out infinite alternate; }
+.l-drift-1 { animation: l-drift-b 17s ease-in-out infinite alternate; }
+.l-drift-2 { animation: l-drift-c 12s ease-in-out infinite alternate; }
+@keyframes l-drift-a { from { transform: scale(1.04) translate(-1.5%, 0); } to { transform: scale(1.14) translate(1.5%, -1.5%); } }
+@keyframes l-drift-b { from { transform: scale(1.12) translate(1.5%, 1%); } to { transform: scale(1.03) translate(-1%, -1%); } }
+@keyframes l-drift-c { from { transform: scale(1.03) translate(0, 1.5%); } to { transform: scale(1.12) translate(0, -1.5%); } }
+@media (prefers-reduced-motion: reduce) { .l-drift { animation: none; } }

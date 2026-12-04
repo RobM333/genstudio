@@ -12,8 +12,9 @@ import { sizeLabel, TEMPLATES } from "@/lib/templates";
 // Public landing page: a moving wall of real results first, then My Product
 // Studio (the front door, Rob 2026-12-04) and why it's different, then a wall to
 // scroll through, then templates and the Create page one step further in.
-// Wall videos are silent and play once each time they scroll into view; the
-// viewer plays them once with sound and a Replay button (never on a loop).
+// Wall videos are silent and play once each time they scroll into view (the
+// wall behind the headline loops them quietly and slowly moves its pictures);
+// the viewer plays them once with sound and a Replay button (never on a loop).
 
 const CLAIM = "/founding#claim";
 const START = STUDIO_OPEN ? `${STUDIO_PATH}?view=create` : CLAIM;
@@ -84,7 +85,7 @@ export default function Landing({ signIn = false }: { signIn?: boolean }) {
           {columns.map((col, c) => (
             <div className={`l-col l-col-${c}`} key={c} style={{ animationDuration: `${70 + ((c * 17) % 40)}s` }}>
               {[...col, ...col].map((item, i) => (
-                <WallMedia key={`${item.src}-${i}`} item={item} eager={i < 3} className="l-wall-tile" />
+                <WallMedia key={`${item.src}-${i}`} item={item} eager={i < 3} className="l-wall-tile" alive drift={(c + i) % 3} />
               ))}
             </div>
           ))}
@@ -308,8 +309,13 @@ function FoundingButton() {
   );
 }
 
-/** A picture, or a silent video that plays once each time it scrolls into view. */
-function WallMedia({ item, className, eager }: { item: WallItem; className?: string; eager?: boolean }) {
+/**
+ * A picture, or a silent video that plays once each time it scrolls into view.
+ * `alive` is for the moving wall behind the headline (Rob, 2026-12-04: the site
+ * should feel alive): videos there loop silently, and pictures slowly drift and
+ * zoom like a camera move. `drift` picks one of three moves so tiles differ.
+ */
+function WallMedia({ item, className, eager, alive, drift = 0 }: { item: WallItem; className?: string; eager?: boolean; alive?: boolean; drift?: number }) {
   const ref = useRef<HTMLVideoElement>(null);
 
   useEffect(() => {
@@ -320,6 +326,7 @@ function WallMedia({ item, className, eager }: { item: WallItem; className?: str
       ([entry]) => {
         if (entry.isIntersecting) {
           if (v.ended) v.currentTime = 0;
+          v.loop = !!alive;
           v.play().catch(() => {});
         } else {
           v.pause();
@@ -332,7 +339,15 @@ function WallMedia({ item, className, eager }: { item: WallItem; className?: str
   }, []);
 
   if (item.kind === "video") {
-    return <video ref={ref} className={className} src={item.src} muted playsInline preload="metadata" />;
+    return <video ref={ref} className={className} src={item.src} muted playsInline preload="metadata" loop={alive} />;
+  }
+  if (alive) {
+    return (
+      <span className={`${className ?? ""} l-drift-frame`}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img className={`l-drift l-drift-${drift}`} src={item.src} alt={item.what} loading={eager ? "eager" : "lazy"} decoding="async" />
+      </span>
+    );
   }
   // eslint-disable-next-line @next/next/no-img-element
   return <img className={className} src={item.src} alt={item.what} loading={eager ? "eager" : "lazy"} decoding="async" />;
