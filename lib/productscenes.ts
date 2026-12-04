@@ -60,3 +60,25 @@ export function productPrompt(subject: Subject, where: string, output: ProductOu
 export function sceneById(id: string | null): ProductScene | undefined {
   return PRODUCT_SCENES.find((s) => s.id === id);
 }
+
+/**
+ * "4 looks, choose your favourite" (Rob, 2026-12-04): the same scene in four
+ * lighting styles, all made from the person's photo with the faithful model, so
+ * the one they pick is the one they get, then made bigger and sharper.
+ */
+export const LOOK_STYLES: { id: string; label: string; words: string }[] = [
+  { id: "daylight", label: "Soft daylight", words: "Soft natural daylight, bright and fresh." },
+  { id: "golden", label: "Golden hour", words: "Warm golden-hour sunlight with long soft shadows." },
+  { id: "dramatic", label: "Dramatic", words: "Dramatic low-key light, deep shadows and one spotlight on the subject, moody and premium." },
+  { id: "minimal", label: "Clean and minimal", words: "Clean minimal composition, calm muted colours and plenty of empty space around the subject." },
+];
+
+export function lookPrompt(base: string, styleId: string): string {
+  const st = LOOK_STYLES.find((x) => x.id === styleId);
+  return st ? `${base} ${st.words}` : base;
+}
+
+/** What 4 looks cost: four pictures (each checked), then the chosen one made bigger. */
+export function looksCost(onePicture: number, enlarge: number): number {
+  return LOOK_STYLES.length * onePicture + enlarge;
+}

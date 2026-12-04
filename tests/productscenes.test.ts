@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { PRODUCT_SCENES, PRODUCT_SIZES, productPrompt, scenesFor } from "../lib/productscenes";
+import { LOOK_STYLES, lookPrompt, looksCost, PRODUCT_SCENES, PRODUCT_SIZES, productPrompt, scenesFor } from "../lib/productscenes";
 import { getModel, PRODUCT_IMAGE_MODEL, REFERENCE_IMAGE_MODEL, referenceModelFor, estimateCost } from "../lib/models";
 import { backupsFor, BACKUPS } from "../lib/backups";
 import { checkPrompt } from "../lib/safety";
@@ -40,5 +40,15 @@ assert.match(productPrompt("person", "on a beach."), /^Photo of the person on a 
 assert.equal(productPrompt("product", "  "), "");
 // No coloured words promising perfection (Rob: don't over-promise)
 assert.ok(!/exact|perfect|guarantee/i.test(PRODUCT_SCENES.map((s) => s.where).join(" ")));
+
+// 4 looks: four different styles, each a safe prompt; the price is four pictures plus making one bigger
+assert.equal(LOOK_STYLES.length, 4);
+assert.equal(new Set(LOOK_STYLES.map((l) => l.words)).size, 4);
+for (const l of LOOK_STYLES) assert.ok(checkPrompt(lookPrompt(productPrompt("product", "on wet rocks"), l.id)).ok);
+assert.match(lookPrompt("Base.", "golden"), /^Base\. Warm golden-hour/);
+assert.equal(lookPrompt("Base.", "nope"), "Base.");
+assert.ok(Math.abs(looksCost(0.09, 0.01) - 0.37) < 1e-9);
+// Rob's rule: never the word "draft"
+assert.ok(!/draft/i.test(JSON.stringify(LOOK_STYLES) + JSON.stringify(PRODUCT_SCENES)));
 
 console.log("product scenes tests passed");

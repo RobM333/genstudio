@@ -3,7 +3,7 @@
 import { useState } from "react";
 import type { AppMode } from "@/lib/config";
 import { formatCost, COST_NOTE, type AspectRatio } from "@/lib/models";
-import { PRODUCT_SIZES, productPrompt, scenesFor, sceneById, type ProductOutput, type Subject } from "@/lib/productscenes";
+import { LOOK_STYLES, PRODUCT_SIZES, productPrompt, scenesFor, sceneById, type ProductOutput, type Subject } from "@/lib/productscenes";
 import type { Template } from "@/lib/templates";
 import { GlassIcon, IconText, InlineIcon } from "./GlassIcon";
 import ReferencesBox, { type RefItem } from "./ReferencesBox";
@@ -12,7 +12,7 @@ import ReferencesBox, { type RefItem } from "./ReferencesBox";
 // product (or yourself, with consent), pick a scene or describe one, then
 // choose a picture, a short video or a full ad. Nothing is spent until Generate.
 
-export type ProductJob = { subject: Subject; output: ProductOutput; prompt: string; aspectRatio: AspectRatio; sceneName: string };
+export type ProductJob = { subject: Subject; output: ProductOutput; prompt: string; aspectRatio: AspectRatio; sceneName: string; looks: boolean };
 
 export default function ProductStudio({
   mode,
@@ -31,7 +31,7 @@ export default function ProductStudio({
   kit?: RefItem[];
   onSave?: (r: RefItem) => void;
   /** Estimated cost in USD of a picture and a short video with these pictures. */
-  costs: { image: number; video: number };
+  costs: { image: number; looks: number; video: number };
   /** Product templates from the Templates page, offered as more scenes. */
   templates: Template[];
   onTemplate: (t: Template) => void;
@@ -42,6 +42,7 @@ export default function ProductStudio({
   const [sceneId, setSceneId] = useState<string | null>("waterfall");
   const [own, setOwn] = useState("");
   const [output, setOutput] = useState<ProductOutput>("image");
+  const [looks, setLooks] = useState(true);
   const [aspectRatio, setAspectRatio] = useState<AspectRatio>("1:1");
   const [error, setError] = useState<string | null>(null);
 
@@ -50,14 +51,15 @@ export default function ProductStudio({
   const where = own.trim() || (scene && scenes.includes(scene) ? scene.where : "");
   const hasSubject = refs.some((r) => r.kind === subject);
   const ready = hasSubject && Boolean(where);
-  const cost = output === "video" ? costs.video : costs.image;
+  const fourLooks = output === "image" && looks;
+  const cost = output === "video" ? costs.video : fourLooks ? costs.looks : costs.image;
   const noun = subject === "product" ? "product" : "photo";
 
   function make() {
     setError(null);
     if (!hasSubject) return setError(subject === "product" ? "Add your product photo in step 1 first." : "Add the photo in step 1 first.");
     if (!where) return setError("Pick a scene, or describe your own.");
-    const err = onMake({ subject, output, prompt: productPrompt(subject, where, output), aspectRatio, sceneName: own.trim() ? "your own scene" : (scene?.name ?? "") });
+    const err = onMake({ subject, output, prompt: productPrompt(subject, where, output), aspectRatio, sceneName: own.trim() ? "your own scene" : (scene?.name ?? ""), looks: fourLooks });
     if (err) setError(err);
   }
 
@@ -159,6 +161,20 @@ export default function ProductStudio({
               <InlineIcon name="ad" /> Full ad with voice
             </button>
           </div>
+          {output === "image" && (
+            <>
+              <div className="sub-label">How many</div>
+              <div className="pills" role="group" aria-label="How many pictures">
+                <button className={looks ? "pill active" : "pill"} onClick={() => setLooks(true)}>
+                  <InlineIcon name="templates" /> 4 looks, choose your favourite
+                </button>
+                <button className={!looks ? "pill active" : "pill"} onClick={() => setLooks(false)}>
+                  Just one picture
+                </button>
+              </div>
+              {looks && <p className="muted small ps-looks-note">{LOOK_STYLES.map((l) => l.label).join(", ")}. Tap the one you like best and we make it bigger and sharper.</p>}
+            </>
+          )}
           <div className="sub-label">Size</div>
           <div className="pills" role="group" aria-label="Size">
             {PRODUCT_SIZES.map((s) => (
@@ -175,14 +191,14 @@ export default function ProductStudio({
             <h2>Make it</h2>
           </div>
           <button className="generate" onClick={make} disabled={mode === "locked" || !ready}>
-            <span className="generate-label">{output === "ad" ? "Plan my ad" : output === "video" ? "Generate video" : "Generate picture"}</span>
+            <span className="generate-label">{output === "ad" ? "Plan my ad" : output === "video" ? "Generate video" : fourLooks ? "Make 4 looks" : "Generate picture"}</span>
             <span className="generate-cost">{output === "ad" ? "See the price first" : mode === "demo" ? "Free" : `est. ${formatCost(cost)}`}</span>
           </button>
           {error && <p className="error small">{error}</p>}
           <p className="hint">
             {output === "ad"
               ? "Opens Full ad with your photo added. You see the plan and an estimated price before anything is made."
-              : `We keep your ${noun} as close to your photo as we can${subject === "product" ? ", and our final check compares the result with your photo before you see it" : ""}. Small print on labels can still come out soft.`}{" "}
+              : `${fourLooks ? "The price includes making your favourite bigger. " : ""}We keep your ${noun} as close to your photo as we can${subject === "product" ? ", and our final check compares the result with your photo before you see it" : ""}. Small print on labels can still come out soft.`}{" "}
             {output !== "ad" && (mode === "demo" ? `Free in demo mode (live estimate ${formatCost(cost)}).` : COST_NOTE)}
           </p>
           {!hasSubject && <p className="muted small">Add your {subject === "product" ? "product photo" : "photo"} in step 1 to start.</p>}

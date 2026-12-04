@@ -18,6 +18,7 @@ import Link from "next/link";
 import { progressView, type Phase } from "@/lib/progress";
 import ReferencesBox, { finishReference, loadRefs, saveRefs, type RefItem } from "./ReferencesBox";
 import ProductStudio, { type ProductJob } from "./ProductStudio";
+import { LOOK_STYLES, lookPrompt, looksCost } from "@/lib/productscenes";
 import { loadEleven, type ElevenConnection } from "./elevenConnect";
 import { OwnVoiceOptions } from "./VoiceOptions";
 import { isOwnVoice } from "@/lib/elevenlabs";
@@ -124,6 +125,7 @@ type Item = {
   rated?: "up" | "down"; // the person's thumbs up or down
   turnedDownOf?: string; // this is the free remake of a result the person turned down (👎)
   remakeUsed?: boolean; // this result was turned down and already had its free remake
+  looks?: { group: string; style: string }; // My Product Studio: one of 4 looks to choose from
 };
 
 /** Something the chat offers to do, always shown with its price first. */
@@ -198,6 +200,11 @@ function storyCost(videoModelId: string, shots: number, sound: boolean, withRefs
   );
 }
 
+/** Where a look sits in the 4 looks row, so they always show in the same order. */
+function lookOrder(it: { looks?: { style: string } }): number {
+  return LOOK_STYLES.findIndex((l) => l.label === it.looks?.style);
+}
+
 /** My Product Studio's short video: a 5 second shot that starts from the checked picture. */
 const PRODUCT_VIDEO_MODEL_ID = "fal-ai/kling-video/v2.5-turbo/pro/text-to-video";
 
@@ -227,6 +234,7 @@ type JobSpec = {
   refs?: RefItem[];
   scale?: number;
   hasAudio?: boolean; // the source already has sound (Sharpen to HD keeps it)
+  looks?: { group: string; style: string };
 };
 
 const AUTO = "auto";
@@ -2278,6 +2286,24 @@ export default function Studio({ mode }: { mode: AppMode }) {
     const templateName = "My Product Studio";
     if (job.output === "video") {
       startStory(job.prompt, [job.prompt], 1, { refs, templateName, aspectRatio: job.aspectRatio, sound: true, videoModelId: PRODUCT_VIDEO_MODEL_ID });
+      return null;
+    }
+    if (job.looks) {
+      // 4 looks: the same scene in four styles, each checked against the photo. The last one opens first.
+      const group = crypto.randomUUID();
+      LOOK_STYLES.forEach((st) =>
+        runJob({
+          kind: "image",
+          modelId: referenceModelFor(refs.map((r) => r.kind)).id,
+          refs,
+          prompt: lookPrompt(job.prompt, st.id),
+          aspectRatio: job.aspectRatio,
+          enhance: true,
+          autoReason: `one of 4 looks: ${st.label.toLowerCase()}`,
+          templateName,
+          looks: { group, style: st.label },
+        }),
+      );
       return null;
     }
     runJob({
@@ -4363,6 +4389,34 @@ export default function Studio({ mode }: { mode: AppMode }) {
     </button>
   );
 
+  // My Product Studio's 4 looks: tap your favourite, then make it bigger and sharper.
+  const lookItems = selected?.looks ? items.filter((it) => it.looks?.group === selected.looks!.group).sort((a, b) => lookOrder(a) - lookOrder(b)) : [];
+  const bigPlan = selected?.looks ? hdPlan(selected) : null;
+  const madeBig = selected?.looks ? items.some((it) => it.parentId === selected.id && it.modelId === HD_IMAGE_MODEL.id) : false;
+  const looksPicker = selected?.looks && lookItems.length > 1 && (
+    <div className="looks-picker">
+      <div className="looks-head">
+        <strong>Choose your favourite</strong>
+        <span className="muted small"> {lookItems.length} looks of your scene. Tap one to see it big.</span>
+      </div>
+      <div className="looks-row" role="list">
+        {lookItems.map((it) => (
+          <button key={it.id} role="listitem" className={it.id === selected.id ? "look active" : "look"} onClick={() => setSelectedId(it.id)} title={it.looks!.style}>
+            <span className="look-pic">{it.status === "done" && it.url ? <Media item={it} thumb /> : <span className="film-state">{it.status === "failed" ? "!" : <span className="spinner small" />}</span>}</span>
+            <span className="look-name">{it.looks!.style}</span>
+          </button>
+        ))}
+      </div>
+      {bigPlan && !madeBig && (
+        <button className="generate looks-go" onClick={() => doHd(selected)}>
+          <span className="generate-label">Make this one big</span>
+          <span className="generate-cost">{mode === "demo" ? "Free" : `est. ${formatCost(bigPlan.cost)}`}</span>
+        </button>
+      )}
+      {madeBig && <p className="muted small">Made big. It&apos;s the newest picture in your history.</p>}
+    </div>
+  );
+
   const stage = selected ? (
     <div className="canvas-wrap">
       <div
@@ -4378,6 +4432,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
         )}
         {selected.status === "done" && selected.url && <Media item={selected} />}
       </div>
+      {looksPicker}
       {filmstrip}
 
       <div className="details">
@@ -5000,7 +5055,10 @@ export default function Studio({ mode }: { mode: AppMode }) {
             onRefs={setRefs}
             kit={kitPics}
             onSave={saveToKit}
-            costs={{ image: refPictureCost(refs.some((r) => r.kind === "product" || r.kind === "person") ? refs : [{ kind: "product" }]), video: storyCost(PRODUCT_VIDEO_MODEL_ID, 1, true, true) }}
+            costs={{
+              image: refPictureCost(refs.some((r) => r.kind === "product" || r.kind === "person") ? refs : [{ kind: "product" }]),
+              looks: looksCost(refPictureCost(refs.some((r) => r.kind === "product" || r.kind === "person") ? refs : [{ kind: "product" }]), estimateCost(HD_IMAGE_MODEL)),
+              video: storyCost(PRODUCT_VIDEO_MODEL_ID, 1, true, true) }}
             templates={TEMPLATES.filter((t) => t.category === "ads" && t.fields.some((f) => f.key === "product"))}
             onTemplate={startTemplate}
             onMake={startProductJob}
