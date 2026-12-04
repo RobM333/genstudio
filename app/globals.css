@@ -2423,7 +2423,7 @@ input:where([type="range"]) { accent-color: #c9cfdd; }
 /* Rob's idea: blur the pictures just behind the words, fading out softly so it never looks boxed in. */
 .l-hero::after {
   content: ""; position: absolute; inset: 0; z-index: 0; pointer-events: none;
-  backdrop-filter: blur(0.75px);
+  backdrop-filter: blur(0.5px);
   -webkit-mask-image: radial-gradient(ellipse 52% 48% at 50% 52%, #000 0%, #000 45%, transparent 100%);
   mask-image: radial-gradient(ellipse 52% 48% at 50% 52%, #000 0%, #000 45%, transparent 100%);
 }
