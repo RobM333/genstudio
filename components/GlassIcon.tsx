@@ -11,7 +11,7 @@ export type GlassName =
   | "sound" | "mute" | "music" | "bulb" | "brain" | "wrench" | "pencil" | "search" | "shield"
   | "thumbup" | "thumbdown" | "camera" | "paperclip" | "link" | "box" | "tag" | "person" | "mascot"
   | "globe" | "calendar" | "star" | "sliders" | "target" | "refresh" | "phone" | "tv" | "leaf"
-  | "mail" | "briefcase" | "dot" | "square" | "speak";
+  | "mail" | "briefcase" | "dot" | "square" | "speak" | "feedback";
 
 const DARK = "#14151c";
 
@@ -178,6 +178,13 @@ function Shape({ name, g }: { name: GlassName; g: string }) {
           <path d="M10.3 3.4a2 2 0 0 1 3.4 0l8.4 14.6a2 2 0 0 1-1.7 3H3.6a2 2 0 0 1-1.7-3z" fill={fill} />
           <rect x="10.8" y="8.5" width="2.4" height="6.5" rx="1.2" fill={DARK} />
           <circle cx="12" cy="17.6" r="1.4" fill={DARK} />
+        </>
+      );
+    case "feedback":
+      return (
+        <>
+          <path d="M5 3h14a2.5 2.5 0 0 1 2.5 2.5v9A2.5 2.5 0 0 1 19 17h-8.2L6 21v-4H5a2.5 2.5 0 0 1-2.5-2.5v-9A2.5 2.5 0 0 1 5 3z" fill={fill} />
+          <path d="M12 5.6l1.3 2.7 3 .4-2.2 2.1.5 3L12 12.4l-2.6 1.4.5-3-2.2-2.1 3-.4z" fill={DARK} />
         </>
       );
     case "sound":

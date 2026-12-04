@@ -88,3 +88,19 @@ export function inviteEmail(opts: { name?: string; link: string; founding: boole
     ),
   };
 }
+
+/** The note to the team inbox when a tester posts feedback (Rob, 2026-12-04). Their words are escaped, never run. */
+export function feedbackAlertEmail(opts: { feature: string; rating: number | null; comment: string; email: string; page: string; link: string }) {
+  const stars = opts.rating ? `${opts.rating} of 5 stars` : "no stars given";
+  const from = opts.email || "a tester";
+  const subject = `New feedback: ${opts.feature} (${stars})`;
+  const comment = opts.comment || "(no comment)";
+  const lines = [`From: ${from}`, `Feature: ${opts.feature}`, `Rating: ${stars}`, opts.page ? `They were on: ${opts.page}` : ""].filter(Boolean);
+  return {
+    subject,
+    text: `${lines.join("\n")}\n\n${comment}\n\nRead all feedback on the Owner page: ${opts.link}`,
+    html: wrap(
+      `<p style="font-size:18px;font-weight:bold;margin:0 0 12px">New feedback: ${esc(opts.feature)}</p>${lines.map((l) => `<p style="margin:0 0 4px;color:#444">${esc(l)}</p>`).join("")}<blockquote style="margin:16px 0;padding:12px 14px;border-left:3px solid #8b7cff;background:#f6f6fa;white-space:pre-wrap">${esc(comment)}</blockquote><p><a href="${esc(opts.link)}">Read all feedback on the Owner page</a></p>`,
+    ),
+  };
+}
