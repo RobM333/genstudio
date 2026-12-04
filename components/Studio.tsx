@@ -44,6 +44,7 @@ import { logAutoRemake, logFreeRemake, logReturned, logTurnedDownRemake, logUsed
 import { canFreeRemake, fitsAllowance } from "@/lib/remake";
 import { creditsForUsd } from "@/lib/accounts/credits";
 import AccountChip from "./account/AccountChip";
+import SignOutButton from "./account/SignOutButton";
 import { loadTalk, saveTalk, TalkForm, type TalkSetup } from "./TalkingVideo";
 import { buildTalk, type TalkJob } from "./talkRunner";
 import { MAX_TALK_SECONDS, talkCost, talkSeconds, TALK_VIDEO_MODEL_ID } from "@/lib/talk";
@@ -4802,6 +4803,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
           </Link>
           <div className="nav-divider" />
           {NAV.filter((n) => n.id === "gallery").map(navButton)}
+          <SignOutButton />
         </nav>
 
         <div className="recents">

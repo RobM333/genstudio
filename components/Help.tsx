@@ -6,6 +6,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { GlassIcon } from "@/components/GlassIcon";
+import SignOutButton from "@/components/account/SignOutButton";
 import { FIRST_TIPS, INFO, START_CARDS, TOOLS, toolFor, type HelpTurn, type Place } from "@/lib/help";
 
 const TOASTY = "/brand/toasty-face.webp";
@@ -172,6 +173,7 @@ export function MobileNav({ current, onGo }: { current: Place; onGo: (p: Place) 
               </span>
             </button>
           ))}
+          <SignOutButton variant="phone" />
         </div>
       )}
     </>
