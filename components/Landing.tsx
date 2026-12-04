@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { BRAND_LOGO, BRAND_LOGO_SIZE, BRAND_NAME, LOGO_HAS_NAME, OFFER, TOTAL_SPOTS } from "@/lib/founding";
 import { COPYRIGHT_NOTICE } from "@/lib/appBrand";
 import { GlassIcon, type GlassName } from "@/components/GlassIcon";
+import { TOOLS } from "@/lib/help";
 import { dealColumns, HERO_WALL, makeLink, STUDIO_OPEN, STUDIO_PATH, templateLink, WALL, WALL_FILTERS, wallIn, type WallGroup, type WallItem } from "@/lib/landing";
 import { TEMPLATE_MEDIA } from "@/lib/showcase";
 import { sizeLabel, TEMPLATES } from "@/lib/templates";
@@ -28,7 +29,7 @@ const EDGE: { icon: GlassName; title: string; text: string }[] = [
   {
     icon: "check",
     title: "Checked before you see it",
-    text: "Every product picture is compared with your own photo. If something clear is off, like a changed label, we remake it once before it reaches you.",
+    text: "Every result gets a final check before it reaches you. Product pictures are also compared with your own photo, and if something clear is off, like a changed label, we remake it first.",
   },
   {
     icon: "refresh",
@@ -46,6 +47,9 @@ const EDGE: { icon: GlassName; title: string; text: string }[] = [
     text: "Numbered steps and plain words, no design skills needed. Toasty helps if you get stuck, and you get a direct line to the people who build it.",
   },
 ];
+/** The other tools, introduced after the key features and My Product Studio (Rob, 2026-12-04). */
+const MAIN_TOOLS = TOOLS.filter((t) => !t.more && !["product", "gallery", "pricing"].includes(t.place));
+const EXTRA_TOOLS = TOOLS.filter((t) => t.more);
 const HERO_COLUMNS = 5;
 
 export default function Landing({ signIn = false }: { signIn?: boolean }) {
@@ -102,7 +106,7 @@ export default function Landing({ signIn = false }: { signIn?: boolean }) {
           </p>
           <div className="l-hero-actions">
             <FoundingButton />
-            <a href="#product" className="l-ghost">
+            <a href="#why" className="l-ghost">
               See how it works ↓
             </a>
           </div>
@@ -112,10 +116,28 @@ export default function Landing({ signIn = false }: { signIn?: boolean }) {
         </div>
       </section>
 
+      <section className="l-section l-why" id="why">
+        <div className="l-head">
+          <div>
+            <h2>Why people pick {BRAND_NAME}</h2>
+            <p className="muted">Whatever you&apos;re making, these come with it.</p>
+          </div>
+        </div>
+        <div className="l-edge">
+          {EDGE.map((e) => (
+            <div key={e.title} className="l-edge-card">
+              <GlassIcon name={e.icon} size={20} tile />
+              <strong>{e.title}</strong>
+              <p>{e.text}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
       <section className="l-section l-product" id="product">
         <div className="l-head">
           <div>
-            <h2>My Product Studio</h2>
+            <h2>Start with My Product Studio</h2>
             <p className="muted">Your real product, in any scene. Three steps, and you see the price before the last one.</p>
           </div>
         </div>
@@ -142,16 +164,6 @@ export default function Landing({ signIn = false }: { signIn?: boolean }) {
             </span>
           </li>
         </ol>
-        <h3 className="l-edge-head">Why sellers pick {BRAND_NAME}</h3>
-        <div className="l-edge">
-          {EDGE.map((e) => (
-            <div key={e.title} className="l-edge-card">
-              <GlassIcon name={e.icon} size={20} tile />
-              <strong>{e.title}</strong>
-              <p>{e.text}</p>
-            </div>
-          ))}
-        </div>
         <div className="l-product-cta">
           {STUDIO_OPEN ? (
             <Link href={PRODUCT_START} className="generate small">
@@ -160,6 +172,35 @@ export default function Landing({ signIn = false }: { signIn?: boolean }) {
           ) : (
             <FoundingButton />
           )}
+        </div>
+      </section>
+
+      <section className="l-section l-tools" id="tools">
+        <div className="l-head">
+          <div>
+            <h2>And everything else you need</h2>
+            <p className="muted">Pictures, videos and full ads from a few words, plus the tools to brand them and fit them to every app.</p>
+          </div>
+        </div>
+        <div className="l-tool-grid">
+          {MAIN_TOOLS.map((t) => (
+            <div key={t.place} className="l-tool-card">
+              <GlassIcon name={t.place as GlassName} size={20} tile />
+              <span>
+                <strong>{t.name}</strong>
+                <p>{t.plain}</p>
+              </span>
+            </div>
+          ))}
+        </div>
+        <div className="l-tool-more">
+          <span className="l-tool-more-label">More tools</span>
+          {EXTRA_TOOLS.map((t) => (
+            <span key={t.place} className="l-tool-chip" title={t.plain}>
+              <GlassIcon name={t.place as GlassName} size={16} />
+              {t.name}
+            </span>
+          ))}
         </div>
       </section>
 

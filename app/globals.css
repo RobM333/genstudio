@@ -2454,3 +2454,22 @@ input:where([type="range"]) { accent-color: #c9cfdd; }
 @keyframes l-drift-b { from { transform: scale(1.12) translate(1.5%, 1%); } to { transform: scale(1.03) translate(-1%, -1%); } }
 @keyframes l-drift-c { from { transform: scale(1.03) translate(0, 1.5%); } to { transform: scale(1.12) translate(0, -1.5%); } }
 @media (prefers-reduced-motion: reduce) { .l-drift { animation: none; } }
+
+/* Landing order (Rob, 2026-12-04): key features first, then My Product Studio, then the other tools */
+.l-tool-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.l-tool-card {
+  display: flex; gap: 14px; align-items: flex-start; padding: 18px;
+  border-radius: 18px; border: 1px solid rgba(255,255,255,0.08);
+  background: linear-gradient(160deg, rgba(255,255,255,0.045), rgba(255,255,255,0.015));
+}
+.l-tool-card .glass-tile { width: 40px; height: 40px; border-radius: 12px; flex: none; }
+.l-tool-card strong { display: block; font-size: 16px; margin-bottom: 4px; }
+.l-tool-card p { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.5; }
+.l-tool-more { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 20px; }
+.l-tool-more-label { color: var(--muted); font-size: 13px; letter-spacing: 0.04em; text-transform: uppercase; margin-right: 4px; }
+.l-tool-chip {
+  display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px;
+  border: 1px solid rgba(255,255,255,0.1); background: rgba(255,255,255,0.03); font-size: 14px; color: #e6e8f0;
+}
+@media (max-width: 960px) { .l-tool-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 560px) { .l-tool-grid { grid-template-columns: 1fr; } }
