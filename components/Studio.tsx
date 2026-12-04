@@ -45,6 +45,7 @@ import { canFreeRemake, fitsAllowance } from "@/lib/remake";
 import { creditsForUsd } from "@/lib/accounts/credits";
 import AccountChip from "./account/AccountChip";
 import SignOutButton from "./account/SignOutButton";
+import FeedbackForm from "./FeedbackForm";
 import { loadTalk, saveTalk, TalkForm, type TalkSetup } from "./TalkingVideo";
 import { buildTalk, type TalkJob } from "./talkRunner";
 import { MAX_TALK_SECONDS, talkCost, talkSeconds, TALK_VIDEO_MODEL_ID } from "@/lib/talk";
@@ -284,6 +285,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
   const newcomer = useIsNewcomer();
   // The side menu slides shut while making something; open it again from the Menu button.
   const [menuOpen, setMenuOpen] = useState(false);
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
   // On computers with a mouse the shut menu also peeks out when the pointer rests on the slim strip at the left edge,
   // and slides back once the pointer has been in the work area for a moment. The short delays stop it flickering
   // when the mouse just passes by.
@@ -4793,6 +4795,10 @@ export default function Studio({ mode }: { mode: AppMode }) {
               <GlassIcon name={r.icon} size={20} />
             </button>
           ))}
+          <span className="rail-line" aria-hidden />
+          <button className="rail-btn" onClick={() => setFeedbackOpen(true)} aria-label="Feedback" title="Feedback">
+            <GlassIcon name="feedback" size={20} />
+          </button>
         </nav>
       )}
 
@@ -4866,6 +4872,12 @@ export default function Studio({ mode }: { mode: AppMode }) {
           </Link>
           <div className="nav-divider" />
           {NAV.filter((n) => n.id === "gallery").map(navButton)}
+          <button className="nav-item" onClick={() => setFeedbackOpen(true)} title="Tell us what you think of any feature">
+            <span className="nav-icon" aria-hidden>
+              <GlassIcon name="feedback" size={18} />
+            </span>
+            Feedback
+          </button>
           <SignOutButton />
         </nav>
 
@@ -4895,7 +4907,8 @@ export default function Studio({ mode }: { mode: AppMode }) {
         </footer>
       </aside>
 
-      <MobileNav current={view} onGo={goPlace} />
+      <MobileNav current={view} onGo={goPlace} onFeedback={() => setFeedbackOpen(true)} />
+      {feedbackOpen && <FeedbackForm page={view} onClose={() => setFeedbackOpen(false)} />}
 
       <main className="main" id="top">
         {(view !== "create" || composing || !selected) && <FirstTip key={view} place={view} />}

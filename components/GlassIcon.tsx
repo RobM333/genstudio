@@ -6,7 +6,7 @@
 import { useId } from "react";
 import type { Place } from "@/lib/help";
 
-export type GlassName = Place | "spark" | "more" | "signout" | "upload" | "download" | "check" | "clock" | "warn";
+export type GlassName = Place | "spark" | "more" | "signout" | "upload" | "download" | "check" | "clock" | "warn" | "feedback" | "star";
 
 const DARK = "#14151c";
 
@@ -175,6 +175,15 @@ function Shape({ name, g }: { name: GlassName; g: string }) {
           <circle cx="12" cy="17.6" r="1.4" fill={DARK} />
         </>
       );
+    case "feedback":
+      return (
+        <>
+          <path d="M5 3h14a2.5 2.5 0 0 1 2.5 2.5v9A2.5 2.5 0 0 1 19 17h-8.2L6 21v-4H5a2.5 2.5 0 0 1-2.5-2.5v-9A2.5 2.5 0 0 1 5 3z" fill={fill} />
+          <path d="M12 5.6l1.3 2.7 3 .4-2.2 2.1.5 3L12 12.4l-2.6 1.4.5-3-2.2-2.1 3-.4z" fill={DARK} />
+        </>
+      );
+    case "star":
+      return <path d="M12 2.2l2.95 6.1 6.7.95-4.85 4.7 1.15 6.65L12 17.45 6.05 20.6l1.15-6.65L2.35 9.25l6.7-.95z" fill={fill} />;
     case "spark":
     case "create":
     default:

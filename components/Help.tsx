@@ -127,7 +127,7 @@ export function Info({ k, label }: { k: keyof typeof INFO; label?: string }) {
 }
 
 /** The phone menu: four big buttons, with "More" opening every tool in plain words. */
-export function MobileNav({ current, onGo }: { current: Place; onGo: (p: Place) => void }) {
+export function MobileNav({ current, onGo, onFeedback }: { current: Place; onGo: (p: Place) => void; onFeedback?: () => void }) {
   const [more, setMore] = useState(false);
   const main: { place: Place; label: string }[] = [
     { place: "home", label: "Home" },
@@ -173,6 +173,21 @@ export function MobileNav({ current, onGo }: { current: Place; onGo: (p: Place) 
               </span>
             </button>
           ))}
+          {onFeedback && (
+            <button
+              className="mobile-tool"
+              onClick={() => {
+                setMore(false);
+                onFeedback();
+              }}
+            >
+              <GlassIcon name="feedback" size={20} tile />
+              <span className="start-text">
+                <strong>Feedback</strong>
+                <span>Tell us what you think of any feature. We read every one.</span>
+              </span>
+            </button>
+          )}
           <SignOutButton variant="phone" />
         </div>
       )}

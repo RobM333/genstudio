@@ -9,6 +9,8 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { FOUNDING_CREDITS_SHOWN } from "./shared";
 import { FULL_LINE, TOTAL_SPOTS } from "@/lib/founding";
+import { FEEDBACK_FEATURES, featureSummary, pageName, type TesterFeedback } from "@/lib/testerFeedback";
+import { GlassIcon } from "../GlassIcon";
 
 type Stage = { stage: "active" | "ending-soon" | "ended"; endsOn: string; daysLeft: number } | null;
 type U = {
@@ -58,6 +60,8 @@ export default function AdminPage() {
   const [loaded, setLoaded] = useState(false);
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [progress, setProgress] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<TesterFeedback[] | null>(null);
+  const [fbFilter, setFbFilter] = useState<string>("all");
 
   async function load() {
     const r = await fetch("/api/admin", { cache: "no-store" }).catch(() => null);
@@ -73,8 +77,14 @@ export default function AdminPage() {
     setIsFull(d.foundingFull === true);
     setLoaded(true);
   }
+  async function loadFeedback() {
+    const r = await fetch("/api/tester-feedback", { cache: "no-store" }).catch(() => null);
+    const d = r?.ok ? await r.json().catch(() => ({})) : {};
+    setFeedback(Array.isArray(d.feedback) ? d.feedback : []);
+  }
   useEffect(() => {
     void load();
+    void loadFeedback();
   }, []);
 
   const invited = useMemo(() => new Map(invites.map((i) => [i.email, i])), [invites]);
@@ -219,6 +229,8 @@ export default function AdminPage() {
   }
 
   const endingSoon = users.filter((u) => u.stage?.stage === "ending-soon");
+  const fbShown = (feedback ?? []).filter((f) => fbFilter === "all" || f.feature === fbFilter);
+  const fbSummary = featureSummary(feedback ?? []);
 
   return (
     <div className="account-page admin-page">
@@ -247,6 +259,72 @@ export default function AdminPage() {
           )}
         </p>
       )}
+
+      <section className="account-card" id="feedback">
+        <div className="fb-admin-head">
+          <h2>
+            Feedback from testers {feedback ? <span className="gallery-count">{feedback.length}</span> : null}
+          </h2>
+          <a className="btn btn-icon" href="/api/tester-feedback?csv=1">
+            <GlassIcon name="download" size={15} /> Download all (spreadsheet)
+          </a>
+        </div>
+        <p className="muted small">
+          What your testers posted from the Feedback button in the studio menu, newest first. Each one is also emailed to hello@toastyfly.com. The
+          spreadsheet opens in Excel or Google Sheets.
+        </p>
+        {fbSummary.length > 0 && (
+          <div className="fb-summary">
+            {fbSummary.map((s) => (
+              <span key={s.feature} className="fb-pill">
+                {s.feature}: {s.count}
+                {s.avg !== null ? ` · ${s.avg} stars avg` : ""}
+              </span>
+            ))}
+          </div>
+        )}
+        <div className="filters fb-filters">
+          {["all", ...FEEDBACK_FEATURES].map((f) => (
+            <button key={f} className={fbFilter === f ? "filter active" : "filter"} onClick={() => setFbFilter(f)}>
+              {f === "all" ? "All" : f}
+            </button>
+          ))}
+        </div>
+        {feedback === null ? (
+          <p className="muted">Loading feedback…</p>
+        ) : fbShown.length === 0 ? (
+          <p className="muted">{feedback.length === 0 ? "No feedback yet. It shows up here as soon as a tester presses Post." : "No feedback about this feature yet."}</p>
+        ) : (
+          <div className="fb-list">
+            {fbShown.map((f) => (
+              <article key={f.id} className="fb-item">
+                <div className="fb-item-top">
+                  <strong>{f.feature}</strong>
+                  {f.rating ? (
+                    <span className="fb-stars" aria-label={`${f.rating} of 5 stars`}>
+                      {[1, 2, 3, 4, 5].map((n) => (
+                        <span key={n} className={n <= f.rating! ? "on" : ""}>
+                          <GlassIcon name="star" size={14} />
+                        </span>
+                      ))}
+                    </span>
+                  ) : (
+                    <span className="muted small">no stars</span>
+                  )}
+                  <span className="muted small fb-when">
+                    {new Date(f.at).toLocaleString(undefined, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}
+                  </span>
+                </div>
+                {f.comment && <p className="fb-comment">{f.comment}</p>}
+                <p className="muted small fb-who">
+                  {f.email || "Signed-out tester"}
+                  {f.page ? ` · was on ${pageName(f.page)}` : ""}
+                </p>
+              </article>
+            ))}
+          </div>
+        )}
+      </section>
 
       <section className="account-card">
         <h2>Invite someone</h2>
