@@ -111,7 +111,7 @@ export function newPack(a: Omit<Pack, "versions" | "startedAt">): Pack {
   return { ...a, versions, startedAt: Date.now() };
 }
 
-async function tool(body: Record<string, unknown>, fallbackModel: string, tries = 2): Promise<string> {
+export async function tool(body: Record<string, unknown>, fallbackModel: string, tries = 2): Promise<string> {
   for (let t = 1; ; t++) {
     try {
       const res = await post("/api/tool", body);

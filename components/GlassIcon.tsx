@@ -11,7 +11,7 @@ export type GlassName =
   | "sound" | "mute" | "music" | "bulb" | "brain" | "wrench" | "pencil" | "search" | "shield"
   | "thumbup" | "thumbdown" | "camera" | "paperclip" | "link" | "box" | "tag" | "person" | "mascot"
   | "globe" | "calendar" | "star" | "sliders" | "target" | "refresh" | "phone" | "tv" | "leaf"
-  | "mail" | "briefcase" | "dot" | "square" | "speak" | "feedback";
+  | "mail" | "briefcase" | "dot" | "square" | "speak" | "feedback" | "versions";
 
 const DARK = "#14151c";
 
@@ -48,6 +48,14 @@ function Shape({ name, g }: { name: GlassName; g: string }) {
         <>
           <rect x="8.5" y="2.5" width="7" height="12" rx="3.5" fill={fill} />
           <path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5v3.5M8.5 21h7" stroke={fill} strokeWidth="2" strokeLinecap="round" fill="none" />
+        </>
+      );
+    case "versions":
+      return (
+        <>
+          <rect x="2.5" y="7" width="12" height="14.5" rx="2.6" fill={fill} opacity="0.55" />
+          <rect x="9.5" y="2.5" width="12" height="14.5" rx="2.6" fill={fill} />
+          <path d="M14 7.2v5.6l4.6-2.8z" fill={DARK} />
         </>
       );
     case "templates":
