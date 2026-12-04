@@ -10,7 +10,7 @@ import { brandValues, coverCrop, fillTemplate, sizeLabel, TEMPLATE_CATEGORIES, t
 import type { AppMode } from "@/lib/config";
 import { INSPIRATION, TEMPLATE_MEDIA, type ShowcaseMedia } from "@/lib/showcase";
 import { FirstTip, Info, MobileNav, StartCards, Toasty, useIsNewcomer } from "@/components/Help";
-import { GlassIcon } from "@/components/GlassIcon";
+import { GlassIcon, type GlassName } from "@/components/GlassIcon";
 import { shapeName, type Place } from "@/lib/help";
 import { checkPrompt } from "@/lib/safety";
 import AgreeModal, { hasAcceptedTerms } from "./AgreeModal";
@@ -284,6 +284,33 @@ export default function Studio({ mode }: { mode: AppMode }) {
   const newcomer = useIsNewcomer();
   // The side menu slides shut while making something; open it again from the Menu button.
   const [menuOpen, setMenuOpen] = useState(false);
+  // On computers with a mouse the shut menu also peeks out when the pointer rests on the slim strip at the left edge,
+  // and slides back once the pointer has been in the work area for a moment. The short delays stop it flickering
+  // when the mouse just passes by.
+  const [menuPeek, setMenuPeek] = useState(false);
+  const peekTimer = useRef<number | null>(null);
+  const clearPeekTimer = () => {
+    if (peekTimer.current !== null) window.clearTimeout(peekTimer.current);
+    peekTimer.current = null;
+  };
+  const peekSoon = (open: boolean) => {
+    clearPeekTimer();
+    peekTimer.current = window.setTimeout(() => {
+      peekTimer.current = null;
+      setMenuPeek(open);
+    }, open ? 140 : 320);
+  };
+  useEffect(() => () => clearPeekTimer(), []);
+  useEffect(() => {
+    if (!menuPeek && !menuOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setMenuPeek(false);
+      setMenuOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [menuPeek, menuOpen]);
   const [formError, setFormError] = useState<string | null>(null);
   const [refs, setRefs] = useState<RefItem[]>([]);
   const [refsSignal, setRefsSignal] = useState(0); // bumps when the Reference button is pressed
@@ -2171,6 +2198,9 @@ export default function Studio({ mode }: { mode: AppMode }) {
   function go(v: View) {
     setView(v);
     setMenuOpen(false);
+    if (peekTimer.current !== null) window.clearTimeout(peekTimer.current);
+    peekTimer.current = null;
+    setMenuPeek(false);
     if (typeof window !== "undefined") window.scrollTo({ top: 0 });
   }
 
@@ -4726,9 +4756,20 @@ export default function Studio({ mode }: { mode: AppMode }) {
   );
 
   const menuShut = view !== "home" && !menuOpen;
+  const peeking = menuShut && menuPeek;
+  const RAIL: { place: View; label: string; icon: GlassName }[] = [
+    { place: "create", label: "Create", icon: "spark" },
+    { place: "templates", label: "Templates", icon: "templates" },
+    { place: "film", label: FILM_NAME, icon: "film" },
+    { place: "script", label: SCRIPT_NAME, icon: "script" },
+    { place: "clips", label: CLIPS_NAME, icon: "clips" },
+    { place: "sizes", label: "Post Everywhere", icon: "sizes" },
+    { place: "brand", label: "Brand kit", icon: "brand" },
+    { place: "gallery", label: "Gallery", icon: "gallery" },
+  ];
 
   return (
-    <div className={menuShut ? "app menu-shut" : menuOpen && view !== "home" ? "app menu-over" : "app"}>
+    <div className={menuShut ? (peeking ? "app menu-shut menu-peek" : "app menu-shut") : menuOpen && view !== "home" ? "app menu-over" : "app"}>
       <div className="aurora" aria-hidden />
       {view !== "home" && (
         <button className="menu-tab" onClick={() => setMenuOpen(!menuOpen)} aria-expanded={menuOpen} aria-label={menuOpen ? "Close the menu" : "Open the menu"}>
@@ -4736,8 +4777,30 @@ export default function Studio({ mode }: { mode: AppMode }) {
         </button>
       )}
       {menuOpen && view !== "home" && <div className="menu-scrim" onClick={() => setMenuOpen(false)} aria-hidden />}
+      {view !== "home" && (
+        // The slim strip at the left edge (computers with a mouse only, see globals.css): rest the mouse on it and the
+        // full menu slides out. Its buttons also work on their own, by click or keyboard.
+        <nav className="menu-rail" aria-label="Quick menu" onMouseEnter={() => peekSoon(true)} onMouseLeave={() => !menuPeek && clearPeekTimer()}>
+          <button className="rail-btn rail-menu" onClick={() => setMenuOpen(!menuOpen)} aria-expanded={menuOpen} aria-label={menuOpen ? "Close the menu" : "Open the menu"} title="Menu">
+            <span aria-hidden>☰</span>
+          </button>
+          <button className="rail-btn rail-new" onClick={() => go("home")} aria-label="New" title="Start something new">
+            <span aria-hidden>+</span>
+          </button>
+          <span className="rail-line" aria-hidden />
+          {RAIL.map((r) => (
+            <button key={r.place} className={view === r.place ? "rail-btn active" : "rail-btn"} onClick={() => go(r.place)} aria-label={r.label} title={r.label}>
+              <GlassIcon name={r.icon} size={20} />
+            </button>
+          ))}
+        </nav>
+      )}
 
-      <aside className="sidebar">
+      <aside
+        className="sidebar"
+        onMouseEnter={() => menuShut && clearPeekTimer()}
+        onMouseLeave={() => menuShut && menuPeek && peekSoon(false)}
+      >
         <div className="sidebar-top">
           <button className="brand" onClick={() => go("home")} aria-label={`${BRAND_NAME} home`}>
             {BRAND_LOGO && LOGO_HAS_NAME ? (

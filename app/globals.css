@@ -2090,3 +2090,38 @@ select.text-input { appearance: auto; }
 @media (prefers-reduced-motion: reduce) {
   .postpack *, .postpack-closed * { transition: none !important; }
 }
+
+/* ---------- Hover slide-out menu (computers with a mouse, Rob's ask 2026-12-04) ----------
+   While the menu is shut, a slim glass strip with the silver icons stays at the left edge. Resting the mouse on it
+   slides the full menu out over the page; moving back into the work area slides it away again (short delays in
+   Studio.tsx stop flicker). Phones, tablets and touch screens keep the tap-to-open Menu button. */
+.menu-rail { display: none; }
+@media (min-width: 901px) and (hover: hover) and (pointer: fine) {
+  .app.menu-shut .menu-tab { display: none; }
+  .app.menu-shut .main { padding-top: 24px; padding-left: 96px; }
+  .app.menu-over .main { padding-left: 96px; }
+  .menu-rail {
+    display: flex; flex-direction: column; align-items: center; gap: 6px; position: fixed; left: 0; top: 0; bottom: 0; width: 64px; z-index: 48;
+    padding: 16px 0; background: rgba(12,12,18,0.78); backdrop-filter: blur(18px) saturate(140%); -webkit-backdrop-filter: blur(18px) saturate(140%);
+    border-right: 1px solid transparent;
+    border-image: linear-gradient(180deg, rgba(127,231,255,0.55), rgba(155,140,255,0.55) 55%, rgba(155,140,255,0.08)) 1;
+    box-shadow: 6px 0 24px -12px rgba(127,231,255,0.25);
+  }
+  .rail-btn {
+    display: inline-flex; align-items: center; justify-content: center; width: 42px; height: 42px; border-radius: 12px; border: 1px solid transparent;
+    background: none; color: var(--text); cursor: pointer; transition: background .15s, border-color .15s;
+  }
+  .rail-btn:hover, .rail-btn:focus-visible { background: rgba(255,255,255,0.06); border-color: var(--line-strong); }
+  .rail-btn.active { background: rgba(255,255,255,0.08); box-shadow: inset 2px 0 0 var(--cyan); }
+  .rail-menu span { font-size: 18px; line-height: 1; }
+  .rail-new { background: var(--glass); border: 1px solid transparent; margin-top: 4px; }
+  .rail-new span { font-size: 20px; font-weight: 600; line-height: 1; }
+  .rail-line { width: 28px; height: 1px; background: var(--line); margin: 6px 0; }
+  .app.menu-peek .sidebar {
+    transform: none; visibility: visible; overflow-y: auto; background: #0c0c11;
+    border-right: 1px solid transparent;
+    border-image: linear-gradient(180deg, rgba(127,231,255,0.6), rgba(155,140,255,0.6) 55%, rgba(155,140,255,0.1)) 1;
+    box-shadow: 24px 0 60px rgba(0,0,0,0.55), 2px 0 18px -6px rgba(127,231,255,0.3);
+  }
+  .app.menu-over .menu-tab { display: inline-flex; }
+}
