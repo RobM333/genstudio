@@ -2487,3 +2487,19 @@ input:where([type="range"]) { accent-color: #c9cfdd; }
 }
 @media (max-width: 960px) { .l-tool-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 560px) { .l-tool-grid { grid-template-columns: 1fr; } }
+
+/* Brand kit split into "Learn and understand my brand" and "Create for my brand" (Rob, 2026-12-07). */
+.brand-tabs { margin: 6px 0 10px; }
+.brand-tabs .tab { text-align: center; line-height: 1.25; }
+@media (max-width: 640px) { .brand-tabs .tab { flex-direction: column; gap: 4px; font-size: 13px; padding: 10px 6px; } }
+.brand-using-row { display: flex; align-items: center; gap: 14px; }
+.brand-using-logo { width: 52px; height: 52px; object-fit: contain; border-radius: 12px; background: rgba(0,0,0,0.35); border: 1px solid var(--line); padding: 4px; }
+.brand-using-text { flex: 1; min-width: 0; display: grid; gap: 4px; }
+.brand-using-name { font-size: 18px; letter-spacing: -0.01em; }
+.brand-using-colors { display: inline-flex; gap: 6px; }
+.brand-using-colors .brand-dot { width: 16px; height: 16px; }
+.brand-using-list { margin: 12px 0 0; padding-left: 18px; display: grid; gap: 4px; }
+.brand-makers { margin-top: 4px; }
+.brand-done { display: block; margin: 18px auto 0; }
+.brand-empty { text-align: center; display: grid; gap: 10px; justify-items: center; }
+.brand-empty h2 { margin: 0; }
