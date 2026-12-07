@@ -22,7 +22,7 @@ import { LOOK_STYLES, lookPrompt, looksCost } from "@/lib/productscenes";
 import { loadEleven, type ElevenConnection } from "./elevenConnect";
 import { OwnVoiceOptions } from "./VoiceOptions";
 import { isOwnVoice } from "@/lib/elevenlabs";
-import BrandKit, { brandInfo, hasBrand, KIT_PICTURES, loadBrand, saveBrand, type Brand } from "./BrandKit";
+import BrandKit, { type BrandTab, brandInfo, hasBrand, KIT_PICTURES, loadBrand, saveBrand, type Brand } from "./BrandKit";
 import { brandLine, colorName } from "@/lib/brand";
 import { addNote, EMPTY_BRAIN, noteChange, rememberWish, skipTaste, tasteByCode, type TasteCode } from "@/lib/brandbrain";
 import type { Direction, DirectorReply } from "@/lib/director";
@@ -448,6 +448,8 @@ export default function Studio({ mode }: { mode: AppMode }) {
   const [eleven, setEleven] = useState<ElevenConnection | null>(null); // the user's own ElevenLabs voices, in this browser only
   // Whether this creation uses the Brand kit. Remembered in this browser; switching it never changes the kit itself.
   const [useBrand, setUseBrandState] = useState(true);
+  // Which half of the Brand kit page is open: "learn" (set it up) or "create" (make things with it).
+  const [brandTab, setBrandTab] = useState<BrandTab>("learn");
   useEffect(() => {
     try {
       if (localStorage.getItem(USE_BRAND_KEY) === "off") setUseBrandState(false);
@@ -571,8 +573,10 @@ export default function Studio({ mode }: { mode: AppMode }) {
     const t = TEMPLATES.find((x) => x.id === params.get("template"));
     const v = params.get("view");
     if (t) startTemplate(t);
-    else if (v === "create" || v === "product" || v === "templates" || v === "gallery" || v === "brand" || v === "film" || v === "script" || v === "sizes" || v === "clips") setView(v);
-    else return;
+    else if (v === "create" || v === "product" || v === "templates" || v === "gallery" || v === "brand" || v === "film" || v === "script" || v === "sizes" || v === "clips") {
+      if (v === "brand") setBrandTab(hasBrand(brand) ? "create" : "learn");
+      setView(v);
+    } else return;
     window.history.replaceState(null, "", window.location.pathname);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loaded]);
@@ -2292,12 +2296,26 @@ export default function Studio({ mode }: { mode: AppMode }) {
   const selSize = selected ? sizedFor(selected) : undefined; // a picture made for an exact size (Teams background...)
 
   function go(v: View) {
+    // A saved brand opens on "Create for my brand"; a new one starts with setting it up.
+    if (v === "brand") setBrandTab(hasBrand(brand) ? "create" : "learn");
     setView(v);
     setMenuOpen(false);
     if (peekTimer.current !== null) window.clearTimeout(peekTimer.current);
     peekTimer.current = null;
     setMenuPeek(false);
     if (typeof window !== "undefined") window.scrollTo({ top: 0 });
+  }
+
+  /** "Edit kit" and "Set up" links: open the Brand kit on its set-up half. */
+  function editBrand() {
+    go("brand");
+    setBrandTab("learn");
+  }
+
+  /** A maker on "Create for my brand": opens with the brand switched on, nothing to re-enter. */
+  function makeForBrand(p: Place) {
+    if (hasBrand(brand)) setUseBrand(true);
+    goPlace(p);
   }
 
   /** Opens a place from the start cards, the phone menu or Toasty's "Take me there". */
@@ -3720,7 +3738,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
                 {brand.pictures.some((r) => r.kind === "logo") ? ", and your logo is added below" : ". Add your logo to the kit to put it on the design"}.
               </p>
             ) : (
-              <button className="link-btn brand-setup" onClick={() => go("brand")}>
+              <button className="link-btn brand-setup" onClick={editBrand}>
                 <InlineIcon name="brand" /> {hasBrand(brand) ? "Switch on “Use my brand kit” in step 1" : "Set up your brand kit"} so this uses your name, colours and logo
               </button>
             ))}
@@ -3934,9 +3952,9 @@ export default function Studio({ mode }: { mode: AppMode }) {
   // ---------- Brand kit switch, shown in step 1 ----------
 
   const brandChip = hasBrand(brand) ? (
-    <BrandSwitch brand={brand} on={useBrand} onChange={setUseBrand} onEdit={() => go("brand")} />
+    <BrandSwitch brand={brand} on={useBrand} onChange={setUseBrand} onEdit={editBrand} />
   ) : (
-    <button className="link-btn brand-setup" onClick={() => go("brand")}>
+    <button className="link-btn brand-setup" onClick={editBrand}>
       <InlineIcon name="brand" /> Set up a brand kit, so everything you make uses your name, colours and pictures
     </button>
   );
@@ -4794,7 +4812,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
           </p>
         )}
         {voiceError && <p className="notice warn small-notice">{voiceError}</p>}
-        {hasBrand(brand) && <BrandSwitch brand={brand} on={useBrand} onChange={setUseBrand} onEdit={() => go("brand")} compact />}
+        {hasBrand(brand) && <BrandSwitch brand={brand} on={useBrand} onChange={setUseBrand} onEdit={editBrand} compact />}
         {(homeRefsOpen || refs.length > 0) && (
           <ReferencesBox refs={refs} onChange={setRefs} mode={mode} kit={kitPics} kitSwitch={hasBrand(brand) ? { on: useBrand, name: brand.name, onChange: setUseBrand } : undefined} onSave={saveToKit} openSignal={refsSignal} />
         )}
@@ -4973,7 +4991,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
           </div>
           <p className="muted small tpl-hint">{c.hint}</p>
           {c.id === "business" && !hasBrand(brand) && (
-            <button className="link-btn brand-setup" onClick={() => go("brand")}>
+            <button className="link-btn brand-setup" onClick={editBrand}>
               <InlineIcon name="brand" /> Set up your brand kit first, so these use your name, colours and logo
             </button>
           )}
@@ -5280,7 +5298,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
               .map((it) => ({ id: it.id, kind: it.kind as "image" | "video", url: it.url!, prompt: it.enhancedPrompt || it.prompt, hasAudio: it.hasAudio, voiced: Boolean(it.ad || it.script || it.talk) }))}
           />
         )}
-        {view === "brand" && <BrandKit brand={brand} onChange={setBrand} mode={mode} onUseIdea={makeIdea} eleven={eleven} onEleven={setEleven} />}
+        {view === "brand" && <BrandKit brand={brand} onChange={setBrand} mode={mode} onUseIdea={makeIdea} eleven={eleven} onEleven={setEleven} tab={brandTab} onTab={(t) => { setBrandTab(t); window.scrollTo({ top: 0 }); }} onMake={makeForBrand} />}
       </main>
 
       <Toasty place={view === "create" ? (adMode ? "ad" : talkMode ? "talk" : kind) : view} onGo={goPlace} />

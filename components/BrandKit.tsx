@@ -14,7 +14,9 @@ import type { Idea } from "@/lib/ideas";
 import Characters from "./Characters";
 import ColourPicker from "./ColourPicker";
 import { MAX_CHARACTERS, type Character } from "@/lib/characters";
-import { InlineIcon } from "./GlassIcon";
+import { GlassIcon, InlineIcon } from "./GlassIcon";
+import type { Place } from "@/lib/help";
+import { AD_VOICES } from "@/lib/adplan";
 
 // The brand kit page: save the brand once, then switch it on in any project.
 // It lives in this browser until accounts arrive.
@@ -84,6 +86,9 @@ export default function BrandKit({
   onUseIdea,
   eleven,
   onEleven,
+  tab,
+  onTab,
+  onMake,
 }: {
   brand: Brand;
   onChange: (b: Brand) => void;
@@ -91,6 +96,11 @@ export default function BrandKit({
   onUseIdea: (i: Idea) => void;
   eleven: ElevenConnection | null;
   onEleven: (c: ElevenConnection | null) => void;
+  /** Which half of the page is open: set up the brand, or make things with it. */
+  tab: BrandTab;
+  onTab: (t: BrandTab) => void;
+  /** Opens a maker with the brand switched on. */
+  onMake: (p: Place) => void;
 }) {
   const account = useAccount();
   const colors = brand.colors ?? [];
@@ -114,6 +124,21 @@ export default function BrandKit({
         </p>
       </div>
 
+      <div className="tabs brand-tabs" role="tablist" aria-label="Brand kit sections">
+        <button role="tab" aria-selected={tab === "learn"} className={tab === "learn" ? "tab active" : "tab"} onClick={() => onTab("learn")}>
+          <GlassIcon name="brain" size={18} />
+          <span>Learn and understand my brand</span>
+        </button>
+        <button role="tab" aria-selected={tab === "create"} className={tab === "create" ? "tab active" : "tab"} onClick={() => onTab("create")}>
+          <GlassIcon name="spark" size={18} />
+          <span>Create for my brand</span>
+        </button>
+      </div>
+
+      {tab === "create" ? (
+        <CreateForBrand brand={brand} mode={mode} onUseIdea={onUseIdea} onEdit={() => onTab("learn")} onMake={onMake} eleven={eleven} />
+      ) : (
+      <>
       <LearnMyBrand brand={brand} onChange={onChange} mode={mode} />
 
       <section className="g-step">
@@ -271,14 +296,6 @@ export default function BrandKit({
         <BrainNotes brain={brain} onChange={(b) => onChange({ ...brand, brain: b })} />
       </section>
 
-      <section className="g-step">
-        <div className="g-head">
-          <span className="g-num">5</span>
-          <h2>Plan my week</h2>
-          <span className="step-opt">a post for each day, ready to make</span>
-        </div>
-        <WeekPlan brand={brand} mode={mode} onUse={onUseIdea} />
-      </section>
 
       {line && (
         <p className="muted small g-hint brand-preview">
@@ -291,7 +308,131 @@ export default function BrandKit({
         </p>
       )}
       <p className="muted small g-hint">{account ? "Saved automatically to your account, so it’s there on any device you sign in on." : "Saved automatically in this browser."}</p>
+      {hasBrand(brand) && (
+        <button className="btn brand-done" onClick={() => onTab("create")}>
+          Done, start creating for my brand →
+        </button>
+      )}
+      </>
+      )}
     </div>
+  );
+}
+
+export type BrandTab = "learn" | "create";
+
+/** The makers offered on "Create for my brand". Each opens with the brand already switched on. */
+const BRAND_MAKERS: { place: Place; title: string; sub: string }[] = [
+  { place: "product", title: "Put my product in a scene", sub: "Your saved product photos are ready to pick" },
+  { place: "ad", title: "A video ad", sub: "Your name, voice and website on the end card" },
+  { place: "image", title: "A picture for a post", sub: "In your colours and style" },
+  { place: "video", title: "A short video", sub: "In your colours and style" },
+  { place: "templates", title: "A design from a template", sub: "Business designs fill in your name, colours and logo" },
+  { place: "script", title: "Script to Video", sub: "Your style and voice for every shot" },
+];
+
+/**
+ * "Create for my brand": the brand is already saved, so this half shows what will be used
+ * and goes straight to making. Nothing here asks for the brand again.
+ */
+function CreateForBrand({
+  brand,
+  mode,
+  onUseIdea,
+  onEdit,
+  onMake,
+  eleven,
+}: {
+  brand: Brand;
+  mode: AppMode;
+  onUseIdea: (i: Idea) => void;
+  onEdit: () => void;
+  onMake: (p: Place) => void;
+  eleven: ElevenConnection | null;
+}) {
+  if (!hasBrand(brand))
+    return (
+      <section className="g-step brand-empty">
+        <h2>Tell us about your brand first</h2>
+        <p className="muted">It takes a couple of minutes, and you only do it once. After that, everything you make here uses your brand automatically.</p>
+        <button className="btn" onClick={onEdit}>
+          Set up my brand →
+        </button>
+      </section>
+    );
+  const logo = brand.pictures.find((r) => r.kind === "logo");
+  const colors = brand.colors ?? [];
+  const voice = brand.voice
+    ? (AD_VOICES.find((v) => v.id === brand.voice)?.label ?? eleven?.voices.find((v) => `el:${v.id}` === brand.voice)?.name ?? "Your own voice")
+    : "";
+  const pics = brand.pictures.length;
+  const chars = (brand.characters ?? []).length;
+  const notes = (brand.brain?.notes ?? []).length;
+  const bits = [
+    pics ? `${pics} saved picture${pics === 1 ? "" : "s"}` : "",
+    chars ? `${chars} character${chars === 1 ? "" : "s"}` : "",
+    notes ? `${notes} thing${notes === 1 ? "" : "s"} remembered` : "",
+  ].filter(Boolean);
+  return (
+    <>
+      <section className="g-step brand-using">
+        <div className="brand-using-row">
+          {logo ? <img className="brand-using-logo" src={logo.url} alt="" /> : <GlassIcon name="brand" size={28} tile />}
+          <div className="brand-using-text">
+            <div className="muted small">Using your brand</div>
+            <strong className="brand-using-name">{brand.name || "Your brand"}</strong>
+            {colors.length > 0 && (
+              <span className="brand-using-colors">
+                {colors.map((c) => (
+                  <span key={c} className="brand-dot" style={{ background: c }} title={colorName(c)} />
+                ))}
+              </span>
+            )}
+          </div>
+          <button className="link-btn" onClick={onEdit}>
+            <InlineIcon name="pencil" /> Edit my brand
+          </button>
+        </div>
+        {(brand.style || voice || bits.length > 0) && (
+          <ul className="brand-using-list muted small">
+            {brand.style && <li>Style: {brand.style}</li>}
+            {voice && <li>Voiceover: {voice}</li>}
+            {bits.length > 0 && <li>{bits.join(", ")}</li>}
+          </ul>
+        )}
+        <p className="muted small g-hint">Everything you make from here uses this automatically. No need to type it again.</p>
+      </section>
+
+      <section className="g-step">
+        <div className="g-head">
+          <span className="g-num">1</span>
+          <h2>What do you want to make?</h2>
+        </div>
+        <div className="start-cards brand-makers" role="list">
+          {BRAND_MAKERS.map((m) => (
+            <button key={m.place} role="listitem" className="start-card" onClick={() => onMake(m.place)}>
+              <GlassIcon name={m.place} size={19} tile />
+              <span className="start-text">
+                <strong>{m.title}</strong>
+                <span>{m.sub}</span>
+              </span>
+              <span className="start-arrow" aria-hidden>
+                →
+              </span>
+            </button>
+          ))}
+        </div>
+      </section>
+
+      <section className="g-step">
+        <div className="g-head">
+          <span className="g-num">2</span>
+          <h2>Or plan my week</h2>
+          <span className="step-opt">a post for each day, ready to make</span>
+        </div>
+        <WeekPlan brand={brand} mode={mode} onUse={onUseIdea} />
+      </section>
+    </>
   );
 }
 
