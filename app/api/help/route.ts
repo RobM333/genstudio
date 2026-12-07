@@ -4,6 +4,7 @@ import { checkPrompt } from "@/lib/safety";
 import { DAILY_HELP_LIMIT, HELP_MAX_QUESTION, HELP_SORRY, helpGuide, offlineAnswer, parseHelp, type HelpTurn } from "@/lib/help";
 import { formatCost, getModel, MODELS, estimateCost } from "@/lib/models";
 import { AD_PRICES, checkCost, sceneCount } from "@/lib/adplan";
+import { WRITER_MODEL } from "@/lib/backups";
 
 export const dynamic = "force-dynamic";
 
@@ -46,7 +47,7 @@ export async function POST(req: Request) {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const result = (await Promise.race([
       askWriter({
-        model: process.env.ENHANCER_MODEL || "google/gemini-2.5-flash",
+        model: WRITER_MODEL(),
         system_prompt: helpGuide(prices(), page),
         prompt: `${convo ? `Earlier in this chat:\n${convo}\n\n` : ""}The person asks: ${question}`,
       }),

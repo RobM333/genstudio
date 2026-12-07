@@ -3,6 +3,7 @@ import { getMode } from "@/lib/config";
 import { checkPrompt } from "@/lib/safety";
 import { cleanBrand } from "@/lib/brand";
 import { directorInstructions, directorWithRules, parseDirector } from "@/lib/director";
+import { WRITER_MODEL } from "@/lib/backups";
 
 export const dynamic = "force-dynamic";
 
@@ -33,7 +34,7 @@ export async function POST(req: Request) {
       let timer: ReturnType<typeof setTimeout> | undefined;
       const result = (await Promise.race([
         askWriter({
-            model: process.env.ENHANCER_MODEL || "google/gemini-2.5-flash",
+            model: WRITER_MODEL(),
             system_prompt: directorInstructions(kind, brand),
             prompt: `The idea:\n${idea}${answers ? `\n\nThe user's answers to your questions:\n${answers}\nDon't ask these again.` : ""}`,
           }),

@@ -38,8 +38,21 @@ export const BACKUPS: Record<string, string[]> = {
   "fal-ai/kling-video/v3/pro/image-to-video": ["bytedance/seedance-2.5/image-to-video"],
 };
 
-/** The AI writer models behind planning, prompt boosting and checks, best first. */
-export const WRITER_MODELS = ["google/gemini-2.5-flash", "openai/gpt-4.1-mini", "anthropic/claude-haiku-4.5"];
+/**
+ * The AI writer models behind planning, prompt boosting and checks, best first.
+ * (7 Dec 2026: OpenRouter retired google/gemini-2.5-flash, so every picture check failed. Change the first model here only.)
+ */
+export const WRITER_MODELS = ["google/gemini-3.8-flash", "openai/gpt-4.1-mini", "anthropic/claude-haiku-4.5"];
+
+/** The writer model to use: ENHANCER_MODEL if set, else the first writer model. */
+export const WRITER_MODEL = (): string => process.env.ENHANCER_MODEL?.trim() || WRITER_MODELS[0];
+
+/** The writer model to try after this one, if any (used when a check's model turns out to be gone). */
+export function nextWriterModel(current: string): string | undefined {
+  const order = [WRITER_MODEL(), ...WRITER_MODELS.filter((m) => m !== WRITER_MODEL())];
+  const i = order.indexOf(current);
+  return i === -1 ? undefined : order[i + 1];
+}
 
 /** A backup may cost up to double the first model, or up to 12 cents more for one job. */
 export function backupCostOk(first: ModelInfo, backup: ModelInfo, duration?: number): boolean {

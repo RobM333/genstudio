@@ -5,6 +5,7 @@ import { checkPrompt } from "@/lib/safety";
 import { IMAGE_ANALYZER } from "@/lib/analyze";
 import { fal, submitCheck } from "@/lib/fal";
 import { lookInstructions, parseLook, peopleInstructions } from "@/lib/postpack";
+import { WRITER_MODEL } from "@/lib/backups";
 
 export const dynamic = "force-dynamic";
 
@@ -44,7 +45,7 @@ export async function POST(req: Request) {
   if (mode === "locked") return NextResponse.json({ error: "Real generation is switched off." }, { status: 403 });
   if (!isFalMediaUrl(url)) return NextResponse.json({ error: "Only results made in ToastyFly can be used." }, { status: 400 });
   try {
-    const { request_id } = await submitCheck(IMAGE_ANALYZER, { model: "google/gemini-2.5-flash", prompt: body.find === "people" ? peopleInstructions() : lookInstructions(prompt, kind), image_urls: [url] });
+    const { request_id } = await submitCheck(IMAGE_ANALYZER, { model: WRITER_MODEL(), prompt: body.find === "people" ? peopleInstructions() : lookInstructions(prompt, kind), image_urls: [url] });
     return NextResponse.json({ status: "IN_QUEUE", requestId: request_id });
   } catch (err) {
     console.error("postpack look submit failed", err);

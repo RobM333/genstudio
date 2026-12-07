@@ -3,6 +3,7 @@ import { getMode } from "@/lib/config";
 import { checkPrompt } from "@/lib/safety";
 import { safeFetch } from "@/lib/safefetch";
 import { brandReadInstructions, parseBrandGuess, readBrandPage, type BrandGuess } from "@/lib/brandbrain";
+import { WRITER_MODEL } from "@/lib/backups";
 
 export const dynamic = "force-dynamic";
 
@@ -41,7 +42,7 @@ export async function POST(req: Request) {
       const { askWriter } = await import("@/lib/fal");
       let timer: ReturnType<typeof setTimeout> | undefined;
       const result = (await Promise.race([
-        askWriter({ model: process.env.ENHANCER_MODEL || "google/gemini-2.5-flash", system_prompt: brandReadInstructions(), prompt: `Website text:\n${site.text}` }),
+        askWriter({ model: WRITER_MODEL(), system_prompt: brandReadInstructions(), prompt: `Website text:\n${site.text}` }),
         new Promise<never>((_, reject) => {
           timer = setTimeout(() => reject(new Error("brand read timed out")), TIMEOUT_MS);
         }),

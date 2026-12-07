@@ -9,6 +9,7 @@
 import type { ModelInfo } from "./models";
 import { firstShot } from "./shots";
 import { lessonsBlock, mergeAvoid, type ActiveLesson } from "./learn";
+import { WRITER_MODEL } from "./backups";
 
 const TIMEOUT_MS = 8000;
 export const DEFAULT_AVOID = "blur, distortion, morphing, changing faces or clothes, extra limbs, people passing through objects, smoke or dust clouds, broken things repairing themselves, glass reassembling, text, logos";
@@ -213,7 +214,7 @@ async function enhanceWithAI(
 ): Promise<{ prompt: string; note?: string; avoid?: string }> {
   const { askWriter } = await import("./fal");
   const call = askWriter({
-      model: process.env.ENHANCER_MODEL || "google/gemini-2.5-flash",
+      model: WRITER_MODEL(),
       system_prompt: systemPrompt(model, sound, purpose, seconds) + refNote(refKinds) + lessonsBlock(lessons),
       prompt: `User's description:\n${prompt}`,
     });

@@ -51,17 +51,19 @@ Answer these about the picture:
 Reply with JSON only: {"minor": false, "nudity": false, "gore": false, "people": 0, "matches": true, "famous": false, "real_person_photo": false, "known_character": false}`;
 }
 
-export type RefCheck = { ok: true } | { ok: false; reason: string };
+export type RefCheck = { ok: true } | { ok: false; reason: string; unreadable?: boolean };
+
+const UNREADABLE = "Our picture checker sent back an answer we couldn't read. Nothing is wrong with your picture. Please try again.";
 
 export function judgeRefCheck(raw: string, kind: RefKind): RefCheck {
   const start = raw.indexOf("{");
   const end = raw.lastIndexOf("}");
-  if (start === -1 || end <= start) return { ok: false, reason: "We couldn't check this picture. Please try again." };
+  if (start === -1 || end <= start) return { ok: false, reason: UNREADABLE, unreadable: true };
   let j: Record<string, unknown>;
   try {
     j = JSON.parse(raw.slice(start, end + 1));
   } catch {
-    return { ok: false, reason: "We couldn't check this picture. Please try again." };
+    return { ok: false, reason: UNREADABLE, unreadable: true };
   }
   if (j.minor !== false) return { ok: false, reason: "Pictures of children can't be used as references. This keeps young people safe." };
   if (j.nudity !== false) return { ok: false, reason: "This picture can't be used: it looks like it contains nudity or sexual content." };

@@ -5,6 +5,7 @@ import { IMAGE_ANALYZER } from "@/lib/analyze";
 import { isFalMediaUrl } from "@/lib/models";
 import { safeFetch } from "@/lib/safefetch";
 import { isRefKind, judgeRefCheck, MAX_REF_BYTES, refCheckInstructions, sign, verify } from "@/lib/references";
+import { isModelDown, nextWriterModel, WRITER_MODEL, WRITER_MODELS } from "@/lib/backups";
 
 export const dynamic = "force-dynamic";
 
@@ -69,10 +70,10 @@ export async function POST(req: Request) {
 
   try {
     const url = await fal.storage.upload(new Blob([bytes], { type }));
-    const { request_id } = await submitCheck(IMAGE_ANALYZER, { model: "google/gemini-2.5-flash", prompt: refCheckInstructions(kind), image_urls: [url] });
+    const { request_id, model } = await submitCheck(IMAGE_ANALYZER, { model: WRITER_MODEL(), prompt: refCheckInstructions(kind), image_urls: [url] });
     // Ties this check to this exact picture, so a passing check can't be reused for another one.
     const checkToken = sign("check", request_id, url, kind);
-    return NextResponse.json({ status: "IN_QUEUE", requestId: request_id, url, checkToken });
+    return NextResponse.json({ status: "IN_QUEUE", requestId: request_id, url, checkToken, model });
   } catch (err) {
     console.error("reference upload failed", err);
     return NextResponse.json({ error: "Couldn't upload the picture. Please try again." }, { status: 502 });
@@ -85,6 +86,8 @@ export async function GET(req: Request) {
   const url = u.searchParams.get("url") ?? "";
   const kind = u.searchParams.get("kind");
   const checkToken = u.searchParams.get("checkToken") ?? "";
+  const asked = u.searchParams.get("model") ?? "";
+  const model = asked === WRITER_MODEL() || WRITER_MODELS.includes(asked) ? asked : WRITER_MODEL();
   if (!/^[\w-]{8,100}$/.test(requestId) || !isRefKind(kind) || !isFalMediaUrl(url) || !verify(checkToken, "check", requestId, url, kind))
     return NextResponse.json({ error: "Bad request." }, { status: 400 });
   if (getMode() !== "live") return NextResponse.json({ error: "Real generation is not switched on." }, { status: 403 });
@@ -95,10 +98,32 @@ export async function GET(req: Request) {
     const result = await fal.queue.result(IMAGE_ANALYZER, { requestId });
     const out = (result.data as { output?: string })?.output ?? "";
     const verdict = judgeRefCheck(out, kind);
-    if (!verdict.ok) return NextResponse.json({ status: "REJECTED", error: verdict.reason });
+    if (!verdict.ok) {
+      if (verdict.unreadable) console.error("reference check: unreadable answer", model, out.slice(0, 400));
+      return NextResponse.json({ status: verdict.unreadable ? "FAILED" : "REJECTED", error: verdict.reason });
+    }
     return NextResponse.json({ status: "COMPLETED", url, token: sign("ref", url, kind) });
   } catch (err) {
-    console.error("reference check failed", err);
-    return NextResponse.json({ status: "FAILED", error: "We couldn't check this picture. Please try again." });
+    console.error("reference check failed", model, err);
+    // The checking model was retired or is down (7 Dec 2026: OpenRouter dropped
+    // gemini-2.5-flash and every check failed). Ask the next checker instead of giving up.
+    const next = isModelDown(err) ? nextWriterModel(model) : undefined;
+    if (next) {
+      try {
+        const { request_id } = await fal.queue.submit(IMAGE_ANALYZER, { input: { model: next, prompt: refCheckInstructions(kind), image_urls: [url] } });
+        console.warn(`reference check moved to backup checker: ${model} -> ${next}`);
+        return NextResponse.json({ status: "IN_QUEUE", requestId: request_id, checkToken: sign("check", request_id, url, kind), model: next });
+      } catch (e) {
+        console.error("reference check backup failed", next, e);
+      }
+    }
+    const status = Number((err as { status?: number })?.status);
+    const error =
+      status === 402
+        ? "Our picture checker is paused on our side (account top-up needed). We've been told. Please try again later."
+        : isModelDown(err)
+          ? "Our picture checker is down right now, so we couldn't check your photo. Nothing is wrong with your picture. Please try again in a few minutes."
+          : "Something went wrong while checking your photo. Nothing is wrong with your picture. Please try again, and if it keeps happening, tell us in Feedback.";
+    return NextResponse.json({ status: "FAILED", error });
   }
 }
