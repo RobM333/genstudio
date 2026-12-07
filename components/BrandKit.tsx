@@ -119,8 +119,9 @@ export default function BrandKit({
       <section className="g-step">
         <div className="g-head">
           <span className="g-num">1</span>
-          <h2>Name and look</h2>
+          <h2>Help us understand your brand</h2>
         </div>
+        <p className="muted small g-hint">Your name, colours, style and the way you talk. The more we know, the more every result looks like you.</p>
         <label className="sub-label" htmlFor="brand-name">
           Brand name
         </label>
