@@ -23,7 +23,7 @@ export const TOOLS: Tool[] = [
   { place: "sizes", emoji: "📣", name: "Post Everywhere", plain: "Make a post you already have fit every app's size." },
   { place: "brand", emoji: "🎨", name: "Brand kit", plain: "Save your name, colours, logo and voice once. Everything uses them." },
   { place: "gallery", emoji: "🗂️", name: "Gallery", plain: "Everything you've made, ready to download or change." },
-  { place: "pricing", emoji: "◇", name: "Pricing", plain: "Plans and credits." },
+  { place: "pricing", emoji: "◇", name: "Subscription", plain: "Plans and credits." },
   { place: "film", emoji: "🎞️", name: "Film Set", plain: "Direct it like a film: camera, lens and light, shot by shot.", more: true },
   { place: "script", emoji: "📜", name: "Script to Video", plain: "Paste your own script and get a full video, every word kept.", more: true },
   { place: "clips", emoji: "✂️", name: "Clip My Video", plain: "Turn a long video into short clips for TikTok, Reels and Shorts.", more: true },
