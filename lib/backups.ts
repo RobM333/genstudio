@@ -40,9 +40,11 @@ export const BACKUPS: Record<string, string[]> = {
 
 /**
  * The AI writer models behind planning, prompt boosting and checks, best first.
- * (7 Dec 2026: OpenRouter retired google/gemini-2.5-flash, so every picture check failed. Change the first model here only.)
+ * (7 Dec 2026: OpenRouter retired google/gemini-2.5-flash, so every picture check failed. Its successor
+ * google/gemini-3.8-flash refuses our calls: "Reasoning is mandatory for this endpoint". gpt-4.1-mini was
+ * already the working backup, so it leads now. Change the first model here only.)
  */
-export const WRITER_MODELS = ["google/gemini-3.8-flash", "openai/gpt-4.1-mini", "anthropic/claude-haiku-4.5"];
+export const WRITER_MODELS = ["openai/gpt-4.1-mini", "anthropic/claude-haiku-4.5", "google/gemini-3.5-flash-lite"];
 
 /** The writer model to use: ENHANCER_MODEL if set, else the first writer model. */
 export const WRITER_MODEL = (): string => process.env.ENHANCER_MODEL?.trim() || WRITER_MODELS[0];
@@ -93,7 +95,7 @@ export function isModelDown(err: unknown): boolean {
   if (status === 401 || status === 402 || status === 403) return false;
   if (status === 404 || status === 410) return true;
   if (status === 429 || status >= 500) return true;
-  if (status === 422 || status === 400) return /not found|no longer|deprecated|retired|unavailable|does not exist|unknown (app|model|endpoint)/i.test(detail);
+  if (status === 422 || status === 400) return /not found|no longer|deprecated|retired|unavailable|does not exist|unknown (app|model|endpoint)|mandatory|not supported|unsupported|invalid model/i.test(detail);
   // No status at all: the service didn't answer (network trouble, timeout).
   return !status;
 }
