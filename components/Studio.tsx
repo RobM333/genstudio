@@ -4983,12 +4983,6 @@ export default function Studio({ mode }: { mode: AppMode }) {
             Brand kit
             {hasBrand(brand) && <span className="brand-dot" style={{ background: brand.colors?.[0] ?? "var(--accent)" }} aria-hidden />}
           </button>
-          <Link href="/pricing" className="nav-item">
-            <span className="nav-icon" aria-hidden>
-              <GlassIcon name="pricing" size={18} />
-            </span>
-            Pricing
-          </Link>
           <button className="nav-group nav-more-toggle" onClick={() => setMoreOpen(!moreShown)} aria-expanded={moreShown}>
             More tools <span className="nav-more-arrow" aria-hidden>›</span>
           </button>
@@ -5028,6 +5022,13 @@ export default function Studio({ mode }: { mode: AppMode }) {
             </span>
             Feedback
           </button>
+          {/* Plans live near the bottom, above Sign out (Rob, 2026-12-07). */}
+          <Link href="/pricing" className="nav-item" title="Plans and credits">
+            <span className="nav-icon" aria-hidden>
+              <GlassIcon name="pricing" size={18} />
+            </span>
+            Subscription
+          </Link>
           <SignOutButton />
         </nav>
 

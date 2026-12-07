@@ -177,7 +177,7 @@ export function MobileNav({ current, onGo, onFeedback }: { current: Place; onGo:
           {[false, true].map((extra) => (
             <Fragment key={String(extra)}>
               {extra && <div className="mobile-more-group">More tools</div>}
-              {TOOLS.filter((t) => !!t.more === extra).map((t) => (
+              {TOOLS.filter((t) => !!t.more === extra && t.place !== "pricing").map((t) => (
                 <button key={t.place} className="mobile-tool" onClick={() => go(t.place)}>
                   <GlassIcon name={t.place} size={20} tile />
                   <span className="start-text">
@@ -203,6 +203,13 @@ export function MobileNav({ current, onGo, onFeedback }: { current: Place; onGo:
               </span>
             </button>
           )}
+          <button className="mobile-tool" onClick={() => go("pricing")}>
+            <GlassIcon name="pricing" size={20} tile />
+            <span className="start-text">
+              <strong>Subscription</strong>
+              <span>Plans and credits.</span>
+            </span>
+          </button>
           <SignOutButton variant="phone" />
         </div>
       )}
