@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getMode } from "@/lib/config";
-import { getModel, isFalMediaUrl, PRODUCT_IMAGE_MODEL, REFERENCE_IMAGE_MODEL, REFERENCE_MODEL_IDS, type AspectRatio } from "@/lib/models";
+import { getModel, isFalMediaUrl, pictureUsd, PRODUCT_IMAGE_MODEL, type PictureSize, REFERENCE_IMAGE_MODEL, REFERENCE_MODEL_IDS, type AspectRatio } from "@/lib/models";
 import { makeDemoMedia } from "@/lib/demo";
 import { fal } from "@/lib/fal";
 import { checkPrompt, checkWithPersonPhoto } from "@/lib/safety";
@@ -19,7 +19,7 @@ export const dynamic = "force-dynamic";
 const MAX_PROMPT = 2000;
 
 export async function POST(req: Request) {
-  let body: { modelId?: string; prompt?: string; aspectRatio?: string; duration?: number; sourceUrl?: string; sound?: boolean; enhance?: boolean; purpose?: string; scale?: number; refs?: { url?: string; kind?: string; token?: string; name?: string }[]; productUrl?: string; productToken?: string; lessons?: boolean; sameScene?: boolean; noText?: boolean; check?: boolean };
+  let body: { modelId?: string; prompt?: string; aspectRatio?: string; duration?: number; sourceUrl?: string; sound?: boolean; enhance?: boolean; purpose?: string; scale?: number; refs?: { url?: string; kind?: string; token?: string; name?: string }[]; productUrl?: string; productToken?: string; lessons?: boolean; sameScene?: boolean; noText?: boolean; check?: boolean; size?: string };
   try {
     body = await req.json();
   } catch {
@@ -140,12 +140,15 @@ export async function POST(req: Request) {
   // A new picture made straight from words is looked over before it's shown (lib/finalcheck.ts), so the check is part of its price.
   // Pictures of the person's own product are checked too: the checker compares the result with their photo.
   const checked = body.check === true && (refs.length > 0 ? model.id === PRODUCT_IMAGE_MODEL.id : checksPicture(model));
-  const pay = await payForStep(req, generateUsd(model, duration, body.sound !== false) + (checked ? CHECK_PICTURE_USD : 0), duration ? `${model.name}, ${duration}s` : model.name);
+  // My Product Studio: small previews (the 4 looks) or the big finished picture, priced by size.
+  const size: PictureSize | undefined = model.kind === "image" && (body.size === "small" || body.size === "large") ? body.size : undefined;
+  const usd = size ? pictureUsd(model, size) : generateUsd(model, duration, body.sound !== false);
+  const pay = await payForStep(req, usd + (checked ? CHECK_PICTURE_USD : 0), duration ? `${model.name}, ${duration}s` : model.name);
   if (pay.error) return pay.error;
 
   try {
     // If this model is gone or down, a similar one quietly takes the job (lib/backups.ts).
-    const sent = await submitWithBackups((id, args) => fal.queue.submit(id, args), model, { prompt: finalPrompt, aspectRatio, duration, sourceUrl, sound: body.sound !== false, refUrls, avoid, scale: Number(body.scale) || undefined });
+    const sent = await submitWithBackups((id, args) => fal.queue.submit(id, args), model, { prompt: finalPrompt, aspectRatio, duration, sourceUrl, sound: body.sound !== false, refUrls, avoid, scale: Number(body.scale) || undefined, size });
     await pay.done(sent.requestId);
     return NextResponse.json({ status: "IN_QUEUE", requestId: sent.requestId, modelId: sent.model.id, aspectRatio, duration, enhancedPrompt, enhanceNote, lessons: lessonIds, credits: pay.credits || undefined });
   } catch (err) {

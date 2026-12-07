@@ -30,8 +30,8 @@ export default function ProductStudio({
   onRefs: (refs: RefItem[]) => void;
   kit?: RefItem[];
   onSave?: (r: RefItem) => void;
-  /** Estimated cost in USD of a picture and a short video with these pictures. */
-  costs: { image: number; looks: number; video: number };
+  /** Estimated cost in USD of a picture and a short video with these pictures. The 4 looks are priced apart from making the chosen one big. */
+  costs: { image: number; looks: number; finish: number; video: number };
   /** Product templates from the Templates page, offered as more scenes. */
   templates: Template[];
   onTemplate: (t: Template) => void;
@@ -172,7 +172,11 @@ export default function ProductStudio({
                   Just one picture
                 </button>
               </div>
-              {looks && <p className="muted small ps-looks-note">{LOOK_STYLES.map((l) => l.label).join(", ")}. Pick your favourite, then press Make it.</p>}
+              {looks && (
+                <p className="muted small ps-looks-note">
+                  {LOOK_STYLES.map((l) => l.label).join(", ")}. You see them as small previews, pick your favourite, then press Make it to get it big, sharp and ready to download.
+                </p>
+              )}
             </>
           )}
           <div className="sub-label">Size</div>
@@ -198,7 +202,7 @@ export default function ProductStudio({
           <p className="hint">
             {output === "ad"
               ? "Opens Full ad with your photo added. You see the plan and an estimated price before anything is made."
-              : `${fourLooks ? "Price includes your finished favourite. " : ""}We keep your ${noun} as close to your photo as we can${subject === "product" ? " and check it before you see it" : ""}. Very small print can come out soft.`}{" "}
+              : `${fourLooks ? `This price is for the 4 small looks. Making your favourite big is est. ${formatCost(costs.finish)} more, and you see that price again before you press Make it. ` : ""}We keep your ${noun} as close to your photo as we can${subject === "product" ? " and check it before you see it" : ""}. Very small print can come out soft.`}{" "}
             {output !== "ad" && (mode === "demo" ? `Free in demo mode (live estimate ${formatCost(cost)}).` : COST_NOTE)}
           </p>
           {!hasSubject && <p className="muted small">Add your {subject === "product" ? "product photo" : "photo"} in step 1 to start.</p>}

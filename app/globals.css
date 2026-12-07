@@ -2337,6 +2337,19 @@ input:where([type="range"]) { accent-color: #c9cfdd; }
 .look-name { font-size: 12px; text-align: center; }
 .looks-go { width: 100%; }
 @media (max-width: 560px) { .looks-row { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* Rob, 2026-12-07: the 4 looks are small previews only. No big view, no easy save. */
+.looks-stage { max-width: 820px; }
+.looks-title { margin: 0 0 4px; font-size: 18px; }
+.looks-stage .looks-row { max-width: 720px; margin-left: auto; margin-right: auto; }
+.look-guard { position: relative; max-width: 180px; width: 100%; margin: 0 auto; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
+.look-guard img { pointer-events: none; -webkit-user-drag: none; }
+.look-mark { position: absolute; inset: auto 0 6px; text-align: center; font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: rgba(255, 255, 255, 0.72); text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7); pointer-events: none; }
+.looks-made { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.looks-back { display: inline-block; margin: 0 0 8px; }
+.looks-side { margin: 10px 0 0; }
+.keep-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; margin: 12px 0; }
+.keep-btn { display: inline-flex; align-items: center; gap: 6px; }
+.keep-done { display: inline-flex; align-items: center; gap: 6px; }
 
 /* My Product Studio is the front door (Rob, 2026-12-04): the first start card runs full width with the
    thin cyan-to-violet glass edge; other tools sit under "More tools" in every menu. */

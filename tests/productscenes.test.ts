@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { LOOK_STYLES, lookPrompt, looksCost, PRODUCT_SCENES, PRODUCT_SIZES, productPrompt, scenesFor } from "../lib/productscenes";
-import { getModel, PRODUCT_IMAGE_MODEL, REFERENCE_IMAGE_MODEL, referenceModelFor, estimateCost } from "../lib/models";
+import { getModel, pictureUsd, PRODUCT_IMAGE_MODEL, REFERENCE_IMAGE_MODEL, referenceModelFor, estimateCost } from "../lib/models";
 import { backupsFor, BACKUPS } from "../lib/backups";
 import { checkPrompt } from "../lib/safety";
 
@@ -41,14 +41,23 @@ assert.equal(productPrompt("product", "  "), "");
 // No coloured words promising perfection (Rob: don't over-promise)
 assert.ok(!/exact|perfect|guarantee/i.test(PRODUCT_SCENES.map((s) => s.where).join(" ")));
 
-// 4 looks: four different styles, each a safe prompt; the price is four pictures plus making one bigger
+// 4 looks: four different styles, each a safe prompt; the price is four small previews (making one big is priced apart)
 assert.equal(LOOK_STYLES.length, 4);
 assert.equal(new Set(LOOK_STYLES.map((l) => l.words)).size, 4);
 for (const l of LOOK_STYLES) assert.ok(checkPrompt(lookPrompt(productPrompt("product", "on wet rocks"), l.id)).ok);
 assert.match(lookPrompt("Base.", "golden"), /^Base\. Warm golden-hour/);
 assert.equal(lookPrompt("Base.", "nope"), "Base.");
-assert.ok(Math.abs(looksCost(0.09, 0.01) - 0.37) < 1e-9);
+assert.ok(Math.abs(looksCost(0.06) - 0.24) < 1e-9);
 // Rob's rule: never the word "draft"
 assert.ok(!/draft/i.test(JSON.stringify(LOOK_STYLES) + JSON.stringify(PRODUCT_SCENES)));
+
+// Rob, 2026-12-07: the 4 looks are made small (0.5K) and the chosen one big (2K), priced by size
+const base = { prompt: "x", aspectRatio: "1:1" as const, refUrls: ["https://fal.media/a.png"] };
+assert.equal(PRODUCT_IMAGE_MODEL.buildInput({ ...base, size: "small" }).resolution, "0.5K");
+assert.equal(PRODUCT_IMAGE_MODEL.buildInput({ ...base, size: "large" }).resolution, "2K");
+assert.equal(PRODUCT_IMAGE_MODEL.buildInput(base).resolution, "1K");
+assert.ok(Math.abs(pictureUsd(PRODUCT_IMAGE_MODEL, "small") - 0.06) < 1e-9);
+assert.ok(Math.abs(pictureUsd(PRODUCT_IMAGE_MODEL, "large") - 0.12) < 1e-9);
+assert.equal(pictureUsd(REFERENCE_IMAGE_MODEL, "small"), estimateCost(REFERENCE_IMAGE_MODEL));
 
 console.log("product scenes tests passed");
