@@ -1640,6 +1640,20 @@ select.text-input { appearance: auto; }
 .postpack-warn { color: var(--warn); }
 .postpack-words summary { cursor: pointer; color: var(--muted); }
 .postpack-words p { white-space: pre-wrap; margin: 6px 0; padding: 8px; border-radius: 8px; background: rgba(255,255,255,0.04); }
+.postpack-words-text { cursor: text; border: 1px solid transparent; transition: border-color .15s ease; overflow-wrap: anywhere; }
+.postpack-words-text:hover, .postpack-words-text:focus-visible { border-color: rgba(200,215,255,0.28); outline: none; }
+.postpack-words-edit {
+  display: block; width: 100%; box-sizing: border-box; min-height: 96px; margin: 6px 0; padding: 8px;
+  resize: vertical; font: inherit; line-height: 1.45; color: var(--text, #f2f2f5);
+  border-radius: 8px; border: 1px solid rgba(200,215,255,0.35);
+  background: rgba(10,12,20,0.55); box-shadow: 0 0 0 3px rgba(160,190,255,0.08), inset 0 1px 0 rgba(255,255,255,0.05);
+}
+.postpack-words-edit:focus { outline: none; border-color: rgba(210,225,255,0.6); }
+.postpack-words-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.postpack-words-actions .btn { display: inline-flex; align-items: center; gap: 5px; min-height: 36px; white-space: nowrap; }
+@media (max-width: 600px) { .postpack-words-actions { gap: 4px; } .postpack-words-actions .btn { padding: 6px 9px; min-height: 40px; white-space: normal; max-width: 100%; text-align: left; } }
+.postpack-edited { color: var(--muted); font-style: italic; }
+.postpack-count { display: block; margin-bottom: 2px; }
 
 /* Every size page */
 .everysize-upload { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 18px 0 8px; }
