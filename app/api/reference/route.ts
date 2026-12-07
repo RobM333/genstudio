@@ -107,7 +107,9 @@ export async function GET(req: Request) {
     console.error("reference check failed", model, err);
     // The checking model was retired or is down (7 Dec 2026: OpenRouter dropped
     // gemini-2.5-flash and every check failed). Ask the next checker instead of giving up.
-    const next = isModelDown(err) ? nextWriterModel(model) : undefined;
+    // Any failure except our own key or balance moves on: a checker that can't answer must never block a good photo.
+    const st = Number((err as { status?: number })?.status);
+    const next = st === 401 || st === 402 || st === 403 ? undefined : nextWriterModel(model);
     if (next) {
       try {
         const { request_id } = await fal.queue.submit(IMAGE_ANALYZER, { input: { model: next, prompt: refCheckInstructions(kind), image_urls: [url] } });
@@ -117,9 +119,8 @@ export async function GET(req: Request) {
         console.error("reference check backup failed", next, e);
       }
     }
-    const status = Number((err as { status?: number })?.status);
     const error =
-      status === 402
+      st === 402
         ? "Our picture checker is paused on our side (account top-up needed). We've been told. Please try again later."
         : isModelDown(err)
           ? "Our picture checker is down right now, so we couldn't check your photo. Nothing is wrong with your picture. Please try again in a few minutes."

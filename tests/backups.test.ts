@@ -83,6 +83,8 @@ async function main() {
     body: { detail: [{ msg: "google/gemini-2.5-flash is no longer available on OpenRouter: no provider serves this model anymore." }] },
   });
   assert.equal(isModelDown(retired), true);
+  // gemini-3.8-flash refused our calls this way; it counts as "can't use this model" too.
+  assert.equal(isModelDown(Object.assign(new Error("x"), { status: 422, body: { detail: [{ msg: "Reasoning is mandatory for this endpoint and cannot be disabled." }] } })), true);
   assert.notEqual(WRITER_MODEL(), "google/gemini-2.5-flash");
   assert.equal(nextWriterModel(WRITER_MODELS[0]), WRITER_MODELS[1]);
   assert.equal(nextWriterModel(WRITER_MODELS[WRITER_MODELS.length - 1]), undefined);
