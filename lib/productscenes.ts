@@ -78,7 +78,10 @@ export function lookPrompt(base: string, styleId: string): string {
   return st ? `${base} ${st.words}` : base;
 }
 
-/** What 4 looks cost: four pictures (each checked), then the chosen one made bigger. */
-export function looksCost(onePicture: number, enlarge: number): number {
-  return LOOK_STYLES.length * onePicture + enlarge;
+/**
+ * What the 4 looks cost: four small previews (Rob, 2026-12-07: they are paid
+ * for, and only shown small). Making the chosen one big is priced on its own.
+ */
+export function looksCost(onePreview: number): number {
+  return LOOK_STYLES.length * onePreview;
 }

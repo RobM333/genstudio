@@ -54,7 +54,7 @@ export const FIRST_TIPS: Partial<Record<Place, string>> = {
   create: "Four steps, top to bottom. Everything already has a good setting, so you can type what you want and press Generate. Not sure what to type? Try \"Give me ideas\".",
   product: "Upload a photo of your product, or of yourself, then pick a scene. We keep the real thing as close to your photo as we can, and check it before you see it.",
   templates: "Pick a design, fill in a couple of blanks, and it comes out the right size for where you'll post it.",
-  gallery: "Everything you make lands here. Open one to download it, or tell me in the chat what to change.",
+  gallery: "What you make lands here. From My Product Studio, only the pictures you add. Open one to download it, or tell me in the chat what to change.",
   film: "Write what happens in each shot. Leave the camera choices on Auto and we pick what suits the shot, or choose your own like a director.",
   script: "Paste your script, pick a look and a voice, then press Plan my shots. You'll see every line with its shot and the price before anything is made.",
   clips: "Upload a long video. We find the best moments and you pick which ones to keep. Uploading and finding moments costs very little; you see the price first.",
