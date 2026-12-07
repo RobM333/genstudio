@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { isCronKey } from "@/lib/accounts/session";
 import { sendEmail } from "@/lib/accounts/mail";
 import { kv } from "@/lib/accounts/kv";
-import { askWriter } from "@/lib/fal";
+import { fal } from "@/lib/fal";
 import { appEndpoints, checkAllModels, checkUrl, checkWriter, listCategory, newTopModels, problemKey, problems, shouldEmail, WATCH_CATEGORIES, type HealthReport, type ServiceCheck } from "@/lib/health";
 
 export const dynamic = "force-dynamic";
@@ -49,7 +49,9 @@ export async function POST(req: Request) {
 }
 
 async function checkServices(origin: string): Promise<ServiceCheck[]> {
-  const checks: Promise<ServiceCheck>[] = [checkWriter(askWriter), checkUrl("The ToastyFly website", `${origin}/`)];
+  const checks: Promise<ServiceCheck>[] = [// Asks the first writer model directly, with no backup, so a retired main model shows up here
+    // (7 Dec 2026: gemini-2.5-flash was retired; backups hid it from this check while picture checks failed).
+    checkWriter((input) => fal.run("openrouter/router", { input: input as { model: string; prompt: string } }) as Promise<{ data?: { output?: string } }>), checkUrl("The ToastyFly website", `${origin}/`)];
   const pixabay = process.env.PIXABAY_API_KEY?.trim();
   if (pixabay) checks.push(checkUrl("Pixabay stock videos", `https://pixabay.com/api/videos/?key=${encodeURIComponent(pixabay)}&q=coffee&per_page=3`));
   const results = await Promise.all(checks);

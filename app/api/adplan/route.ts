@@ -4,6 +4,7 @@ import { checkPrompt } from "@/lib/safety";
 import { cleanBrand } from "@/lib/brand";
 import { refName } from "@/lib/references";
 import { PLAN_REF_KINDS, adLanguage, AD_LENGTHS, AD_TONES, adPlanInstructions, adPlanWithRules, parseAdPlan, planTexts, revisePlanInstructions, type AdBrief, type AdPlan } from "@/lib/adplan";
+import { WRITER_MODEL } from "@/lib/backups";
 
 export const dynamic = "force-dynamic";
 
@@ -47,7 +48,7 @@ export async function POST(req: Request) {
         : `Product: ${brief.product}\nAudience: ${brief.audience || "not given, pick the most likely buyers"}`;
       const result = (await Promise.race([
         askWriter({
-            model: process.env.ENHANCER_MODEL || "google/gemini-2.5-flash",
+            model: WRITER_MODEL(),
             system_prompt: revising ? revisePlanInstructions(brief) : adPlanInstructions(brief),
             prompt,
           }),

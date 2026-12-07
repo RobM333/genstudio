@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getMode } from "@/lib/config";
 import { checkPrompt } from "@/lib/safety";
 import { cleanBrand } from "@/lib/brand";
+import { WRITER_MODEL } from "@/lib/backups";
 import {
   aboutBusiness,
   adaptInstructions,
@@ -37,7 +38,7 @@ async function ask(system: string, prompt: string): Promise<string> {
   const { askWriter } = await import("@/lib/fal");
   let timer: ReturnType<typeof setTimeout> | undefined;
   const result = (await Promise.race([
-    askWriter({ model: process.env.ENHANCER_MODEL || "google/gemini-2.5-flash", system_prompt: system, prompt }),
+    askWriter({ model: WRITER_MODEL(), system_prompt: system, prompt }),
     new Promise<never>((_, reject) => {
       timer = setTimeout(() => reject(new Error("ideas timed out")), TIMEOUT_MS);
     }),

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { BACKUPS, backupRequestId, backupsFor, isModelDown, readBackupRequestId, runWriter, submitWithBackups, WRITER_MODELS } from "../lib/backups";
+import { BACKUPS, backupRequestId, backupsFor, isModelDown, nextWriterModel, readBackupRequestId, runWriter, submitWithBackups, WRITER_MODEL, WRITER_MODELS } from "../lib/backups";
+import { judgeRefCheck } from "../lib/references";
 import { allModelIds, getModel } from "../lib/models";
 import { appEndpoints, judgeModel, newTopModels, problems, shouldEmail, problemKey } from "../lib/health";
 
@@ -74,6 +75,24 @@ async function main() {
   }, "openrouter/router", { model: WRITER_MODELS[0], prompt: "x" });
   assert.equal(r.data?.output, "a plan");
   assert.deepEqual(asked, WRITER_MODELS.slice(0, 2));
+
+  // 7 Dec 2026: the picture check's model was retired. fal reports it when the answer is fetched,
+  // as a 422 whose detail says so; that counts as "model gone", and the next checker is tried.
+  const retired = Object.assign(new Error("Unprocessable Entity"), {
+    status: 422,
+    body: { detail: [{ msg: "google/gemini-2.5-flash is no longer available on OpenRouter: no provider serves this model anymore." }] },
+  });
+  assert.equal(isModelDown(retired), true);
+  assert.notEqual(WRITER_MODEL(), "google/gemini-2.5-flash");
+  assert.equal(nextWriterModel(WRITER_MODELS[0]), WRITER_MODELS[1]);
+  assert.equal(nextWriterModel(WRITER_MODELS[WRITER_MODELS.length - 1]), undefined);
+  assert.equal(nextWriterModel("some/unknown-model"), undefined);
+
+  // A product photo with a clean answer passes; an unreadable answer is a failed check, not a rejected picture.
+  assert.deepEqual(judgeRefCheck('{"minor": false, "nudity": false, "gore": false, "people": 0, "matches": true, "famous": false, "real_person_photo": false, "known_character": false}', "product"), { ok: true });
+  const garbled = judgeRefCheck("Sorry, I can't help with that.", "product");
+  assert.equal(garbled.ok, false);
+  assert.equal(!garbled.ok && garbled.unreadable, true);
 
   // Health: fal's answers are read correctly.
   assert.equal(judgeModel("a", undefined).state, "missing");

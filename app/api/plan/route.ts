@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getMode } from "@/lib/config";
 import { checkPrompt } from "@/lib/safety";
 import { parsePlan, planInstructions, planWithRules, MAX_STORY_SECONDS } from "@/lib/storyboard";
+import { WRITER_MODEL } from "@/lib/backups";
 
 export const dynamic = "force-dynamic";
 
@@ -29,7 +30,7 @@ export async function POST(req: Request) {
       let timer: ReturnType<typeof setTimeout> | undefined;
       const result = (await Promise.race([
         askWriter({
-            model: process.env.ENHANCER_MODEL || "google/gemini-2.5-flash",
+            model: WRITER_MODEL(),
             system_prompt: planInstructions(targetSeconds),
             prompt: `User's idea:\n${prompt}`,
           }),

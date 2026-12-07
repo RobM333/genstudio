@@ -14,13 +14,14 @@ export async function askWriter(input: Record<string, unknown>) {
 }
 
 /** Starts a picture check on the vision writer; tries the backup writer models if the first is gone or down. */
-export async function submitCheck(endpoint: string, input: Record<string, unknown>): Promise<{ request_id: string }> {
-  const { isModelDown, WRITER_MODELS } = await import("./backups");
-  const first = String(input.model ?? WRITER_MODELS[0]);
+export async function submitCheck(endpoint: string, input: Record<string, unknown>): Promise<{ request_id: string; model: string }> {
+  const { isModelDown, WRITER_MODEL, WRITER_MODELS } = await import("./backups");
+  const first = String(input.model ?? WRITER_MODEL());
   let last: unknown;
   for (const model of [first, ...WRITER_MODELS.filter((m) => m !== first)]) {
     try {
-      return await fal.queue.submit(endpoint, { input: { ...input, model } });
+      const { request_id } = await fal.queue.submit(endpoint, { input: { ...input, model } });
+      return { request_id, model };
     } catch (err) {
       last = err;
       if (!isModelDown(err)) throw err;

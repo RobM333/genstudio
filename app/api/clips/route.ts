@@ -4,6 +4,7 @@ import { cleanBrand } from "@/lib/brand";
 import { checkPrompt } from "@/lib/safety";
 import { payForStep } from "@/lib/accounts/current";
 import { CLIP_LENGTHS, momentCount, parsePicks, pickerInstructions, picksWithRules, transcriptForWriter, type ClipLength, type Segment } from "@/lib/clips";
+import { WRITER_MODEL } from "@/lib/backups";
 
 export const dynamic = "force-dynamic";
 
@@ -42,7 +43,7 @@ export async function POST(req: Request) {
       const { askWriter } = await import("@/lib/fal");
       let timer: ReturnType<typeof setTimeout> | undefined;
       const result = (await Promise.race([
-        askWriter({ model: process.env.ENHANCER_MODEL || "google/gemini-2.5-flash", system_prompt: pickerInstructions(length, count, brand), prompt: transcriptForWriter(segs) }),
+        askWriter({ model: WRITER_MODEL(), system_prompt: pickerInstructions(length, count, brand), prompt: transcriptForWriter(segs) }),
         new Promise<never>((_, reject) => {
           timer = setTimeout(() => reject(new Error("clip picker timed out")), TIMEOUT_MS);
         }),

@@ -57,17 +57,25 @@ export function saveRefs(refs: RefItem[]) {
 }
 
 /** Waits for the server's safety check of an uploaded picture; returns the signed picture. */
-export async function finishReference(data: { status?: string; requestId?: string; url?: string; checkToken?: string; token?: string }, kind: RefKindClient): Promise<{ url: string; token: string }> {
+export async function finishReference(data: { status?: string; requestId?: string; url?: string; checkToken?: string; token?: string; model?: string }, kind: RefKindClient): Promise<{ url: string; token: string }> {
   if (data.status === "COMPLETED") return { url: data.url!, token: data.token! };
   const q = new URLSearchParams({ requestId: data.requestId ?? "", url: data.url ?? "", kind, checkToken: data.checkToken ?? "" });
+  if (data.model) q.set("model", data.model);
   for (let i = 0; i < 30; i++) {
     await new Promise((r) => setTimeout(r, 2000));
-    const r = await fetch(`/api/reference?${q}`);
+    const r = await fetch(`/api/reference?${q}`).catch(() => null);
+    if (!r) throw new Error("We lost the connection while checking your photo. Check your internet and try again.");
     const done = await r.json().catch(() => ({}));
-    if (!r.ok || done.status === "REJECTED" || done.status === "FAILED") throw new Error(done.error ?? "Check failed.");
+    if (!r.ok || done.status === "REJECTED" || done.status === "FAILED") throw new Error(done.error ?? "Something went wrong while checking your photo. Please try again.");
     if (done.status === "COMPLETED") return { url: done.url, token: done.token };
+    // The server moved the check to a backup checker: follow the new job.
+    if (done.requestId && done.checkToken) {
+      q.set("requestId", done.requestId);
+      q.set("checkToken", done.checkToken);
+      if (done.model) q.set("model", done.model);
+    }
   }
-  throw new Error("The check took too long. Please try again.");
+  throw new Error("Checking your photo took too long. Please try again.");
 }
 
 /** Shrinks very large photos in the browser so uploads stay quick and under the size limit. */
