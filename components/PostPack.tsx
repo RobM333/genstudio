@@ -5,6 +5,7 @@ import type { AppMode } from "@/lib/config";
 import { COST_NOTE } from "@/lib/models";
 import { languageFromLocale } from "@/lib/adplan";
 import { formatRange } from "@/lib/script";
+import { PlatformIcon, platformsFor } from "./PlatformIcon";
 import { canFillVideo, fileName, getPlace, packCost, packFiles, PLACES, postText, shapeLabel, SIZE_GROUPS, type PlaceId } from "@/lib/postpack";
 import { probeVideo } from "./scriptCheck";
 import { GlassIcon } from "./GlassIcon";
@@ -165,21 +166,30 @@ export default function PostPack({ item, mode, startOpen = false }: { item: Post
           )}
         </div>
         <p className="muted small">
-          Pick the sizes you need. Each one comes out at that exact size{item.kind === "video" ? " and length" : ""}, with the people, product and words kept in view. Apps that use the same size share one file.
+          Tap where you&apos;ll post. We keep the people, product and words in view.
         </p>
         <div className="postpack-places">
           {SIZE_GROUPS.map((g) => {
             const on = g.places.every((id) => places.includes(id));
+            const [word, ratio] = g.label.split(" ");
+            const apps = g.places.map((id) => getPlace(id)?.name).join(", ");
+            const box = 44 / Math.max(g.w, g.h);
             return (
-              <label key={g.key} className="postpack-place">
-                <input type="checkbox" checked={on} onChange={(e) => setPlaces((cur) => PLACES.map((x) => x.id).filter((id) => (g.places.includes(id) ? e.target.checked : cur.includes(id))))} />
-                <span className="postpack-place-text">
-                  <strong>{g.label}</strong>
-                  <span className="muted small">{g.places.map((id) => getPlace(id)?.name).join(", ")}</span>
+              <label key={g.key} className="postpack-place postpack-size" title={`${apps} (${g.w}×${g.h})`}>
+                <input className="sr-only" type="checkbox" checked={on} aria-label={`${g.label}: ${apps}`} onChange={(e) => setPlaces((cur) => PLACES.map((x) => x.id).filter((id) => (g.places.includes(id) ? e.target.checked : cur.includes(id))))} />
+                <span className="postpack-size-tick" aria-hidden>
+                  {on && <GlassIcon name="check" size={14} />}
                 </span>
-                <span className="muted small">
-                  {g.w}×{g.h}
+                <span className="postpack-size-shape" aria-hidden>
+                  <span style={{ width: Math.round(g.w * box), height: Math.round(g.h * box) }} />
                 </span>
+                <strong>{word ?? g.label}</strong>
+                <span className="postpack-size-apps" aria-hidden>
+                  {platformsFor(g.places).map((p) => (
+                    <PlatformIcon key={p} name={p} size={18} />
+                  ))}
+                </span>
+                {ratio && <span className="postpack-size-ratio">{ratio}</span>}
               </label>
             );
           })}
