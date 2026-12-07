@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ADD_SOUND_MODEL, animateModelFor, costRange, EDIT_IMAGE_MODEL, estimateCost, HD_IMAGE_MODEL, HD_VIDEO_MODEL, hdScaleFor, KEYFRAME_MODEL_ID, PRODUCT_IMAGE_MODEL, REFERENCE_IMAGE_MODEL, referenceModelFor, formatCost, COST_NOTE, getModel, MODELS, type AspectRatio, type MediaKind } from "@/lib/models";
+import { ADD_SOUND_MODEL, animateModelFor, costRange, EDIT_IMAGE_MODEL, estimateCost, HD_IMAGE_MODEL, HD_VIDEO_MODEL, hdScaleFor, KEYFRAME_MODEL_ID, pictureUsd, PRODUCT_IMAGE_MODEL, type PictureSize, REFERENCE_IMAGE_MODEL, referenceModelFor, formatCost, COST_NOTE, getModel, MODELS, type AspectRatio, type MediaKind } from "@/lib/models";
 import { allClearlyWrong, CHECK_PICTURE_USD, checksPicture, extraCost, isNewImage, isTextToVideo, jobCost, pickBest, takesFor } from "@/lib/quality";
 import { checkedNote, lengthProblem, remakePrompt, shapeProblem, shouldRemake, trustText, withTechnical, type FinalCheck } from "@/lib/finalcheck";
 import { probeVideo } from "./scriptCheck";
@@ -125,7 +125,12 @@ type Item = {
   rated?: "up" | "down"; // the person's thumbs up or down
   turnedDownOf?: string; // this is the free remake of a result the person turned down (👎)
   remakeUsed?: boolean; // this result was turned down and already had its free remake
-  looks?: { group: string; style: string }; // My Product Studio: one of 4 looks to choose from
+  looks?: { group: string; style: string }; // My Product Studio: one of 4 looks to choose from (small previews, never in the gallery)
+  size?: PictureSize; // My Product Studio: a small preview (4 looks) or the big finished picture
+  resultToken?: string; // a look's signed result, so the chosen one can be made big from it
+  lockFrom?: { url: string; token: string }; // the look this big picture was made from, kept exactly
+  unsaved?: boolean; // My Product Studio: not in the gallery until the person presses Add to gallery
+  visit?: string; // the browser tab visit it was made in, so this visit's results still show before they're added
 };
 
 /** Something the chat offers to do, always shown with its price first. */
@@ -235,7 +240,48 @@ type JobSpec = {
   scale?: number;
   hasAudio?: boolean; // the source already has sound (Sharpen to HD keeps it)
   looks?: { group: string; style: string };
+  size?: PictureSize;
+  lockFrom?: { url: string; token: string };
 };
+
+/** The name My Product Studio's results carry. */
+const PRODUCT_STUDIO = "My Product Studio";
+/** Results from My Product Studio that were never added to the gallery are cleared after this long. */
+const UNSAVED_DAYS = 7;
+
+/**
+ * This browser tab's visit (kept over a reload). My Product Studio's results
+ * from this visit show on the page; earlier ones only if they were added to the gallery.
+ */
+let visitId = "";
+function thisVisit(): string {
+  if (visitId) return visitId;
+  try {
+    visitId = sessionStorage.getItem("genstudio.visit") ?? "";
+    if (!visitId) {
+      visitId = crypto.randomUUID();
+      sessionStorage.setItem("genstudio.visit", visitId);
+    }
+  } catch {
+    visitId = visitId || crypto.randomUUID();
+  }
+  return visitId;
+}
+
+/** A result made in My Product Studio waits for Add to gallery (Rob, 2026-12-07). */
+function startsUnsaved(templateName?: string): Partial<Item> {
+  return templateName === PRODUCT_STUDIO ? { unsaved: true, visit: thisVisit() } : {};
+}
+
+/** In the gallery: everything except the 4 looks and results not added yet. */
+function inGallery(it: Item): boolean {
+  return !it.looks && !it.unsaved;
+}
+
+/** Shown on the page this visit: the gallery, plus this visit's results that aren't added yet. */
+function showsThisVisit(it: Item): boolean {
+  return !it.looks && (!it.unsaved || it.visit === thisVisit());
+}
 
 const AUTO = "auto";
 // The brand kit's words are added after this mark, so "Reuse prompt" can take them off again.
@@ -263,7 +309,10 @@ const EXAMPLES: Record<MediaKind, string[]> = {
 function loadItems(): Item[] {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    return raw ? (JSON.parse(raw) as Item[]) : [];
+    const all = raw ? (JSON.parse(raw) as Item[]) : [];
+    // Results never added to the gallery are cleared after a while (never one still being made).
+    const cutoff = Date.now() - UNSAVED_DAYS * 24 * 60 * 60 * 1000;
+    return all.filter((it) => !((it.unsaved || it.looks) && it.status !== "pending" && it.createdAt < cutoff));
   } catch {
     return [];
   }
@@ -581,6 +630,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
     const started = Date.now();
     const jobModelId = item.jobModelId ?? item.modelId;
     let doneUrl: string | null = null;
+    let doneToken: string | undefined;
     try {
       while (Date.now() - started < 20 * 60 * 1000) {
         await new Promise((r) => setTimeout(r, item.kind === "video" ? 5000 : 2000));
@@ -606,6 +656,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
         }
         if (data.status === "COMPLETED" && data.url) {
           doneUrl = data.url as string;
+          doneToken = typeof data.resultToken === "string" ? data.resultToken : undefined;
           break;
         }
         if (data.status === "FAILED" || !res.ok) return fail(item, data.error ?? "Something went wrong.");
@@ -616,11 +667,11 @@ export default function Studio({ mode }: { mode: AppMode }) {
     } finally {
       polling.current.delete(item.id);
     }
-    stepDone(item, doneUrl);
+    stepDone(item, doneUrl, undefined, doneToken);
   }
 
   /** A step finished. Silent videos that asked for sound get a second "add sound" step. */
-  function stepDone(item: Item, url: string, demo?: boolean) {
+  function stepDone(item: Item, url: string, demo?: boolean, token?: string) {
     if (item.kind === "video" && item.wantSound && !item.hasAudio && item.stage !== "sound") {
       const next: Item = { ...item, url, demo, stage: "sound" };
       update(item.id, { url, demo, stage: "sound", enhancedPrompt: item.enhancedPrompt, enhanceNote: item.enhanceNote });
@@ -647,6 +698,8 @@ export default function Studio({ mode }: { mode: AppMode }) {
     }
     update(item.id, {
       status: "done",
+      // A look keeps its signed result, so the chosen one can be made big from it.
+      resultToken: item.looks ? token : undefined,
       // Demo mode has no real audio, so keep the same placeholder.
       url: item.stage === "sound" && demo ? item.url : url,
       demo,
@@ -671,10 +724,14 @@ export default function Studio({ mode }: { mode: AppMode }) {
           sound: item.wantSound,
           sourceUrl,
           enhance: item.stage !== "sound" && item.enhance !== false,
-          purpose: item.stage !== "sound" ? item.purpose : undefined,
+          purpose: item.stage !== "sound" ? (item.lockFrom ? "lock" : item.purpose) : undefined,
           scale: item.scale,
           refs: item.stage !== "sound" && item.refs?.length ? item.refs.map(({ url, kind, token }) => ({ url, kind, token })) : undefined,
           check: wantsFinalCheck(item) && item.kind === "image" ? true : undefined,
+          size: item.size,
+          // The big picture is made from the chosen look, kept exactly, with the product matched to the photo.
+          productUrl: item.lockFrom?.url,
+          productToken: item.lockFrom?.token,
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -684,7 +741,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
       const enhanceNote = item.stage === "sound" ? item.enhanceNote : (data.enhanceNote as string | undefined);
       const lessons = item.stage === "sound" ? item.lessons : joinLessons(item.lessons, data.lessons);
       const next: Item = { ...item, jobModelId, duration, enhancedPrompt, enhanceNote, lessons };
-      if (data.status === "COMPLETED") return stepDone(next, data.url, data.demo);
+      if (data.status === "COMPLETED") return stepDone(next, data.url, data.demo, data.resultToken);
       update(item.id, {
         requestId: data.requestId as string,
         jobModelId,
@@ -732,6 +789,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
       stage: "video",
       free: nextFree.current || undefined,
       turnedDownOf: (nextFree.current && nextTurnedDown.current) || undefined,
+      ...startsUnsaved(spec.templateName),
     };
     nextFree.current = false;
     nextTurnedDown.current = null;
@@ -757,6 +815,8 @@ export default function Studio({ mode }: { mode: AppMode }) {
   function wantsFinalCheck(it: Item): boolean {
     if (mode !== "live" || it.demo || it.charged || it.design || it.ad || it.talk || it.film || it.script || it.story) return false;
     if (it.url?.startsWith("data:")) return false;
+    // The 4 looks are small previews: only the big one the person chooses is checked.
+    if (it.looks) return false;
     // Pictures of the person's own product (or of them) are checked too, against their photo.
     if (it.kind === "image" && it.refs?.length) return it.modelId === PRODUCT_IMAGE_MODEL.id && !it.sourceUrl && !it.editPrompt;
     if (it.kind === "image") return checksPicture(getModel(it.modelId)) && !it.takes && !it.sourceUrl && !it.editPrompt;
@@ -816,8 +876,13 @@ export default function Studio({ mode }: { mode: AppMode }) {
       check: video ? undefined : true,
       // A picture of the person's own product is remade from the same photo.
       refs: !video && it.refs?.length ? it.refs.map(({ url, kind, token }) => ({ url, kind, token })) : undefined,
+      // A big picture from a chosen look is remade from that same look, at the same size.
+      size: video ? undefined : it.size,
+      productUrl: video ? undefined : it.lockFrom?.url,
+      productToken: video ? undefined : it.lockFrom?.token,
+      ...(it.lockFrom && !video ? { purpose: "lock", enhance: false } : {}),
     });
-    let usd = estimateCost(m, it.duration, Boolean(it.wantSound)) + (video ? 0 : CHECK_PICTURE_USD);
+    let usd = (video ? estimateCost(m, it.duration, Boolean(it.wantSound)) : pictureUsd(m, it.size)) + (video ? 0 : CHECK_PICTURE_USD);
     if (!video || !it.wantSound || m.audio) return { url, usd };
     const withSound = await remakeStep({ modelId: ADD_SOUND_MODEL.id, prompt: it.prompt, aspectRatio: it.aspectRatio, duration: it.duration, sound: true, sourceUrl: url, enhance: false });
     usd += estimateCost(ADD_SOUND_MODEL, it.duration, true);
@@ -1186,6 +1251,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
       story,
       free: nextFree.current || undefined,
       turnedDownOf: (nextFree.current && nextTurnedDown.current) || undefined,
+      ...startsUnsaved(opts.templateName),
     };
     nextFree.current = false;
     nextTurnedDown.current = null;
@@ -2221,11 +2287,12 @@ export default function Studio({ mode }: { mode: AppMode }) {
     setSelectedId(null);
   }
 
-  const shown = items.filter((it) => filter === "all" || it.kind === filter);
+  const galleryItems = items.filter(inGallery);
+  const shown = galleryItems.filter((it) => filter === "all" || it.kind === filter);
   const pendingCount = items.filter((it) => it.status === "pending").length;
   const kindTemplates = templatesIn(tplCat).filter((t) => t.kind === kind);
-  const selected = items.find((it) => it.id === selectedId) ?? items[0] ?? null;
-  const recent = items.slice(0, 12);
+  const selected = items.find((it) => it.id === selectedId) ?? items.find(showsThisVisit) ?? null;
+  const recent = items.filter(showsThisVisit).slice(0, 12);
   const selSize = selected ? sizedFor(selected) : undefined; // a picture made for an exact size (Teams background...)
 
   function go(v: View) {
@@ -2301,7 +2368,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
       setAskTerms(true);
       return null;
     }
-    const templateName = "My Product Studio";
+    const templateName = PRODUCT_STUDIO;
     if (job.output === "video") {
       startStory(job.prompt, [job.prompt], 1, { refs, templateName, aspectRatio: job.aspectRatio, sound: true, videoModelId: PRODUCT_VIDEO_MODEL_ID });
       return null;
@@ -2320,6 +2387,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
           autoReason: `one of 4 looks: ${st.label.toLowerCase()}`,
           templateName,
           looks: { group, style: st.label },
+          size: "small",
         }),
       );
       return null;
@@ -2912,6 +2980,35 @@ export default function Studio({ mode }: { mode: AppMode }) {
     const base = it.story ? it.story.shotModelId : it.takes?.best && it.takes.animateModelId ? it.takes.animateModelId : it.modelId;
     const scale = hdScaleFor(base);
     return scale ? { cost: estimateCost(HD_VIDEO_MODEL, it.duration ?? 5), scale } : null;
+  }
+
+  /** What making a chosen look big costs: one big picture on the faithful model, checked against the photo. */
+  function finishCost(look: Item): number {
+    return look.resultToken ? pictureUsd(PRODUCT_IMAGE_MODEL, "large") + CHECK_PICTURE_USD : estimateCost(HD_IMAGE_MODEL);
+  }
+
+  /**
+   * "Make it": the chosen look, made big (2K) from that same small preview, with
+   * the product matched to the person's own photo again so its label comes out
+   * sharp. Then it's checked against the photo like any product picture.
+   * Looks made before this change have no signed result and are simply sharpened.
+   */
+  function finishLook(look: Item) {
+    if (!look.url || look.status !== "done") return;
+    if (!look.resultToken || !look.refs?.length) return doHd(look);
+    runJob({
+      kind: "image",
+      modelId: PRODUCT_IMAGE_MODEL.id,
+      refs: look.refs,
+      prompt: look.enhancedPrompt || look.prompt,
+      aspectRatio: look.aspectRatio,
+      enhance: false,
+      size: "large",
+      lockFrom: { url: look.url, token: look.resultToken },
+      parentId: look.id,
+      templateName: PRODUCT_STUDIO,
+      autoReason: `your ${look.looks?.style.toLowerCase() ?? "chosen"} look, made big and sharp`,
+    });
   }
 
   /** Makes a sharper, full-size copy of a finished result. The original stays as it is. */
@@ -4378,9 +4475,9 @@ export default function Studio({ mode }: { mode: AppMode }) {
 
   // ---------- the selected result, shown large ----------
 
-  const filmstrip = recent.length > 1 && (
+  const filmstrip = (list: Item[]) => list.length > 1 && (
     <div className="filmstrip" aria-label="History">
-      {recent.map((it) => (
+      {list.map((it) => (
         <button
           key={it.id}
           className={selected?.id === it.id ? "film active" : "film"}
@@ -4407,37 +4504,80 @@ export default function Studio({ mode }: { mode: AppMode }) {
     </button>
   );
 
-  // My Product Studio's 4 looks: tap your favourite, then make it bigger and sharper.
+  // My Product Studio's 4 looks (Rob, 2026-12-07): paid for, but only ever shown
+  // small, so nobody can keep a big copy of a preview. The one they choose is made
+  // big and sharp, checked against their photo, and only then can be downloaded.
   const lookItems = selected?.looks ? items.filter((it) => it.looks?.group === selected.looks!.group).sort((a, b) => lookOrder(a) - lookOrder(b)) : [];
-  const bigPlan = selected?.looks ? hdPlan(selected) : null;
-  const madeBig = selected?.looks ? items.some((it) => it.parentId === selected.id && it.modelId === HD_IMAGE_MODEL.id) : false;
-  const looksPicker = selected?.looks && lookItems.length > 1 && (
-    <div className="looks-picker">
+  const madeFrom = (look: Item) => items.find((it) => it.parentId === look.id && (it.lockFrom || it.modelId === HD_IMAGE_MODEL.id));
+  const madeBig = selected?.looks ? madeFrom(selected) : undefined;
+  const lookFinish = selected?.looks ? finishCost(selected) : 0;
+  const looksDone = lookItems.every((it) => it.status !== "pending");
+  const looksStage = selected?.looks && (
+    <div className="looks-picker looks-stage">
       <div className="looks-head">
-        <strong>Choose your favourite</strong>
-        <span className="muted small"> {lookItems.every((it) => it.status !== "pending") ? "Tap the one you like, then press Make it." : "Your 4 looks are on their way. Tap one to see it bigger."}</span>
+        <h2 className="looks-title">Choose your favourite look</h2>
+        <p className="muted small">
+          {looksDone
+            ? "These are small previews. Tap the one you like, then press Make it to get it big, sharp and ready to download."
+            : "Your 4 looks are on their way. They show here as small previews."}
+        </p>
       </div>
       <div className="looks-row" role="list">
         {lookItems.map((it) => (
-          <button key={it.id} role="listitem" className={it.id === selected.id ? "look active" : "look"} onClick={() => setSelectedId(it.id)} title={it.looks!.style}>
-            <span className="look-pic">{it.status === "done" && it.url ? <Media item={it} thumb /> : <span className="film-state">{it.status === "failed" ? "!" : <span className="spinner small" />}</span>}</span>
+          <button key={it.id} role="listitem" className={it.id === selected.id ? "look active" : "look"} onClick={() => setSelectedId(it.id)} title={it.looks!.style} aria-pressed={it.id === selected.id}>
+            <span className="look-pic look-guard" onContextMenu={(e) => e.preventDefault()} onDragStart={(e) => e.preventDefault()}>
+              {it.status === "done" && it.url ? (
+                <>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={it.url} alt={`${it.looks!.style} look, small preview`} draggable={false} />
+                  <span className="look-mark" aria-hidden>Preview</span>
+                </>
+              ) : (
+                <span className="film-state">{it.status === "failed" ? "!" : <span className="spinner small" />}</span>
+              )}
+            </span>
             <span className="look-name">{it.looks!.style}</span>
           </button>
         ))}
       </div>
-      {bigPlan && !madeBig && (
-        <button className="generate looks-go" onClick={() => doHd(selected)}>
-          <span className="generate-label">Make it</span>
-          <span className="generate-cost">{mode === "demo" ? "Free" : `est. ${formatCost(bigPlan.cost)}`}</span>
+      {lookItems.some((it) => it.status === "failed") && (
+        <p className="muted small">A look that didn&apos;t come out costs nothing: its credits are given back on their own.</p>
+      )}
+      {selected.status === "done" && selected.url && !madeBig && (
+        <button className="generate looks-go" onClick={() => finishLook(selected)}>
+          <span className="generate-label">Make it: {selected.looks.style}</span>
+          <span className="generate-cost">{mode === "demo" ? `Free in demo (est. ${formatCost(lookFinish)})` : `est. ${formatCost(lookFinish)}`}</span>
         </button>
       )}
-      {madeBig && <p className="muted small">Done. Your finished picture is the newest one in your history.</p>}
+      {selected.status === "done" && selected.url && !madeBig && (
+        <p className="hint">Makes this look big and sharp, keeps your {selected.refs?.some((r) => r.kind === "product") ? "product" : "photo"} true to your photo, and checks it before you see it. {mode === "demo" ? "" : COST_NOTE}</p>
+      )}
+      {madeBig && (
+        <div className="looks-made">
+          <span className="muted small"><InlineIcon name="check" /> You made this one big.</span>
+          <button className="btn" onClick={() => setSelectedId(madeBig.id)}>
+            See your finished picture
+          </button>
+        </div>
+      )}
     </div>
   );
 
-  const stage = selected ? (
+  // The finished picture remembers which look it came from, so the person can go back and choose another.
+  const fromLook = selected && !selected.looks && selected.parentId ? items.find((it) => it.id === selected.parentId && it.looks) : undefined;
+
+  // My Product Studio's results from this visit only, not everything made there before.
+  const filmItems = selected?.templateName === PRODUCT_STUDIO ? items.filter((it) => it.templateName === PRODUCT_STUDIO && !it.looks && (it.visit === thisVisit() || madeHere.current.has(it.id))) : recent;
+
+  const stage = looksStage ? (
+    <div className="canvas-wrap">{looksStage}</div>
+  ) : selected ? (
     <div className="canvas-wrap">
-      {looksPicker}
+      {fromLook && (
+        <button className="link looks-back" onClick={() => setSelectedId(fromLook.id)}>
+          Back to your 4 looks
+        </button>
+      )}
       <div
         className={`canvas canvas-${selected.aspectRatio.replace(":", "x")}${selSize ? " canvas-sized" : ""}`}
         style={selSize ? ({ aspectRatio: `${selSize.w} / ${selSize.h}`, "--ar": selSize.w / selSize.h } as React.CSSProperties) : undefined}
@@ -4451,7 +4591,21 @@ export default function Studio({ mode }: { mode: AppMode }) {
         )}
         {selected.status === "done" && selected.url && <Media item={selected} />}
       </div>
-      {filmstrip}
+      {filmstrip(filmItems)}
+      {selected.status === "done" && selected.url && selected.templateName === PRODUCT_STUDIO && (
+        <div className="keep-row">
+          {selected.unsaved ? (
+            <>
+              <button className="btn keep-btn" onClick={() => update(selected.id, { unsaved: false })}>
+                <InlineIcon name="gallery" /> Add to gallery
+              </button>
+              <span className="muted small">Only the ones you add are kept in your gallery. The rest are cleared after {UNSAVED_DAYS} days.</span>
+            </>
+          ) : (
+            <span className="muted small keep-done"><InlineIcon name="check" /> In your gallery</span>
+          )}
+        </div>
+      )}
 
       <div className="details">
         <div className="details-text">
@@ -4756,14 +4910,14 @@ export default function Studio({ mode }: { mode: AppMode }) {
 
       <section className="home-section">
         <div className="section-head">
-          <h2>{items.length ? "Your Studio" : "Ideas to try"}</h2>
-          {items.length > 0 && (
+          <h2>{recent.length ? "Your Studio" : "Ideas to try"}</h2>
+          {recent.length > 0 && (
             <button className="link" onClick={() => go("gallery")}>
               Open gallery
             </button>
           )}
         </div>
-        {items.length ? <div className="recent-row">{items.slice(0, 8).map(tile)}</div> : inspiration}
+        {recent.length ? <div className="recent-row">{recent.slice(0, 8).map(tile)}</div> : inspiration}
       </section>
     </div>
   );
@@ -4816,8 +4970,8 @@ export default function Studio({ mode }: { mode: AppMode }) {
               </button>
             </div>
             {sideSettings}
-            {ideaHelp}
-            {chatPanel}
+            {!selected?.looks && ideaHelp}
+            {selected?.looks ? <p className="muted small looks-side">Choose a look first. Once it&apos;s made big, you can ask for changes here.</p> : chatPanel}
           </section>
         </div>
       </div>
@@ -4851,7 +5005,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
     <div className="page">
       <div className="gallery-head">
         <h1>
-          Gallery <span className="gallery-count">{items.length}</span>
+          Gallery <span className="gallery-count">{galleryItems.length}</span>
         </h1>
         <div className="filters">
           {(["all", "image", "video"] as const).map((f) => (
@@ -4867,7 +5021,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
             <LogoMark size={44} />
           </div>
           <h3>Nothing here yet</h3>
-          <p className="muted">Everything you make is saved here. Try one of these to start.</p>
+          <p className="muted">What you make is saved here (from My Product Studio, the ones you add). Try one of these to start.</p>
           {inspiration}
         </div>
       )}
@@ -5001,12 +5155,6 @@ export default function Studio({ mode }: { mode: AppMode }) {
             Brand kit
             {hasBrand(brand) && <span className="brand-dot" style={{ background: brand.colors?.[0] ?? "var(--accent)" }} aria-hidden />}
           </button>
-          <Link href="/pricing" className="nav-item">
-            <span className="nav-icon" aria-hidden>
-              <GlassIcon name="pricing" size={18} />
-            </span>
-            Pricing
-          </Link>
           <button className="nav-group nav-more-toggle" onClick={() => setMoreOpen(!moreShown)} aria-expanded={moreShown}>
             More tools <span className="nav-more-arrow" aria-hidden>›</span>
           </button>
@@ -5046,6 +5194,13 @@ export default function Studio({ mode }: { mode: AppMode }) {
             </span>
             Feedback
           </button>
+          {/* Plans live near the bottom, above Sign out (Rob, 2026-12-07). */}
+          <Link href="/pricing" className="nav-item" title="Plans and credits">
+            <span className="nav-icon" aria-hidden>
+              <GlassIcon name="pricing" size={18} />
+            </span>
+            Subscription
+          </Link>
           <SignOutButton />
         </nav>
 
@@ -5096,7 +5251,8 @@ export default function Studio({ mode }: { mode: AppMode }) {
             onSave={saveToKit}
             costs={{
               image: refPictureCost(refs.some((r) => r.kind === "product" || r.kind === "person") ? refs : [{ kind: "product" }]),
-              looks: looksCost(refPictureCost(refs.some((r) => r.kind === "product" || r.kind === "person") ? refs : [{ kind: "product" }]), estimateCost(HD_IMAGE_MODEL)),
+              looks: looksCost(pictureUsd(PRODUCT_IMAGE_MODEL, "small")),
+              finish: pictureUsd(PRODUCT_IMAGE_MODEL, "large") + CHECK_PICTURE_USD,
               video: storyCost(PRODUCT_VIDEO_MODEL_ID, 1, true, true) }}
             templates={TEMPLATES.filter((t) => t.category === "ads" && t.fields.some((f) => f.key === "product"))}
             onTemplate={startTemplate}

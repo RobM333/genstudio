@@ -2091,12 +2091,39 @@ select.text-input { appearance: auto; }
 .postpack .tt-post > div:has(> button), .postpack .yt-post > div:has(> button) { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
 .postpack .tt-post > div > span:has(> button) { display: inline-flex; }
 
+/* Size cards (Rob, 2026-12-07): a shape, one word and the apps' silver logos, instead of long lists */
+.postpack-places:has(.postpack-size) { grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 10px; }
+.postpack-places .postpack-size {
+  position: relative; flex-direction: column; align-items: center; justify-content: flex-start; gap: 7px;
+  padding: 14px 8px 12px; min-height: 0; text-align: center;
+}
+.postpack-places .postpack-size:has(input:focus-visible) { outline: 2px solid var(--cyan); outline-offset: 2px; }
+.postpack-size strong { font-size: 15px; line-height: 1.1; }
+.postpack-size-tick {
+  position: absolute; top: 8px; right: 8px; width: 20px; height: 20px; border-radius: 7px; display: grid; place-items: center;
+  border: 1px solid rgba(255,255,255,0.22); background: rgba(255,255,255,0.04);
+}
+.postpack-size:has(input:checked) .postpack-size-tick { border-color: rgba(127,231,255,0.7); background: rgba(127,231,255,0.12); }
+.postpack-size-shape { height: 48px; display: grid; place-items: center; }
+.postpack-size-shape > span {
+  display: block; border-radius: 4px; border: 1.5px solid rgba(223,227,238,0.55);
+  background: linear-gradient(160deg, rgba(255,255,255,0.14), rgba(143,150,168,0.06));
+}
+.postpack-size:has(input:checked) .postpack-size-shape > span { border-color: rgba(255,255,255,0.9); box-shadow: 0 0 12px -2px rgba(127,231,255,0.55); }
+.postpack-size-apps { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; min-height: 18px; }
+.postpack-size-apps .platform-icon { filter: drop-shadow(0 0 4px rgba(200,215,255,0.25)); }
+.postpack-size:not(:has(input:checked)) .postpack-size-apps { opacity: 0.6; }
+.postpack-places .postpack-size .postpack-size-ratio { font-size: 11px; color: var(--muted, #8f96a8); margin: 0; padding: 0; border: 0; background: none; font-variant-numeric: tabular-nums; }
+
 /* Phones: everything easy to tap */
 @media (max-width: 600px) {
   .postpack { padding: 14px; }
   .postpack .btn, .postpack-closed .btn { min-height: 44px; font-size: 14px; }
   .postpack input[type="checkbox"], .postpack input[type="radio"] { width: 24px !important; height: 24px; }
   .postpack-places { grid-template-columns: 1fr; }
+  .postpack-places:has(.postpack-size) { grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .postpack-places .postpack-size { padding: 12px 4px 10px; }
+  .postpack-size-apps { gap: 4px; }
   .postpack-grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
   .postpack .tt-post, .postpack .yt-post { padding: 14px; }
   .postpack-closed { flex-direction: column; align-items: stretch; }
@@ -2337,6 +2364,19 @@ input:where([type="range"]) { accent-color: #c9cfdd; }
 .look-name { font-size: 12px; text-align: center; }
 .looks-go { width: 100%; }
 @media (max-width: 560px) { .looks-row { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* Rob, 2026-12-07: the 4 looks are small previews only. No big view, no easy save. */
+.looks-stage { max-width: 820px; }
+.looks-title { margin: 0 0 4px; font-size: 18px; }
+.looks-stage .looks-row { max-width: 720px; margin-left: auto; margin-right: auto; }
+.look-guard { position: relative; max-width: 180px; width: 100%; margin: 0 auto; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
+.look-guard img { pointer-events: none; -webkit-user-drag: none; }
+.look-mark { position: absolute; inset: auto 0 6px; text-align: center; font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: rgba(255, 255, 255, 0.72); text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7); pointer-events: none; }
+.looks-made { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.looks-back { display: inline-block; margin: 0 0 8px; }
+.looks-side { margin: 10px 0 0; }
+.keep-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; margin: 12px 0; }
+.keep-btn { display: inline-flex; align-items: center; gap: 6px; }
+.keep-done { display: inline-flex; align-items: center; gap: 6px; }
 
 /* My Product Studio is the front door (Rob, 2026-12-04): the first start card runs full width with the
    thin cyan-to-violet glass edge; other tools sit under "More tools" in every menu. */

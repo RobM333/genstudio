@@ -29,6 +29,7 @@ export type ModelInfo = {
     refUrls?: string[]; // the user's own reference pictures (product, logo, person)
     scale?: number; // how much bigger "Sharpen to HD" makes it
     avoid?: string; // things that must not appear (sent as a negative prompt where the model supports it)
+    size?: PictureSize; // My Product Studio: small previews (4 looks), or the big finished picture
   }) => Record<string, unknown>;
 };
 
@@ -335,6 +336,15 @@ export const REFERENCE_IMAGE_MODEL: ModelInfo = {
  * templates and My Product Studio; the final check then compares the result
  * with the photo.
  */
+/**
+ * My Product Studio (Rob, 2026-12-07): the 4 looks are made small, so nobody can
+ * keep a full-size picture from a preview; the chosen one is then made big.
+ * Nano Banana 2 prices by size: 0.5K is 0.75x and 2K is 1.5x the 1K price.
+ */
+export type PictureSize = "small" | "large";
+const NB2_RESOLUTION: Record<PictureSize, string> = { small: "0.5K", large: "2K" };
+const NB2_PRICE: Record<PictureSize, number> = { small: 0.75, large: 1.5 };
+
 export const PRODUCT_IMAGE_MODEL: ModelInfo = {
   id: "fal-ai/nano-banana-2/edit",
   typicalSeconds: 25,
@@ -343,14 +353,19 @@ export const PRODUCT_IMAGE_MODEL: ModelInfo = {
   tagline: "Keeps your real product, its shape, colours and label, in a new scene.",
   approxCost: "~$0.08 / image",
   aspectRatios: ["1:1", "16:9", "9:16"],
-  buildInput: ({ prompt, aspectRatio, refUrls }) => ({
+  buildInput: ({ prompt, aspectRatio, refUrls, size }) => ({
     prompt,
     image_urls: refUrls ?? [],
     aspect_ratio: aspectRatio,
-    resolution: "1K",
+    resolution: size ? NB2_RESOLUTION[size] : "1K",
     num_images: 1,
   }),
 };
+
+/** What one picture costs at this size: only the faithful product model changes price with size. */
+export function pictureUsd(model: ModelInfo, size?: PictureSize): number {
+  return estimateCost(model) * (size && model.id === PRODUCT_IMAGE_MODEL.id ? NB2_PRICE[size] : 1);
+}
 
 /** Every model that can use the person's own reference pictures. */
 export const REFERENCE_MODEL_IDS = ["fal-ai/nano-banana/edit", "fal-ai/nano-banana-2/edit", "fal-ai/nano-banana-pro/edit"];
@@ -372,11 +387,11 @@ export const REFERENCE_IMAGE_PRO_MODEL: ModelInfo = {
   tagline: "Puts your real product, logo or character into the picture, in the exact shape asked for.",
   approxCost: "~$0.15 / image",
   aspectRatios: ["1:1", "16:9", "9:16"],
-  buildInput: ({ prompt, aspectRatio, refUrls }) => ({
+  buildInput: ({ prompt, aspectRatio, refUrls, size }) => ({
     prompt,
     image_urls: refUrls ?? [],
     aspect_ratio: aspectRatio,
-    resolution: "1K",
+    resolution: size === "large" ? "2K" : "1K",
     num_images: 1,
   }),
 };
