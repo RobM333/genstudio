@@ -10,7 +10,7 @@ import { probeVideo } from "./scriptCheck";
 import { GlassIcon } from "./GlassIcon";
 import TikTokPost from "./TikTokPost";
 import YouTubePost from "./YouTubePost";
-import { loadPacks, newPack, probeImage, renderPicture, runPack, savePack, type Pack, type PackVersion } from "./postPackRunner";
+import { loadPacks, loadWordEdits, newPack, probeImage, renderPicture, runPack, savePack, saveWordEdits, type Pack, type PackVersion, type WordEdits } from "./postPackRunner";
 
 // One post becomes ten: under a finished picture or video, one button makes it
 // the right size and length for every place it will be posted. Each version
@@ -31,11 +31,15 @@ export default function PostPack({ item, mode, startOpen = false }: { item: Post
   const [about, setAbout] = useState("");
   const [ownWords, setOwnWords] = useState(false);
   const running = useRef<string | null>(null);
+  // The person's own changes to the written post words, per app. Kept apart from
+  // the pack so the maker (which saves the pack as it goes) never wipes them.
+  const [edits, setEdits] = useState<WordEdits>({});
 
   // A pack already made (or half made) for this post comes back when it's opened again.
   useEffect(() => {
     const saved = loadPacks()[item.id] ?? null;
     setPack(saved);
+    setEdits(loadWordEdits(item.id));
     setOpen(Boolean(saved) || startOpen);
     setSize(null);
     setSizeFailed(false);
@@ -113,8 +117,20 @@ export default function PostPack({ item, mode, startOpen = false }: { item: Post
     start(p);
   }
 
+  function editWords(id: PlaceId, text: string | null) {
+    setEdits((cur) => {
+      const next = { ...cur };
+      if (text === null) delete next[id];
+      else next[id] = text;
+      saveWordEdits(item.id, next);
+      return next;
+    });
+  }
+
   function startOver() {
     savePack(null, item.id);
+    saveWordEdits(item.id, {});
+    setEdits({});
     running.current = null;
     setPack(null);
   }
@@ -253,16 +269,15 @@ export default function PostPack({ item, mode, startOpen = false }: { item: Post
       )}
       <div className="postpack-grid">
         {pack.versions.map((v) => (
-          <VersionCard key={v.key} pack={pack} v={v} />
+          <VersionCard key={v.key} pack={pack} v={v} edits={edits} onEdit={editWords} />
         ))}
       </div>
     </div>
   );
 }
 
-function VersionCard({ pack, v }: { pack: Pack; v: PackVersion }) {
+function VersionCard({ pack, v, edits, onEdit }: { pack: Pack; v: PackVersion; edits: WordEdits; onEdit: (id: PlaceId, text: string | null) => void }) {
   const [preview, setPreview] = useState("");
-  const [copied, setCopied] = useState<string>("");
   const names = v.places.map((id) => getPlace(id)?.name ?? id);
 
   // Pictures are cropped in the browser, so the preview is drawn here.
@@ -284,15 +299,8 @@ function VersionCard({ pack, v }: { pack: Pack; v: PackVersion }) {
   }, [pack.kind, v]);
 
   const shown = pack.kind === "image" ? preview : v.url;
-  async function copy(id: PlaceId) {
-    try {
-      await navigator.clipboard.writeText(postText(id, pack.look?.words));
-      setCopied(id);
-      setTimeout(() => setCopied(""), 1500);
-    } catch {
-      /* the text is on screen to copy by hand */
-    }
-  }
+  // The words for one app: the person's own edit if they made one, else the written ones.
+  const words = (id: PlaceId) => edits[id] ?? postText(id, pack.look?.words);
 
   return (
     <div className="postpack-card">
@@ -332,25 +340,119 @@ function VersionCard({ pack, v }: { pack: Pack; v: PackVersion }) {
           </button>
         )}
         {v.status === "done" && pack.kind === "video" && v.url && (
-          <YouTubePost url={v.url} w={v.w} h={v.h} seconds={v.seconds} words={pack.look?.words ? postText(v.places.find((id) => /youtube|shorts/i.test(id)) ?? v.places[0], pack.look.words) : undefined} />
+          <YouTubePost url={v.url} w={v.w} h={v.h} seconds={v.seconds} words={pack.look?.words ? words(v.places.find((id) => /youtube|shorts/i.test(id)) ?? v.places[0]) : undefined} />
         )}
         {v.status === "done" && pack.kind === "video" && v.url && v.places.includes("tiktok") && (
-          <TikTokPost url={v.url} seconds={v.seconds} words={pack.look?.words ? postText("tiktok", pack.look.words) : undefined} />
+          <TikTokPost url={v.url} seconds={v.seconds} words={pack.look?.words ? words("tiktok") : undefined} />
         )}
         {pack.look?.words && <span className="small postpack-words-head">Post words</span>}
         {pack.look?.words &&
           v.places.map((id, i) => (
-            <details key={id} className="postpack-words" open={i === 0}>
-              <summary className="small">For {getPlace(id)?.name}</summary>
-              <p className="small">{postText(id, pack.look?.words)}</p>
-              <button className="btn btn-small" onClick={() => copy(id)}>
-                {copied === id ? "Copied" : "Copy"}
-              </button>
-              <span className="muted small"> {getPlace(id)?.tip}</span>
-            </details>
+            <PostWordsBox key={id} id={id} open={i === 0} original={postText(id, pack.look?.words)} edited={edits[id]} onEdit={onEdit} />
           ))}
       </div>
     </div>
+  );
+}
+
+/**
+ * The written words for one app. They start as the words we wrote; the person can
+ * tap Edit (or the words) to change them, and Copy always copies what's shown.
+ * Reset to original brings back the words we wrote.
+ */
+function PostWordsBox({ id, open, original, edited, onEdit }: { id: PlaceId; open: boolean; original: string; edited?: string; onEdit: (id: PlaceId, text: string | null) => void }) {
+  const [editing, setEditing] = useState(false);
+  const [before, setBefore] = useState("");
+  const [copied, setCopied] = useState(false);
+  const box = useRef<HTMLTextAreaElement>(null);
+  const place = getPlace(id);
+  const text = edited ?? original;
+  const changed = edited !== undefined && edited !== original;
+
+  // The box grows with the words, so nothing hides behind a scroll bar.
+  useEffect(() => {
+    const el = box.current;
+    if (!editing || !el) return;
+    el.style.height = "auto";
+    el.style.height = `${el.scrollHeight + 2}px`;
+  }, [editing, text]);
+
+  function startEdit() {
+    setBefore(text);
+    setEditing(true);
+  }
+
+  function change(value: string) {
+    onEdit(id, value === original ? null : value);
+  }
+
+  function cancel() {
+    change(before);
+    setEditing(false);
+  }
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } catch {
+      /* the text is on screen to copy by hand */
+    }
+  }
+
+  return (
+    <details className="postpack-words" open={open}>
+      <summary className="small">
+        For {place?.name}
+        {changed && <span className="postpack-edited"> (edited)</span>}
+      </summary>
+      {editing ? (
+        <textarea
+          ref={box}
+          className="postpack-words-edit small"
+          value={text}
+          autoFocus
+          onFocus={(e) => e.currentTarget.setSelectionRange(e.currentTarget.value.length, e.currentTarget.value.length)}
+          onChange={(e) => change(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") cancel();
+          }}
+          aria-label={`Post words for ${place?.name}`}
+          spellCheck
+        />
+      ) : (
+        <p className="small postpack-words-text" role="button" tabIndex={0} title="Tap to edit" onClick={startEdit} onKeyDown={(e) => (e.key === "Enter" ? startEdit() : undefined)}>
+          {text || <span className="muted">No words yet. Tap to write your own.</span>}
+        </p>
+      )}
+      <div className="postpack-words-actions">
+        <button className="btn btn-small" onClick={copy} disabled={!text.trim()}>
+          {copied ? "Copied" : "Copy"}
+        </button>
+        {editing ? (
+          <>
+            <button className="btn btn-small" onClick={() => setEditing(false)}>
+              <GlassIcon name="check" size={14} /> Done
+            </button>
+            <button className="btn btn-small" onClick={cancel}>
+              Cancel
+            </button>
+          </>
+        ) : (
+          <button className="btn btn-small" onClick={startEdit}>
+            <GlassIcon name="pencil" size={14} /> Edit
+          </button>
+        )}
+        {changed && (
+          <button className="btn btn-small" onClick={() => onEdit(id, null)}>
+            <GlassIcon name="refresh" size={14} /> Reset to original
+          </button>
+        )}
+      </div>
+      {editing && <span className="muted small postpack-count">{text.length} characters</span>}
+      <span className="muted small"> {place?.tip}</span>
+    </details>
   );
 }
 

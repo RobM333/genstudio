@@ -77,6 +77,35 @@ export function loadPacks(): Record<string, Pack> {
   }
 }
 
+/** The person's own changes to the post words, per app, for one post. */
+export type WordEdits = Partial<Record<PlaceId, string>>;
+const EDITS_KEY = "toastyfly.postwords.v1";
+
+export function loadWordEdits(itemId: string): WordEdits {
+  try {
+    const raw = localStorage.getItem(EDITS_KEY);
+    const all = raw ? (JSON.parse(raw) as Record<string, WordEdits>) : {};
+    return all[itemId] ?? {};
+  } catch {
+    return {};
+  }
+}
+
+export function saveWordEdits(itemId: string, edits: WordEdits) {
+  try {
+    const raw = localStorage.getItem(EDITS_KEY);
+    const all = raw ? (JSON.parse(raw) as Record<string, WordEdits>) : {};
+    if (Object.keys(edits).length) all[itemId] = edits;
+    else delete all[itemId];
+    // Only keep edits for posts that still have a pack, so storage stays small.
+    const packs = loadPacks();
+    for (const k of Object.keys(all)) if (!packs[k] && k !== itemId) delete all[k];
+    localStorage.setItem(EDITS_KEY, JSON.stringify(all));
+  } catch {
+    /* storage can be full or blocked: the edit still shows until the page is closed */
+  }
+}
+
 export function savePack(p: Pack | null, itemId: string) {
   try {
     const all = loadPacks();
