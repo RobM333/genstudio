@@ -2543,3 +2543,33 @@ input:where([type="range"]) { accent-color: #c9cfdd; }
 .brand-done { display: block; margin: 18px auto 0; }
 .brand-empty { text-align: center; display: grid; gap: 10px; justify-items: center; }
 .brand-empty h2 { margin: 0; }
+
+/* Toaster loading animation (replaces the progress bar on results being made) */
+.toaster-wrap { order: -1; width: clamp(84px, 42%, 190px); position: relative; }
+.toaster { display: block; width: 100%; height: auto; overflow: visible; filter: drop-shadow(0 6px 14px rgba(0,0,0,0.45)) drop-shadow(0 0 10px rgba(139,124,255,0.18)); }
+/* A little shake on every tick, like a clockwork timer */
+.toaster-needle { transform-origin: 60px 74px; animation: toaster-tick 1s steps(1, end) infinite; }
+@keyframes toaster-tick { 0% { transform: rotate(0deg); } 50% { transform: rotate(4deg); } }
+.toaster-bread { transform: translateY(0); }
+.toaster:not(.toaster-popped) .toaster-bread { animation: toaster-jiggle 1s ease-in-out infinite; }
+@keyframes toaster-jiggle { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(1px); } }
+.toaster-heat { animation: toaster-glow 2s ease-in-out infinite; }
+@keyframes toaster-glow { 50% { filter: brightness(1.35); } }
+.toaster-sparks { opacity: 0; }
+/* Done: lever springs up, the toast pops, a quick sparkle */
+.toaster-popped .toaster-bread { animation: toaster-pop 0.7s cubic-bezier(.2,1.6,.4,1) forwards; }
+@keyframes toaster-pop { from { transform: translateY(0); } to { transform: translateY(-34px); } }
+.toaster-popped .toaster-lever { animation: toaster-lever 0.25s ease-out forwards; }
+@keyframes toaster-lever { to { transform: translateY(-28px); } }
+.toaster-popped .toaster-sparks { animation: toaster-sparks 0.6s 0.25s ease-out both; }
+@keyframes toaster-sparks { 0% { opacity: 0; } 40% { opacity: 1; } 100% { opacity: 0; } }
+.toaster-done {
+  z-index: 2; pointer-events: none; background: rgba(10, 11, 16, 0.92);
+  animation: toaster-fade 1.7s ease-in forwards;
+}
+@keyframes toaster-fade { 0%, 65% { opacity: 1; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .toaster-needle, .toaster-bread, .toaster-heat { animation: none !important; }
+  .toaster-popped .toaster-bread { transform: translateY(-34px); }
+  .toaster-popped .toaster-lever { transform: translateY(-28px); }
+}

@@ -16,6 +16,7 @@ import { checkPrompt } from "@/lib/safety";
 import AgreeModal, { hasAcceptedTerms } from "./AgreeModal";
 import Link from "next/link";
 import { progressView, type Phase } from "@/lib/progress";
+import { ToasterProgress, ToastPop } from "@/components/Toaster";
 import ReferencesBox, { finishReference, loadRefs, saveRefs, type RefItem } from "./ReferencesBox";
 import ProductStudio, { type ProductJob } from "./ProductStudio";
 import { LOOK_STYLES, lookPrompt, looksCost } from "@/lib/productscenes";
@@ -2737,6 +2738,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
         </div>
       )}
       {it.status === "done" && it.url && <Media item={it} thumb />}
+      <ToastPop status={it.status} />
       <span className="tile-overlay">
         <span className="tile-prompt"><IconText text={shownPrompt(it)} /></span>
         <span className="tile-label">
@@ -4590,6 +4592,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
           </div>
         )}
         {selected.status === "done" && selected.url && <Media item={selected} />}
+        <ToastPop key={selected.id} status={selected.status} />
       </div>
       {filmstrip(filmItems)}
       {selected.status === "done" && selected.url && selected.templateName === PRODUCT_STUDIO && (
@@ -5425,9 +5428,7 @@ function PendingTile({ item }: { item: Item }) {
     return (
       <div className="tile-state">
         <span className="progress-label">{view.label}</span>
-        <div className="progress" role="progressbar" aria-valuenow={Math.round(view.percent)} aria-valuemin={0} aria-valuemax={100}>
-          <div className="progress-fill" style={{ width: `${view.percent}%` }} />
-        </div>
+        <ToasterProgress percent={view.percent} />
         <span className="muted small">{voiced ? `${shots} of ${n} shots made · about ${buildMinutes(job.plan.beats)} minutes in all` : view.timeLeft}</span>
       </div>
     );
@@ -5455,9 +5456,7 @@ function PendingTile({ item }: { item: Item }) {
     return (
       <div className="tile-state">
         <span className="progress-label">{view.label}</span>
-        <div className="progress" role="progressbar" aria-valuenow={Math.round(view.percent)} aria-valuemin={0} aria-valuemax={100}>
-          <div className="progress-fill" style={{ width: `${view.percent}%` }} />
-        </div>
+        <ToasterProgress percent={view.percent} />
         <span className="muted small">{view.timeLeft}</span>
       </div>
     );
@@ -5476,9 +5475,7 @@ function PendingTile({ item }: { item: Item }) {
     return (
       <div className="tile-state">
         <span className="progress-label">{view.label}</span>
-        <div className="progress" role="progressbar" aria-valuenow={Math.round(view.percent)} aria-valuemin={0} aria-valuemax={100}>
-          <div className="progress-fill" style={{ width: `${view.percent}%` }} />
-        </div>
+        <ToasterProgress percent={view.percent} />
         <span className="muted small">{view.timeLeft}</span>
       </div>
     );
@@ -5500,9 +5497,7 @@ function PendingTile({ item }: { item: Item }) {
     return (
       <div className="tile-state">
         <span className="progress-label">{view.label}</span>
-        <div className="progress" role="progressbar" aria-valuenow={Math.round(view.percent)} aria-valuemin={0} aria-valuemax={100}>
-          <div className="progress-fill" style={{ width: `${view.percent}%` }} />
-        </div>
+        <ToasterProgress percent={view.percent} />
         <span className="muted small">{view.timeLeft}</span>
       </div>
     );
@@ -5523,9 +5518,7 @@ function PendingTile({ item }: { item: Item }) {
     return (
       <div className="tile-state">
         <span className="progress-label">{view.label}</span>
-        <div className="progress" role="progressbar" aria-valuenow={Math.round(view.percent)} aria-valuemin={0} aria-valuemax={100}>
-          <div className="progress-fill" style={{ width: `${view.percent}%` }} />
-        </div>
+        <ToasterProgress percent={view.percent} />
         <span className="muted small">{view.timeLeft}</span>
       </div>
     );
@@ -5543,9 +5536,7 @@ function PendingTile({ item }: { item: Item }) {
     return (
       <div className="tile-state">
         <span className="progress-label">{view.label}</span>
-        <div className="progress" role="progressbar" aria-valuenow={Math.round(view.percent)} aria-valuemin={0} aria-valuemax={100}>
-          <div className="progress-fill" style={{ width: `${view.percent}%` }} />
-        </div>
+        <ToasterProgress percent={view.percent} />
         <span className="muted small">{view.timeLeft}</span>
       </div>
     );
@@ -5565,9 +5556,7 @@ function PendingTile({ item }: { item: Item }) {
     return (
       <div className="tile-state">
         <span className="progress-label">{view.label}</span>
-        <div className="progress" role="progressbar" aria-valuenow={Math.round(view.percent)} aria-valuemin={0} aria-valuemax={100}>
-          <div className="progress-fill" style={{ width: `${view.percent}%` }} />
-        </div>
+        <ToasterProgress percent={view.percent} />
         <span className="muted small">{view.timeLeft}</span>
       </div>
     );
@@ -5589,9 +5578,7 @@ function PendingTile({ item }: { item: Item }) {
   return (
     <div className="tile-state">
       <span className="progress-label">{view.label}</span>
-      <div className="progress" role="progressbar" aria-valuenow={Math.round(view.percent)} aria-valuemin={0} aria-valuemax={100}>
-        <div className="progress-fill" style={{ width: `${view.percent}%` }} />
-      </div>
+      <ToasterProgress percent={view.percent} />
       <span className="muted small">{view.timeLeft}</span>
     </div>
   );
