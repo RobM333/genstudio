@@ -16,26 +16,31 @@ function toastColour(f: number): string {
   return `rgb(${c[0]}, ${c[1]}, ${c[2]})`;
 }
 
-function Slice({ x, colour, toasty }: { x: number; colour: string; toasty?: boolean }) {
-  // A slice of bread with a rounded top crust, 24 wide, standing in a slot.
+const SLICE = "M4 50 V19 C-2 17 -2 3 10 2 C16 -2 32 -2 38 2 C50 3 50 17 44 19 V50 Z";
+
+/** Mix a colour towards white by t (0 to 1). */
+function lighten(rgb: string, t: number): string {
+  const n = rgb.match(/\d+/g)!.map(Number);
+  const c = n.map((v) => Math.round(v + (255 - v) * t));
+  return `rgb(${c[0]}, ${c[1]}, ${c[2]})`;
+}
+
+function Slice({ x, y, colour, toasty, back }: { x: number; y: number; colour: string; toasty?: boolean; back?: boolean }) {
+  // A slice of toast seen face-on (the wide bread side), 48 wide: golden crust round a paler middle.
   return (
-    <g transform={`translate(${x} 22)`}>
-      <path
-        d="M2 62 V26 C-2 22 -1 12 7 11 C9 7 15 7 17 11 C25 12 26 22 22 26 V62 Z"
-        fill={colour}
-        stroke="rgba(120,70,25,0.75)"
-        strokeWidth="1.6"
-        strokeLinejoin="round"
-      />
+    <g transform={`translate(${x} ${y})`} opacity={back ? 0.85 : 1}>
+      <path d={SLICE} fill={colour} stroke="rgba(110,62,20,0.8)" strokeWidth="1.6" strokeLinejoin="round" />
+      <path d={SLICE} fill={lighten(colour, back ? 0.25 : 0.4)} transform="translate(24 26) scale(0.8) translate(-24 -26)" />
       {toasty && (
         <g>
-          {/* Toasty's black sunglasses, hidden in the slot until the toast pops */}
-          <path d="M3 30 h8 v3.5 c0 2.6 -1.8 4 -4 4 s-4 -1.4 -4 -4z" fill="#0d0e13" />
-          <path d="M13 30 h8 v3.5 c0 2.6 -1.8 4 -4 4 s-4 -1.4 -4 -4z" fill="#0d0e13" />
-          <path d="M11 31 h2" stroke="#0d0e13" strokeWidth="1.4" />
-          <path d="M4.6 31.3 l2 0" stroke="rgba(255,255,255,0.55)" strokeWidth="0.9" strokeLinecap="round" />
-          <path d="M14.6 31.3 l2 0" stroke="rgba(255,255,255,0.55)" strokeWidth="0.9" strokeLinecap="round" />
-          <path d="M8 41 q4 3 8 0" fill="none" stroke="rgba(90,50,15,0.9)" strokeWidth="1.4" strokeLinecap="round" />
+          {/* Toasty's black sunglasses and grin, hidden in the slot until the toast pops */}
+          <path d="M8 17 h14 v5 c0 4 -3 6.5 -7 6.5 s-7 -2.5 -7 -6.5z" fill="#0d0e13" />
+          <path d="M26 17 h14 v5 c0 4 -3 6.5 -7 6.5 s-7 -2.5 -7 -6.5z" fill="#0d0e13" />
+          <path d="M21 18.5 h6" stroke="#0d0e13" strokeWidth="2" />
+          <path d="M6 17.5 h36" stroke="#0d0e13" strokeWidth="1.6" strokeLinecap="round" />
+          <path d="M11 20 l4 0" stroke="rgba(255,255,255,0.6)" strokeWidth="1.2" strokeLinecap="round" />
+          <path d="M29 20 l4 0" stroke="rgba(255,255,255,0.6)" strokeWidth="1.2" strokeLinecap="round" />
+          <path d="M16 35 q8 6 16 0" fill="none" stroke="rgba(90,50,15,0.95)" strokeWidth="2" strokeLinecap="round" />
         </g>
       )}
     </g>
@@ -74,7 +79,7 @@ export function Toaster({ percent, done = false }: { percent: number; done?: boo
           <stop offset="1" stopColor="#ff8a5b" stopOpacity="0.9" />
         </linearGradient>
         <clipPath id={`${id}-top`}>
-          <rect x="0" y="-60" width="120" height="102" />
+          <rect x="-20" y="-80" width="160" height="120" />
         </clipPath>
       </defs>
 
@@ -88,13 +93,11 @@ export function Toaster({ percent, done = false }: { percent: number; done?: boo
 
       {/* Toast, clipped so it only shows above the slots */}
       <g clipPath={`url(#${id}-top)`}>
-        <g className="toaster-bread toaster-bread-toasty">
-          <g transform="translate(45 40) scale(1.14) translate(-45 -40)">
-            <Slice x={33} colour={bread} toasty />
-          </g>
-        </g>
         <g className="toaster-bread">
-          <Slice x={63} colour={bread} />
+          <Slice x={40} y={24} colour={bread} back />
+        </g>
+        <g className="toaster-bread toaster-bread-toasty">
+          <Slice x={36} y={28} colour={bread} toasty />
         </g>
       </g>
 
@@ -104,12 +107,10 @@ export function Toaster({ percent, done = false }: { percent: number; done?: boo
       <path d="M22 48 C 40 44, 80 44, 98 48" fill="none" stroke="rgba(255,255,255,0.75)" strokeWidth="2" strokeLinecap="round" />
 
       {/* Slots, glowing warmer as it toasts */}
-      <rect x="31" y="38" width="28" height="6" rx="3" fill="#0d0e14" />
-      <rect x="61" y="38" width="28" height="6" rx="3" fill="#0d0e14" />
+      <rect x="32" y="37" width="56" height="7" rx="3.5" fill="#0d0e14" />
       {!done && (
         <g className="toaster-heat" style={{ opacity: 0.25 + 0.65 * f }}>
-          <rect x="33" y="40" width="24" height="3" rx="1.5" fill={`url(#${id}-heat)`} />
-          <rect x="63" y="40" width="24" height="3" rx="1.5" fill={`url(#${id}-heat)`} />
+          <rect x="34" y="40" width="52" height="3" rx="1.5" fill={`url(#${id}-heat)`} />
         </g>
       )}
 
