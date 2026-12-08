@@ -53,7 +53,7 @@ export function Toaster({ percent, done = false }: { percent: number; done?: boo
   // Dial: from -130deg (just started) round to +130deg (done).
   const angle = -130 + 260 * f;
   return (
-    <svg className={`toaster${done ? " toaster-popped" : ""}`} viewBox="0 0 120 112" aria-hidden>
+    <svg className={`toaster${done ? " toaster-popped" : ""}`} viewBox={done ? "-10 -52 140 164" : "0 0 120 112"} aria-hidden>
       <defs>
         <linearGradient id={`${id}-body`} x1="0" y1="0" x2="1" y2="1">
           <stop offset="0" stopColor="#f2f4f8" />
@@ -80,15 +80,20 @@ export function Toaster({ percent, done = false }: { percent: number; done?: boo
 
       {/* Sparkles when it pops */}
       <g className="toaster-sparks" stroke="#e8ebf2" strokeWidth="2" strokeLinecap="round">
-        <path d="M14 14 l6 5" />
-        <path d="M60 -2 v7" />
-        <path d="M106 14 l-6 5" />
+        <path d="M10 -14 l8 5" />
+        <path d="M18 18 l7 3" />
+        <path d="M96 -2 l-8 4" />
+        <path d="M100 24 l-7 2" />
       </g>
 
       {/* Toast, clipped so it only shows above the slots */}
       <g clipPath={`url(#${id}-top)`}>
+        <g className="toaster-bread toaster-bread-toasty">
+          <g transform="translate(45 40) scale(1.14) translate(-45 -40)">
+            <Slice x={33} colour={bread} toasty />
+          </g>
+        </g>
         <g className="toaster-bread">
-          <Slice x={33} colour={bread} toasty />
           <Slice x={63} colour={bread} />
         </g>
       </g>
@@ -166,7 +171,7 @@ export function ToastPop({ status }: { status: string }) {
   useEffect(() => {
     if (prev.current === "pending" && status === "done") {
       setPopping(true);
-      const t = setTimeout(() => setPopping(false), 1700);
+      const t = setTimeout(() => setPopping(false), 2200);
       prev.current = status;
       return () => clearTimeout(t);
     }
