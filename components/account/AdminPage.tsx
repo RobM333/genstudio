@@ -9,7 +9,8 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { FOUNDING_CREDITS_SHOWN } from "./shared";
 import { FULL_LINE, TOTAL_SPOTS } from "@/lib/founding";
-import { FEEDBACK_FEATURES, featureSummary, pageName, type TesterFeedback } from "@/lib/testerFeedback";
+import { FEEDBACK_FEATURES, FEEDBACK_KINDS, KIND_NAMES, featureSummary, kindOf, missionSummary, pageName, surveySummary, type FeedbackKind, type TesterFeedback } from "@/lib/testerFeedback";
+import { RIGHT_WORDS, USE_WORDS, missionById } from "@/lib/missions";
 import { GlassIcon } from "../GlassIcon";
 
 type Stage = { stage: "active" | "ending-soon" | "ended"; endsOn: string; daysLeft: number } | null;
@@ -62,6 +63,7 @@ export default function AdminPage() {
   const [progress, setProgress] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<TesterFeedback[] | null>(null);
   const [fbFilter, setFbFilter] = useState<string>("all");
+  const [fbKind, setFbKind] = useState<"all" | FeedbackKind>("all");
 
   async function load() {
     const r = await fetch("/api/admin", { cache: "no-store" }).catch(() => null);
@@ -229,8 +231,11 @@ export default function AdminPage() {
   }
 
   const endingSoon = users.filter((u) => u.stage?.stage === "ending-soon");
-  const fbShown = (feedback ?? []).filter((f) => fbFilter === "all" || f.feature === fbFilter);
+  const fbShown = (feedback ?? []).filter((f) => (fbKind === "all" || kindOf(f) === fbKind) && (fbFilter === "all" || f.feature === fbFilter));
   const fbSummary = featureSummary(feedback ?? []);
+  const misSummary = missionSummary(feedback ?? []);
+  const svSummary = surveySummary(feedback ?? []);
+  const quitAnswers = (feedback ?? []).filter((f) => kindOf(f) === "survey" && f.almostQuit);
 
   return (
     <div className="account-page admin-page">
@@ -270,9 +275,64 @@ export default function AdminPage() {
           </a>
         </div>
         <p className="muted small">
-          What your testers posted from the Feedback button in the studio menu, newest first. Each one is also emailed to hello@toastyfly.com. The
-          spreadsheet opens in Excel or Google Sheets.
+          What your testers posted, newest first: Feedback notes, the 3 questions after each first mission, the end survey, and Tell us what broke
+          reports (with the page and job attached). Notes, surveys and broken things are also emailed to hello@toastyfly.com; mission answers are
+          emailed only when a tester scored 2 or less or said they wouldn&apos;t use it. The spreadsheet has a column for every answer and opens in
+          Excel or Google Sheets.
         </p>
+        {feedback && feedback.length > 0 && (
+          <div className="fb-structured">
+            <div className="fb-table-wrap">
+              <table className="fb-table">
+                <caption>First missions</caption>
+                <thead>
+                  <tr>
+                    <th>Mission</th>
+                    <th>Answers</th>
+                    <th>Right first time</th>
+                    <th>Would use it: yes / maybe / no</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {misSummary.map((m) => (
+                    <tr key={m.mission}>
+                      <td>{m.name}</td>
+                      <td>{m.count}</td>
+                      <td>{m.avgRight !== null ? `${m.avgRight} of 5` : "-"}</td>
+                      <td>{m.count ? `${m.yes} / ${m.maybe} / ${m.no}` : "-"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div className="fb-survey">
+              <strong>End survey ({svSummary.count})</strong>
+              {svSummary.count === 0 ? (
+                <p className="muted small">No end surveys yet.</p>
+              ) : (
+                <>
+                  <p className="muted small">What they&apos;d pay</p>
+                  <div className="fb-summary">
+                    {svSummary.prices.map((c) => (
+                      <span key={c.choice} className="fb-pill">
+                        {c.choice}: {c.count}
+                      </span>
+                    ))}
+                  </div>
+                  <p className="muted small">Tool they&apos;d miss most</p>
+                  <div className="fb-summary">
+                    {svSummary.miss.map((c) => (
+                      <span key={c.choice} className="fb-pill">
+                        {c.choice}: {c.count}
+                      </span>
+                    ))}
+                  </div>
+                  {quitAnswers.length > 0 && <p className="muted small">What almost made them quit: {quitAnswers.length} answers, see the End survey filter below.</p>}
+                </>
+              )}
+            </div>
+          </div>
+        )}
         {fbSummary.length > 0 && (
           <div className="fb-summary">
             {fbSummary.map((s) => (
@@ -284,6 +344,13 @@ export default function AdminPage() {
           </div>
         )}
         <div className="filters fb-filters">
+          {(["all", ...FEEDBACK_KINDS] as const).map((k) => (
+            <button key={k} className={fbKind === k ? "filter active" : "filter"} onClick={() => setFbKind(k)}>
+              {k === "all" ? "Everything" : KIND_NAMES[k]}
+            </button>
+          ))}
+        </div>
+        <div className="filters fb-filters">
           {["all", ...FEEDBACK_FEATURES].map((f) => (
             <button key={f} className={fbFilter === f ? "filter active" : "filter"} onClick={() => setFbFilter(f)}>
               {f === "all" ? "All" : f}
@@ -293,14 +360,15 @@ export default function AdminPage() {
         {feedback === null ? (
           <p className="muted">Loading feedback…</p>
         ) : fbShown.length === 0 ? (
-          <p className="muted">{feedback.length === 0 ? "No feedback yet. It shows up here as soon as a tester presses Post." : "No feedback about this feature yet."}</p>
+          <p className="muted">{feedback.length === 0 ? "No feedback yet. It shows up here as soon as a tester presses Post." : "Nothing matches these filters yet."}</p>
         ) : (
           <div className="fb-list">
             {fbShown.map((f) => (
               <article key={f.id} className="fb-item">
                 <div className="fb-item-top">
-                  <strong>{f.feature}</strong>
-                  {f.rating ? (
+                  <span className={`fb-kind fb-kind-${kindOf(f)}`}>{KIND_NAMES[kindOf(f)]}</span>
+                  <strong>{kindOf(f) === "mission" && f.mission ? missionById(f.mission)?.title : kindOf(f) === "survey" ? "About ToastyFly" : f.feature}</strong>
+                  {kindOf(f) !== "note" ? null : f.rating ? (
                     <span className="fb-stars" aria-label={`${f.rating} of 5 stars`}>
                       {[1, 2, 3, 4, 5].map((n) => (
                         <span key={n} className={n <= f.rating! ? "on" : ""}>
@@ -315,7 +383,37 @@ export default function AdminPage() {
                     {new Date(f.at).toLocaleString(undefined, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}
                   </span>
                 </div>
+                {kindOf(f) === "mission" && (
+                  <dl className="fb-answers">
+                    <dt>Right first time</dt>
+                    <dd>
+                      {f.rightFirstTime} of 5 ({RIGHT_WORDS[f.rightFirstTime ?? 0] || "-"})
+                    </dd>
+                    <dt>What was wrong</dt>
+                    <dd>{f.whatWrong || "-"}</dd>
+                    <dt>Would use it for real</dt>
+                    <dd>{f.useForReal ? USE_WORDS[f.useForReal] : "-"}</dd>
+                  </dl>
+                )}
+                {kindOf(f) === "survey" && (
+                  <dl className="fb-answers">
+                    <dt>Would pay</dt>
+                    <dd>{f.price || "-"}</dd>
+                    <dt>Almost made them quit</dt>
+                    <dd>{f.almostQuit || "-"}</dd>
+                    <dt>Would miss most</dt>
+                    <dd>{f.missMost || "-"}</dd>
+                  </dl>
+                )}
                 {f.comment && <p className="fb-comment">{f.comment}</p>}
+                {kindOf(f) === "broke" && (
+                  <dl className="fb-answers">
+                    <dt>Job</dt>
+                    <dd>{f.job || "none yet"}</dd>
+                    <dt>Device</dt>
+                    <dd>{f.device || "-"}</dd>
+                  </dl>
+                )}
                 <p className="muted small fb-who">
                   {f.email || "Signed-out tester"}
                   {f.page ? ` · was on ${pageName(f.page)}` : ""}

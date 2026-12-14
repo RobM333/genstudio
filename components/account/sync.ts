@@ -15,6 +15,7 @@ export const SYNCED: Record<string, string> = {
   talk: "genstudio.talk.v1",
   elevenlabs: "genstudio.elevenlabs.v1",
   film: "genstudio.film.v1", // the Film Set form (saved characters live in the Brand kit)
+  missions: "toastyfly.missions.v1", // the tester's first missions checklist (lib/missions.ts)
 };
 /** Whose work this browser is holding. */
 const OWNER = "toastyfly.account.owner";
