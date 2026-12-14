@@ -104,3 +104,17 @@ export function feedbackAlertEmail(opts: { feature: string; rating: number | nul
     ),
   };
 }
+
+/** Alert for the structured tester answers: a mission check-in, the end survey, or "something broke". */
+export function testerAnswerEmail(opts: { title: string; lines: string[]; body: string; email: string; link: string }) {
+  const from = opts.email || "a tester";
+  const lines = [`From: ${from}`, ...opts.lines.filter(Boolean)];
+  const body = opts.body || "(nothing written)";
+  return {
+    subject: opts.title,
+    text: `${lines.join("\n")}\n\n${body}\n\nRead everything on the Owner page: ${opts.link}`,
+    html: wrap(
+      `<p style="font-size:18px;font-weight:bold;margin:0 0 12px">${esc(opts.title)}</p>${lines.map((l) => `<p style="margin:0 0 4px;color:#444">${esc(l)}</p>`).join("")}<blockquote style="margin:16px 0;padding:12px 14px;border-left:3px solid #8b7cff;background:#f6f6fa;white-space:pre-wrap">${esc(body)}</blockquote><p><a href="${esc(opts.link)}">Read everything on the Owner page</a></p>`,
+    ),
+  };
+}

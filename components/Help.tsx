@@ -137,7 +137,21 @@ export function Info({ k, label }: { k: keyof typeof INFO; label?: string }) {
 }
 
 /** The phone menu: four big buttons, with "More" opening every tool in plain words. */
-export function MobileNav({ current, onGo, onFeedback }: { current: Place; onGo: (p: Place) => void; onFeedback?: () => void }) {
+export function MobileNav({
+  current,
+  onGo,
+  onFeedback,
+  onBroke,
+  onMissions,
+  missionsDone = 0,
+}: {
+  current: Place;
+  onGo: (p: Place) => void;
+  onFeedback?: () => void;
+  onBroke?: () => void;
+  onMissions?: () => void;
+  missionsDone?: number;
+}) {
   const [more, setMore] = useState(false);
   const main: { place: Place; label: string }[] = [
     { place: "home", label: "Home" },
@@ -200,6 +214,36 @@ export function MobileNav({ current, onGo, onFeedback }: { current: Place; onGo:
               <span className="start-text">
                 <strong>Feedback</strong>
                 <span>Tell us what you think of any feature. We read every one.</span>
+              </span>
+            </button>
+          )}
+          {onBroke && (
+            <button
+              className="mobile-tool"
+              onClick={() => {
+                setMore(false);
+                onBroke();
+              }}
+            >
+              <GlassIcon name="wrench" size={20} tile />
+              <span className="start-text">
+                <strong>Tell us what broke</strong>
+                <span>Something not working? We attach the page and job for you.</span>
+              </span>
+            </button>
+          )}
+          {onMissions && (
+            <button
+              className="mobile-tool"
+              onClick={() => {
+                setMore(false);
+                onMissions();
+              }}
+            >
+              <GlassIcon name="target" size={20} tile />
+              <span className="start-text">
+                <strong>My missions ({missionsDone}/4)</strong>
+                <span>Four short jobs to try ToastyFly, with 3 quick questions after each.</span>
               </span>
             </button>
           )}

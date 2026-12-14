@@ -2,6 +2,7 @@
 // lib/postpack.ts for how each version is chosen). Progress is saved after
 // every step, so a closed page carries on and nothing made is paid for twice.
 
+import { announceMission } from "@/lib/missions";
 import { post, waitFor } from "./storyRunner";
 import { frameSigns, probeVideo } from "./scriptCheck";
 import {
@@ -402,5 +403,7 @@ export async function runPack(pack: Pack, save: (p: Pack) => void, opts: Opts): 
 
   await Promise.all([worker(), worker()]);
   put({ step: undefined, done: true });
+  // First missions: a Post Everywhere set with at least one finished size.
+  if (p.versions.some((v) => v.status === "done")) announceMission("post");
   return p;
 }

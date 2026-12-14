@@ -49,6 +49,9 @@ import { creditsForUsd } from "@/lib/accounts/credits";
 import AccountChip from "./account/AccountChip";
 import SignOutButton from "./account/SignOutButton";
 import FeedbackForm from "./FeedbackForm";
+import BrokeForm from "./BrokeForm";
+import { EndSurvey, MissionCheckin, MissionDoneNote, MissionsCard, useMissions } from "./Missions";
+import { doneCount, isDone, type MissionId } from "@/lib/missions";
 import { loadTalk, saveTalk, TalkForm, type TalkSetup } from "./TalkingVideo";
 import { buildTalk, type TalkJob } from "./talkRunner";
 import { MAX_TALK_SECONDS, talkCost, talkSeconds, TALK_VIDEO_MODEL_ID } from "@/lib/talk";
@@ -355,6 +358,12 @@ export default function Studio({ mode }: { mode: AppMode }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false); // the "More tools" group in the side menu
   const [feedbackOpen, setFeedbackOpen] = useState(false);
+  // Founding 100 tester missions, their 3 questions, the end survey and "Tell us what broke" (Rob, 2026-12-14).
+  const missions = useMissions();
+  const [askMission, setAskMission] = useState<MissionId | null>(null);
+  const [surveyOpen, setSurveyOpen] = useState(false);
+  const [brokeOpen, setBrokeOpen] = useState(false);
+  const [missionsOpen, setMissionsOpen] = useState(false);
   // On computers with a mouse the shut menu also peeks out when the pointer rests on the slim strip at the left edge,
   // and slides back once the pointer has been in the work area for a moment. The short delays stop it flickering
   // when the mouse just passes by.
@@ -1730,6 +1739,9 @@ export default function Studio({ mode }: { mode: AppMode }) {
         // A free remake of a result the person turned down: what it was charged comes back now it's made.
         if (it.free && it.turnedDownOf && mode === "live") logTurnedDownRemake(it.turnedDownOf, it.id, creditsForUsd(itemCost(it)), it.fixNote ?? it.modelName);
         if (!it.design) learn(it, "made");
+        // First missions: a finished product photo (the big one, not the 4 looks) or a finished ad.
+        if (it.ad) missions.complete("ad");
+        else if (it.templateName === PRODUCT_STUDIO && !it.looks && it.kind === "image") missions.complete("product");
         // Results that had the final check already have their check's result; older ones are checked now.
         const fc = it.finalCheck?.state === "done" ? it.finalCheck : undefined;
         const check = !fc && mode === "live" && it.kind === "video" && Boolean(it.url) && !it.ad && !it.talk && !it.film && !it.script && !it.demo;
@@ -4678,7 +4690,19 @@ export default function Studio({ mode }: { mode: AppMode }) {
         {selected.enhanceNote && <p className="enhance-note"><InlineIcon name="bulb" /> {selected.enhanceNote}</p>}
         {selected.status === "done" && selected.takes?.best && <p className="muted small"><InlineIcon name="target" /> {takesNote(selected.kind, selected.takes)}</p>}
         {selected.promiseCheck === "running" && <p className="muted small promise-note"><InlineIcon name="search" /> Checking it for clear faults…</p>}
-        {selected.status === "done" && checkedNote(selected.finalCheck) && <p className="muted small"><InlineIcon name="check" /> {checkedNote(selected.finalCheck)}</p>}
+        {selected.status === "done" && checkedNote(selected.finalCheck) && (
+          <p className="muted small">
+            <InlineIcon name="check" /> {checkedNote(selected.finalCheck)}
+            {!isDone(missions.progress, "check") && (
+              <>
+                {" "}
+                <button className="link check-right" onClick={() => { missions.complete("check"); missions.dismissFresh(); setAskMission("check"); }}>
+                  Was it right?
+                </button>
+              </>
+            )}
+          </p>
+        )}
         {selected.promise && <p className="promise-note"><InlineIcon name="shield" /> {selected.promise.note}</p>}
         {selected.status === "done" && selected.url && !selected.design && (
           <p className="rate-row muted small">
@@ -4775,11 +4799,22 @@ export default function Studio({ mode }: { mode: AppMode }) {
 
   // ---------- views ----------
 
+  /** "Tell us what broke": the result on screen (or the newest one), in a line the team can read. */
+  function brokeJob(): { summary: string } | null {
+    const it = (view === "create" && selected) || items[0];
+    if (!it) return null;
+    const what = it.ad ? "ad" : it.talk ? "talking video" : it.film ? "film" : it.script ? "script video" : it.kind;
+    const state = it.status === "failed" ? `failed${it.error ? ` (${it.error})` : ""}` : it.status === "pending" ? "still making" : "finished";
+    const words = stripEmoji(shownPrompt(it)).replace(/\s+/g, " ").slice(0, 160);
+    return { summary: `${what}, ${it.modelName}, ${state}, started ${new Date(it.createdAt).toISOString().replace("T", " ").slice(0, 16)} UTC, id ${it.id.slice(0, 8)}${words ? `, "${words}"` : ""}` };
+  }
+
   const homeView = (
     <div className="home">
       <h1 className="home-title">
         What do you want to <em>make</em> today?
       </h1>
+      {!missions.progress.hidden && <MissionsCard m={missions} onGo={goPlace} onAsk={setAskMission} onSurvey={() => setSurveyOpen(true)} />}
       <StartCards onGo={goPlace} />
       <p className="home-or">Or just describe it here</p>
       {ADVERTISE_PROMISE && (
@@ -5103,8 +5138,14 @@ export default function Studio({ mode }: { mode: AppMode }) {
             </button>
           ))}
           <span className="rail-line" aria-hidden />
+          <button className="rail-btn" onClick={() => setMissionsOpen(true)} aria-label="Your first missions" title={`Your first missions (${doneCount(missions.progress)}/4)`}>
+            <GlassIcon name="target" size={20} />
+          </button>
           <button className="rail-btn" onClick={() => setFeedbackOpen(true)} aria-label="Feedback" title="Feedback">
             <GlassIcon name="feedback" size={20} />
+          </button>
+          <button className="rail-btn" onClick={() => setBrokeOpen(true)} aria-label="Tell us what broke" title="Tell us what broke">
+            <GlassIcon name="wrench" size={20} />
           </button>
         </nav>
       )}
@@ -5197,6 +5238,18 @@ export default function Studio({ mode }: { mode: AppMode }) {
             </span>
             Feedback
           </button>
+          <button className="nav-item" onClick={() => setBrokeOpen(true)} title="Something not working? We attach the page and job for you">
+            <span className="nav-icon" aria-hidden>
+              <GlassIcon name="wrench" size={18} />
+            </span>
+            Tell us what broke
+          </button>
+          <button className="nav-item" onClick={() => setMissionsOpen(true)} title="Four short jobs to try ToastyFly, with 3 quick questions after each">
+            <span className="nav-icon" aria-hidden>
+              <GlassIcon name="target" size={18} />
+            </span>
+            My missions <span className="nav-count">{doneCount(missions.progress)}/4</span>
+          </button>
           {/* Plans live near the bottom, above Sign out (Rob, 2026-12-07). */}
           <Link href="/pricing" className="nav-item" title="Plans and credits">
             <span className="nav-icon" aria-hidden>
@@ -5233,8 +5286,53 @@ export default function Studio({ mode }: { mode: AppMode }) {
         </footer>
       </aside>
 
-      <MobileNav current={view} onGo={goPlace} onFeedback={() => setFeedbackOpen(true)} />
+      <MobileNav current={view} onGo={goPlace} onFeedback={() => setFeedbackOpen(true)} onBroke={() => setBrokeOpen(true)} onMissions={() => setMissionsOpen(true)} missionsDone={doneCount(missions.progress)} />
       {feedbackOpen && <FeedbackForm page={view} onClose={() => setFeedbackOpen(false)} />}
+      {brokeOpen && <BrokeForm page={view} job={brokeJob()} onClose={() => setBrokeOpen(false)} />}
+      {askMission && <MissionCheckin key={askMission} id={askMission} page={view} onSent={() => missions.answered(askMission)} onClose={() => setAskMission(null)} />}
+      {surveyOpen && <EndSurvey page={view} onSent={missions.surveyDone} onClose={() => setSurveyOpen(false)} />}
+      {missionsOpen && (
+        <div className="overlay" onClick={() => setMissionsOpen(false)}>
+          <div className="feedback-box missions-box" role="dialog" aria-modal="true" aria-label="Your first missions" onClick={(e) => e.stopPropagation()}>
+            <button className="feedback-x" onClick={() => setMissionsOpen(false)} aria-label="Close">
+              ×
+            </button>
+            <MissionsCard
+              m={missions}
+              compact
+              onGo={(p) => {
+                setMissionsOpen(false);
+                goPlace(p);
+              }}
+              onAsk={(id) => {
+                setMissionsOpen(false);
+                setAskMission(id);
+              }}
+              onSurvey={() => {
+                setMissionsOpen(false);
+                setSurveyOpen(true);
+              }}
+            />
+            {missions.progress.hidden && (
+              <p className="muted small missions-show">
+                <button className="link" onClick={() => missions.setHidden(false)}>
+                  Show the missions on the home page again
+                </button>
+              </p>
+            )}
+          </div>
+        </div>
+      )}
+      {missions.fresh && !askMission && !surveyOpen && (
+        <MissionDoneNote
+          id={missions.fresh}
+          onAsk={() => {
+            setAskMission(missions.fresh);
+            missions.dismissFresh();
+          }}
+          onLater={missions.dismissFresh}
+        />
+      )}
 
       <main className="main" id="top">
         {(view !== "create" || composing || !selected) && <FirstTip key={view} place={view} />}

@@ -1,13 +1,16 @@
 import { NextResponse } from "next/server";
 import { accountsOn } from "@/lib/accounts/config";
 import { currentUser, signInNeeded } from "@/lib/accounts/current";
-import { feedbackAlertEmail, sendEmail } from "@/lib/accounts/mail";
-import { cleanFeedback, feedbackCsv, newestFirst, pageName } from "@/lib/testerFeedback";
+import { feedbackAlertEmail, sendEmail, testerAnswerEmail } from "@/lib/accounts/mail";
+import { missionById, USE_WORDS } from "@/lib/missions";
+import { cleanFeedback, feedbackCsv, newestFirst, pageName, type CleanFeedback } from "@/lib/testerFeedback";
 import { addFeedback, listFeedback } from "@/lib/testerFeedbackStore";
 
 // Feedback from the Founding 100 testers (Rob, 2026-12-04).
 // POST: a signed-in tester posts one piece of feedback. Free: no AI is called.
 // GET: the owner reads them all (newest first); ?csv=1 downloads a spreadsheet.
+// Since 2026-12-14 a post can also be a mission check-in, the end survey or a
+// "something broke" report (lib/testerFeedback.ts).
 
 export const dynamic = "force-dynamic";
 
@@ -20,7 +23,8 @@ export async function POST(req: Request) {
   const body = await req.json().catch(() => null);
   const clean = cleanFeedback(body);
   if (!clean.ok) return NextResponse.json({ error: clean.error }, { status: 400 });
-  const entry = { feature: clean.feature, rating: clean.rating, comment: clean.comment, page: clean.page };
+  const { ok: _ok, ...entry } = clean;
+  void _ok;
   let saved;
   try {
     saved = await addFeedback({ ...entry, email: user?.email ?? "" }, user?.id ?? "");
@@ -32,11 +36,49 @@ export async function POST(req: Request) {
 
   // A short note to the team inbox. If it can't be sent, the feedback is still saved.
   const to = alertTo();
-  if (accountsOn() && to.toLowerCase() !== "off") {
-    const mail = feedbackAlertEmail({ ...entry, page: entry.page ? pageName(entry.page) : "", email: saved.email, link: `${new URL(req.url).origin}/admin#feedback` });
+  if (accountsOn() && to.toLowerCase() !== "off" && worthAnEmail(entry)) {
+    const link = `${new URL(req.url).origin}/admin#feedback`;
+    const page = entry.page ? pageName(entry.page) : "";
+    const mail =
+      entry.kind === "note" || !entry.kind
+        ? feedbackAlertEmail({ feature: entry.feature, rating: entry.rating, comment: entry.comment, page, email: saved.email, link })
+        : testerAnswerEmail({ ...answerLines(entry, page), email: saved.email, link });
     await sendEmail(to, mail.subject, mail.text, mail.html).catch(() => null);
   }
   return NextResponse.json({ ok: true });
+}
+
+/**
+ * Mission check-ins only email the team when something went wrong (2 or less
+ * out of 5, or "no" to using it for real), so 100 testers doing 4 missions
+ * don't bury the inbox. Everything is still on the Owner page.
+ */
+function worthAnEmail(e: CleanFeedback): boolean {
+  if (e.kind !== "mission") return true;
+  return (e.rightFirstTime ?? 5) <= 2 || e.useForReal === "no";
+}
+
+function answerLines(e: CleanFeedback, page: string): { title: string; lines: string[]; body: string } {
+  if (e.kind === "mission") {
+    const m = missionById(e.mission!)!;
+    return {
+      title: `Mission check-in: ${m.short} (${e.rightFirstTime} of 5)`,
+      lines: [`Mission: ${m.title}`, `Right first time: ${e.rightFirstTime} of 5`, `Would use it for real: ${e.useForReal ? USE_WORDS[e.useForReal] : "-"}`],
+      body: e.whatWrong || "",
+    };
+  }
+  if (e.kind === "survey") {
+    return {
+      title: "End survey answered",
+      lines: [`Price they'd pay: ${e.price || "-"}`, `Tool they'd miss most: ${e.missMost || "-"}`],
+      body: [e.almostQuit ? `What almost made them quit: ${e.almostQuit}` : "", e.comment].filter(Boolean).join("\n\n"),
+    };
+  }
+  return {
+    title: `Something broke: ${e.feature}`,
+    lines: [page ? `They were on: ${page}` : "", e.job ? `Job: ${e.job}` : "", e.device ? `Device: ${e.device}` : ""],
+    body: e.comment,
+  };
 }
 
 export async function GET(req: Request) {
