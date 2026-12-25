@@ -47,7 +47,8 @@ async function main() {
   const kling = getModel("fal-ai/kling-video/v2.5-turbo/pro/text-to-video")!;
   assert.equal(generateUsd(kling, 10, true), generateUsd(kling, 10, false), "a silent model's sound is its own step");
   assert.ok(toolUsd("voice", { text: "x".repeat(1000) }) > 0 && toolUsd("nope", {}) === 0);
-  assert.ok(talkVideoUsd("hello there friends") >= 3 * 0.115 - 1e-9);
+  assert.ok(talkVideoUsd("hello there friends", "best") >= 3 * 0.115 - 1e-9);
+  assert.ok(talkVideoUsd("hello there friends", "standard") >= 3 * 0.0562 - 1e-9);
   assert.equal(shownCredits(12.97), 12);
   assert.equal(creditsForUsd(0), 0);
 

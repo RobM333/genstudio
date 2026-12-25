@@ -27,7 +27,7 @@ export const TOOLS: Tool[] = [
   { place: "film", emoji: "🎞️", name: "Film Set", plain: "Direct it like a film: camera, lens and light, shot by shot.", more: true },
   { place: "script", emoji: "📜", name: "Script to Video", plain: "Paste your own script and get a full video, every word kept.", more: true },
   { place: "clips", emoji: "✂️", name: "Clip My Video", plain: "Turn a long video into short clips for TikTok, Reels and Shorts.", more: true },
-  { place: "talk", emoji: "🗣️", name: "You, talking", plain: "A video of you saying anything you type, in your own voice.", more: true },
+  { place: "talk", emoji: "🗣️", name: "My Avatar", plain: "Your own avatar: you saying anything you type, in your own voice, across scenes.", more: true },
 ];
 
 /** The places listed under "More tools" in every menu. */
@@ -119,8 +119,8 @@ Reply ONLY with JSON: {"answer": "...", "go": "<place or null>"}
 THE GUIDE
 Menu and tools:
 ${TOOLS.map((t) => `- ${t.name} (place "${t.place}"): ${t.plain}`).join("\n")}
-- My Product Studio is the main tool, made for people who sell things online. Film Set, Script to Video, Clip My Video and You, talking are under "More tools" in the menu.
-- Create (place "create") holds Picture, Video clip, Full ad and You, talking as tabs. It's 4 steps: what you're making, describe it, options, generate.
+- My Product Studio is the main tool, made for people who sell things online. Film Set, Script to Video, Clip My Video and My Avatar are under "More tools" in the menu.
+- Create (place "create") holds Picture, Video clip, Full ad and My Avatar as tabs. It's 4 steps: what you're making, describe it, options, generate.
 - Home has "What do you want to make?" cards and a quick typing box.
 
 How things work:
@@ -140,7 +140,7 @@ How things work:
 - Clip My Video: upload a 1 to 90 minute video (MP4, MOV, WebM, up to 2 GB). Pick clip length and where they'll be posted. It finds the best moments, you pick which to make. Adds captions.
 - Post Everywhere: upload a picture or video you already have, or pick one you made. Choose sizes and get them all, with post words you can copy.
 - Film Set: set the scene, add up to 3 saved characters, then describe each shot. Camera choices can all stay on Auto.
-- You, talking: set up your voice and a photo once, then type anything and get a video of you saying it.
+- My Avatar: set up your voice and a photo once, add a few looks (other places or outfits), then type a script and get a video of you saying it, across scenes.
 - Brand kit: type your website in "Learn my brand" to fill it in. Add colours, logo, product photos, a voice. Brand brain remembers things you ask for, like "always use a wooden table". Saved to your account.
 - Gallery: everything you made. Download, reuse or delete.
 - Accounts: sign-in is by invite for now, with a code sent by email. Credits are shown in your account chip in the menu.
@@ -193,7 +193,7 @@ const RULES: { test: RegExp; reply: HelpReply }[] = [
   { test: /\b(ad|advert|commercial|promo|product video)\b/i, reply: { answer: "Full ad is the one. Tell it what you sell and who it's for, and you get a scene-by-scene plan to check before anything is made.", go: "ad" } },
   { test: /\b(brand|logo|colou?rs?|my website)\b/i, reply: { answer: "Set up your Brand kit once and everything uses your name, colours and logo. Quickest way: type your website into Learn my brand.", go: "brand" } },
   { test: /\b(camera|lens|film set|director|shot by shot|character)\b/i, reply: { answer: "Film Set lets you direct it like a film: camera angle, lens and light for each shot, with the same characters every time. Leave anything on Auto if you're not sure.", go: "film" } },
-  { test: /\b(me talking|talking|my voice|my face|avatar)\b/i, reply: { answer: "You, talking makes a video of you saying anything you type, in your own voice. Set up your voice and photo once.", go: "talk" } },
+  { test: /\b(me talking|talking|my voice|my face|avatar)\b/i, reply: { answer: "My Avatar makes a video of you saying anything you type, in your own voice. Set up your voice and photo once, then add looks for different scenes.", go: "talk" } },
   { test: /\b(price|cost|how much|credits?|expensive|cheap|pay)\b/i, reply: { answer: "Every tool shows an estimated price range before you make anything, and failed jobs give their credits back automatically. Plans are on the Pricing page.", go: "pricing" } },
   { test: /\b(template|banner|background|thumbnail|cover)\b/i, reply: { answer: "Templates has ready-made designs already the right size, like YouTube banners, Zoom backgrounds and Instagram posts.", go: "templates" } },
   { test: /\b(idea|what (should|to) (i )?make|inspir)/i, reply: { answer: "Press \"Give me ideas\" in Create, tell it your business, and you get 5 ideas ready to make with one click. It's free.", go: "create" } },

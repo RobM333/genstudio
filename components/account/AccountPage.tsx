@@ -66,7 +66,7 @@ export default function AccountPage() {
       // nothing saved here
     }
     setConfirmVoice(false);
-    setDone("Your voice copy is deleted. It can't be used again. You can set up a new one any time in You, talking.");
+    setDone("Your voice copy is deleted. It can't be used again. You can set up a new one any time in My Avatar.");
     void load();
   }
 

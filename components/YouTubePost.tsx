@@ -86,6 +86,7 @@ export default function YouTubePost({ url, w, h, seconds, words }: { url: string
   const [description, setDescription] = useState(words ?? "");
   const [privacy, setPrivacy] = useState<YouTubePrivacy | "">("");
   const [kids, setKids] = useState<"" | "yes" | "no">("");
+  const [aiMade, setAiMade] = useState(true); // YouTube's "altered or synthetic" label: on by default, since everything here is AI-made
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [posted, setPosted] = useState("");
@@ -127,7 +128,7 @@ export default function YouTubePost({ url, w, h, seconds, words }: { url: string
     const r = await fetch("/api/social/youtube/upload", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ videoUrl: url, title, description, privacy, madeForKids: kids === "yes", short }),
+      body: JSON.stringify({ videoUrl: url, title, description, privacy, madeForKids: kids === "yes", short, aiMade }),
     }).catch(() => null);
     const d = r ? await r.json().catch(() => ({})) : {};
     setBusy(false);
@@ -172,6 +173,9 @@ export default function YouTubePost({ url, w, h, seconds, words }: { url: string
           <input type="radio" name={`kids-${url}`} checked={kids === "no"} onChange={() => setKids("no")} /> No, it&apos;s not made for kids
         </label>
       </fieldset>
+      <label className="small">
+        <input type="checkbox" checked={aiMade} onChange={(e) => setAiMade(e.target.checked)} /> Label as AI-made (YouTube&apos;s &quot;altered or synthetic content&quot;)
+      </label>
       <p className="muted small">
         By clicking Upload, you certify that this video complies with the{" "}
         <a href={YOUTUBE_TERMS_URL} target="_blank" rel="noreferrer">

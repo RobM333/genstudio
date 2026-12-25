@@ -4,7 +4,8 @@
 // recording passes a check: the sentence and the code must be in it, spoken by
 // one person. After that they type what to say, and the app reads it in their
 // voice and makes a video of them saying it, with their lips matching.
-// There are no accounts yet, so the voice copy and the photo live in this browser.
+// The voice copy, the photo and the looks are kept in the browser and with the account.
+// My Avatar (lib/avatar.ts) builds on this: looks, scenes and a quality choice.
 
 /** Prices checked on fal.ai 2026-11-24. */
 export const TALK_PRICES = {
@@ -93,9 +94,9 @@ export function talkSeconds(text: string, language?: string): number {
   return Math.max(3, Math.ceil(secs));
 }
 
-/** What a talking video costs us: reading the words, then the talking video. */
-export function talkCost(seconds: number, chars = seconds * 15): number {
-  return (chars / 1000) * TALK_PRICES.speechPer1000Chars + Math.max(3, seconds) * TALK_PRICES.videoPerSecond;
+/** What a talking video costs us: reading the words, then the talking video (Best quality unless a per-second price is given). */
+export function talkCost(seconds: number, chars = seconds * 15, perSecond = TALK_PRICES.videoPerSecond): number {
+  return (chars / 1000) * TALK_PRICES.speechPer1000Chars + Math.max(3, seconds) * perSecond;
 }
 
 /** What the one-time voice setup costs us: the check, the copy and the short sample. */

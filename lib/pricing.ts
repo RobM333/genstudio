@@ -2,6 +2,7 @@
 // from what each job costs us at the AI services, so no job loses money even on
 // the cheapest credits (the Studio plan, paid yearly).
 
+import { AVATAR_ENGINES, LOOK_USD } from "./avatar";
 import { adCost, adPlanWithRules, AD_PRICES } from "./adplan";
 import { getModel } from "./models";
 import { jobCost } from "./quality";
@@ -110,8 +111,10 @@ export function creditExamples(): { what: string; usd: number; credits: number }
     { what: "Sharpen a video to HD, 10s", usd: 10 * 0.02 },
     { what: "Character set (4 pictures of one person)", usd: 4 * AD_PRICES.picture + 0.01 },
     { what: "Voiceover line (about 100 characters)", usd: (100 / 1000) * AD_PRICES.voicePer1000Chars },
-    { what: "You, talking: set up your voice copy (once)", usd: setupCost() },
-    { what: "You, talking: 15 seconds in your own voice", usd: talkCost(15) },
+    { what: "My Avatar: set up your voice copy (once)", usd: setupCost() },
+    { what: "My Avatar: one new look of you", usd: LOOK_USD },
+    { what: "My Avatar: 15 seconds in your own voice (Standard)", usd: talkCost(15, undefined, AVATAR_ENGINES.standard.perSecond) },
+    { what: "My Avatar: 15 seconds in your own voice (Best)", usd: talkCost(15) },
     { what: "Full ad, 15 seconds", usd: ad(15) },
     { what: "Full ad, 30 seconds", usd: ad(30) },
     { what: "Full ad, 60 seconds", usd: ad(60) },
