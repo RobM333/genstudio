@@ -12,6 +12,7 @@
 import { allModelIds } from "./models";
 import { BACKUPS, WRITER_MODELS } from "./backups";
 import { IMAGE_ANALYZER, SPEECH_CHECKER, VIDEO_ANALYZER } from "./analyze";
+import { AVATAR_ENGINE_IDS } from "./avatar";
 import { TALK_SPEECH_MODEL_ID, TALK_VIDEO_MODEL_ID, TRANSCRIBE_MODEL_ID, VOICE_CLONE_MODEL_ID } from "./talk";
 
 export const WRITER_ENDPOINT = "openrouter/router";
@@ -27,6 +28,7 @@ export function appEndpoints(): string[] {
     SPEECH_CHECKER,
     TALK_SPEECH_MODEL_ID,
     TALK_VIDEO_MODEL_ID,
+    ...AVATAR_ENGINE_IDS,
     TRANSCRIBE_MODEL_ID,
     VOICE_CLONE_MODEL_ID,
   ];

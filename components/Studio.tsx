@@ -49,9 +49,10 @@ import { creditsForUsd } from "@/lib/accounts/credits";
 import AccountChip from "./account/AccountChip";
 import SignOutButton from "./account/SignOutButton";
 import FeedbackForm from "./FeedbackForm";
-import { loadTalk, saveTalk, TalkForm, type TalkSetup } from "./TalkingVideo";
-import { buildTalk, type TalkJob } from "./talkRunner";
-import { MAX_TALK_SECONDS, talkCost, talkSeconds, TALK_VIDEO_MODEL_ID } from "@/lib/talk";
+import { avatarLooks, loadTalk, saveTalk, TalkForm, type TalkSetup } from "./TalkingVideo";
+import { buildTalk, talkJobCost, type TalkJob, type TalkScene } from "./talkRunner";
+import { MAX_TALK_SECONDS, talkSeconds } from "@/lib/talk";
+import { AVATAR_NAME, avatarCost, checkAvatarScript, DEFAULT_QUALITY, engineFor, splitScenes } from "@/lib/avatar";
 import { report, type Report } from "./learnLog";
 
 /** The learned rules used across a result's steps, without repeats. */
@@ -434,7 +435,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
   const [adError, setAdError] = useState<string | null>(null);
   const [adAsk, setAdAsk] = useState("");
   const [adCheck, setAdCheck] = useState(true); // check every scene and remake weak ones
-  // You, talking: the voice copy and photo are set up once (kept in this browser), then the user types what to say.
+  // My Avatar (was You, talking): the voice copy, photo and looks are set up once (kept in this browser and the account), then the user types what to say.
   const [talkMode, setTalkMode] = useState(false);
   const [talkSetup, setTalkSetup] = useState<TalkSetup>({});
   const [talkText, setTalkText] = useState("");
@@ -1490,10 +1491,13 @@ export default function Studio({ mode }: { mode: AppMode }) {
     }
   }
 
-  // ---------- You, talking ----------
+  // ---------- My Avatar (You, talking) ----------
 
-  /** Starts a talking video: the words in the user's own voice, said by their own photo. */
-  function startTalk(text: string, language: string, parentId?: string): string | null {
+  /**
+   * Starts a My Avatar video: the words in the user's own voice, said by their own photo or looks,
+   * one scene per few sentences. sceneLooks picks the look for each scene; a remake keeps the old scenes' looks.
+   */
+  function startTalk(text: string, language: string, parentId?: string, sceneLooks?: string[]): string | null {
     const words = text.replace(/\s+/g, " ").trim();
     const voice = talkSetup.voice;
     const photo = talkSetup.photo;
@@ -1501,18 +1505,29 @@ export default function Studio({ mode }: { mode: AppMode }) {
     if (!words) return "Type what you'd like to say first.";
     const safe = checkPrompt(words);
     if (!safe.ok) return safe.reason ?? "These words can't be used.";
+    const script = checkAvatarScript(words);
+    if (!script.ok) return script.reason;
     const seconds = talkSeconds(words, language);
     if (seconds > MAX_TALK_SECONDS) return `That's about ${seconds} seconds of talking. Please keep it under ${MAX_TALK_SECONDS}.`;
     if (!hasAcceptedTerms()) {
       setAskTerms(true);
       return null;
     }
-    const job: TalkJob = { text: words, language, seconds, voiceId: voice.id, voiceToken: voice.token, photoUrl: photo.url, photoToken: photo.token };
+    const looks = avatarLooks(talkSetup);
+    const parent = parentId ? items.find((x) => x.id === parentId)?.talk : undefined;
+    const before = parent?.scenes?.map((sc) => sc.photoUrl) ?? [];
+    const quality = parent && !sceneLooks ? (parent.quality ?? "best") : (talkSetup.quality ?? DEFAULT_QUALITY);
+    const scenes: TalkScene[] = splitScenes(words, language).map((t, i) => {
+      const want = sceneLooks?.[i] ?? before[i % Math.max(1, before.length)];
+      const look = looks.find((l) => l.url === want) ?? looks[i % looks.length];
+      return { text: t, photoUrl: look.url, photoToken: look.token };
+    });
+    const job: TalkJob = { text: words, language, seconds, voiceId: voice.id, voiceToken: voice.token, photoUrl: photo.url, photoToken: photo.token, quality, scenes };
     const item: Item = {
       id: crypto.randomUUID(),
       kind: "video",
-      modelId: TALK_VIDEO_MODEL_ID,
-      modelName: `You, talking · ${seconds}s`,
+      modelId: engineFor(quality).id,
+      modelName: `${AVATAR_NAME} · ${seconds}s${scenes.length > 1 ? ` · ${scenes.length} scenes` : ""}`,
       prompt: words,
       aspectRatio: photo.shape ?? "9:16",
       duration: seconds,
@@ -1521,7 +1536,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
       parentId,
       wantSound: true,
       hasAudio: true,
-      autoReason: "your words in your own voice, said by your photo",
+      autoReason: "your words in your own voice, said by your avatar",
       talk: job,
     };
     madeHere.current.add(item.id);
@@ -1546,7 +1561,8 @@ export default function Studio({ mode }: { mode: AppMode }) {
       save(job, { status: "done", url, demo: url.startsWith("data:") || undefined });
     } catch (e) {
       job.step = undefined;
-      job.videoRequestId = undefined; // a failed video is started fresh next time; the voice part is kept
+      job.videoRequestId = undefined; // a failed video is started fresh next time; the voice parts are kept
+      job.scenes?.forEach((sc) => { if (!sc.videoUrl) sc.videoRequestId = undefined; });
       save(job, { status: "failed", error: (e as Error).message || "The talking video failed." });
     } finally {
       talkRuns.current.delete(start.id);
@@ -1710,7 +1726,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
   /** What a finished job cost to make, for counting its credits. */
   function itemCost(it: Item): number {
     if (it.ad) return it.creditUsd ?? adCost(it.ad.plan, Boolean(it.ad.refs?.length), Boolean(it.ad.check?.on));
-    if (it.talk) return talkCost(it.talk.seconds, it.talk.text.length);
+    if (it.talk) return talkJobCost(it.talk);
     if (it.film) return it.creditUsd ?? filmJobCost(it.film);
     if (it.script) return it.creditUsd ?? scriptJobCost(it.script);
     if (it.story) return storyCost(it.story.firstModelId, Math.max(1, it.story.shots.length || it.story.wantShots || 1), it.story.sound, Boolean(it.story.refs?.length));
@@ -2494,7 +2510,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
   /** Estimated price of a new take of this result, or null if it can't be made again. */
   function recreateCost(it: Item): number | null {
     if (it.ad) return adCost(it.ad.plan, !!it.ad.refs?.length, !!it.ad.check?.on);
-    if (it.talk) return talkCost(it.talk.seconds, it.talk.text.length);
+    if (it.talk) return talkJobCost(it.talk);
     if (it.film) return filmJobCost(freshFilm(it.film));
     if (it.script) return scriptJobCost(it.script);
     if (it.story) return storyCost(it.story.firstModelId, storyShotCount(it), it.story.sound, !!it.story.refs?.length);
@@ -3131,7 +3147,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
         reply({ text: `Type the new words you'd like to say (up to about ${MAX_TALK_SECONDS} seconds), and I'll make it again in your voice.` });
         return;
       }
-      const cost = talkCost(secs, words.length);
+      const cost = avatarCost(splitScenes(words, it.talk.language), it.talk.quality ?? "best", it.talk.language);
       reply({
         text: `I'll make it again with you saying: “${words.slice(0, 200)}${words.length > 200 ? "…" : ""}”. That costs ${price(cost)}.`,
         offers: [{ label: "🗣️ Say this instead", cost, act: { type: "talk", text: words } }],
@@ -4215,7 +4231,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
           </p>
         )}
         {refs.some((r) => r.kind === "person") && (
-          <p className="muted small g-hint">With a real person&apos;s photo, lines are read as a voiceover. To have yourself talk in your own voice, use You, talking.</p>
+          <p className="muted small g-hint">With a real person&apos;s photo, lines are read as a voiceover. To have yourself talk in your own voice, use My Avatar.</p>
         )}
       </section>
 
@@ -4339,13 +4355,13 @@ export default function Studio({ mode }: { mode: AppMode }) {
             <span className="tab-icon" aria-hidden>
               <InlineIcon name="speak" />
             </span>
-            You, talking <span className="tag tag-rec">New</span>
+            {AVATAR_NAME} <span className="tag tag-rec">New</span>
           </button>
         </div>
         {talkMode && (
           <p className="muted small g-hint">
-            A video of you saying anything you type, in your own voice, with your lips matching. Set up your voice and photo once, then you never have to
-            talk or film again.
+            Your own avatar: a video of you saying anything you type, in your own voice, with your lips matching. Set up your voice and photo once, add a
+            few looks, and your script plays across scenes.
           </p>
         )}
         {!adMode && !talkMode && (
@@ -4377,8 +4393,8 @@ export default function Studio({ mode }: { mode: AppMode }) {
           language={talkLang}
           onLanguage={setTalkLang}
           error={formError}
-          onGenerate={() => {
-            const err = startTalk(talkText, talkLang);
+          onGenerate={(sceneLooks) => {
+            const err = startTalk(talkText, talkLang, undefined, sceneLooks);
             setFormError(err);
           }}
         />
@@ -5181,11 +5197,11 @@ export default function Studio({ mode }: { mode: AppMode }) {
                 </span>
                 {CLIPS_NAME}
               </button>
-              <button className={view === "create" && talkMode ? "nav-item active" : "nav-item"} onClick={() => goPlace("talk")} title="A video of you saying anything you type, in your own voice">
+              <button className={view === "create" && talkMode ? "nav-item active" : "nav-item"} onClick={() => goPlace("talk")} title="Your own avatar: you saying anything you type, in your own voice">
                 <span className="nav-icon" aria-hidden>
                   <GlassIcon name="talk" size={18} />
                 </span>
-                You, talking
+                {AVATAR_NAME}
               </button>
             </>
           )}

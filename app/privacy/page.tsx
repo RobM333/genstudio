@@ -34,7 +34,7 @@ export default function Privacy() {
         <li>
           <strong>Your saved work</strong>: when you are signed in, your gallery (the list of your results, with their
           prompts, settings and file links), your Brand kit, your reference pictures, your saved ideas, your chats
-          with the studio assistant and your &quot;You, talking&quot; setup are saved with your account, so they follow
+          with the studio assistant and your &quot;My Avatar&quot; setup are saved with your account, so they follow
           you to any device. A copy is also kept in your browser (local storage) while you use the studio, and it is
           removed from that browser when you sign out.
         </li>
@@ -59,14 +59,16 @@ export default function Privacy() {
         </li>
       </ul>
       <p>
-        <strong>Your voice and photo, for &quot;You, talking&quot;</strong>: only if you choose to use it, you record about
+        <strong>Your voice, photo and looks, for &quot;My Avatar&quot;</strong>: only if you choose to use it, you record about
         a minute of your own voice and add a photo of yourself. The recording is sent to our AI providers (fal.ai and
         the voice services it runs, such as MiniMax and ElevenLabs) to check your spoken consent sentence and to make a
         copy of your voice, which is used only to read the words you type in your own videos. A voice copy is
         biometric information, so we never use it for anything else, never share it with other users and never use
         it to train AI models. The link to your voice copy and your photo are kept with your account (and in your
         browser), and your voice copy can only be used by your own account. You can delete your voice copy at any time
-        on your account page or in &quot;You, talking&quot;. After that it can never be used through ToastyFly again.
+        on your account page or in &quot;My Avatar&quot;. After that it can never be used through ToastyFly again.
+        If you make &quot;looks&quot; (pictures of you in another place or outfit), they are made by an AI picture service
+        on fal.ai from your own photo, kept with your account, and removed when you delete your avatar.
         [Lawyer to confirm: how long the voice service keeps the copy it holds, and how we ask it to delete it.]
       </p>
       <p>
