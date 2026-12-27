@@ -145,6 +145,7 @@ export default function BrandKit({
         <div className="g-head">
           <span className="g-num">1</span>
           <h2>Help us understand your brand</h2>
+          <span className="step-opt">optional, fill in what you like</span>
         </div>
         <p className="muted small g-hint">Your name, colours, style and the way you talk. The more we know, the more every result looks like you.</p>
         <label className="sub-label" htmlFor="brand-name">
@@ -389,12 +390,14 @@ function CreateForBrand({
               </span>
             )}
           </div>
-          <button className="link-btn" onClick={onEdit}>
+          <button className="btn btn-small" onClick={onEdit}>
             <InlineIcon name="pencil" /> Edit my brand
           </button>
         </div>
-        {(brand.style || voice || bits.length > 0) && (
+        {(brand.business || colors.length > 0 || brand.style || voice || bits.length > 0) && (
           <ul className="brand-using-list muted small">
+            {brand.business && <li>What you sell: {brand.business}</li>}
+            {colors.length > 0 && <li>Colours: {colors.map(colorName).join(", ")}</li>}
             {brand.style && <li>Style: {brand.style}</li>}
             {voice && <li>Voiceover: {voice}</li>}
             {bits.length > 0 && <li>{bits.join(", ")}</li>}
@@ -549,9 +552,11 @@ function LearnMyBrand({ brand, onChange, mode }: { brand: Brand; onChange: (b: B
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [found, setFound] = useState<Found | null>(null);
+  const [saved, setSaved] = useState("");
 
   async function learn() {
     setError("");
+    setSaved("");
     setFound(null);
     setBusy(true);
     try {
@@ -575,8 +580,23 @@ function LearnMyBrand({ brand, onChange, mode }: { brand: Brand; onChange: (b: B
     ["music", "Music feel"],
   ];
 
+  // What each button will really do, so nobody has to guess before pressing it.
+  const isEmpty = (key: keyof Found) => {
+    const cur = brand[key as keyof Brand];
+    return cur === undefined || cur === "" || (Array.isArray(cur) && !cur.length);
+  };
+  const has = (key: keyof Found) => {
+    const v = found?.[key];
+    return Array.isArray(v) ? v.length > 0 : Boolean(v);
+  };
+  const foundKeys = (["colors", ...rows.map(([key]) => key)] as (keyof Found)[]).filter(has);
+  const fresh = foundKeys.filter(isEmpty);
+  const mark = (key: keyof Found) => <span className={isEmpty(key) ? "brain-tag new" : "brain-tag"}>{isEmpty(key) ? "Will be saved" : "You already have this"}</span>;
+
   function use(replace: boolean) {
     if (!found) return;
+    const n = replace ? foundKeys.length : fresh.length;
+    setSaved(`Saved ${n} detail${n === 1 ? "" : "s"} to your brand kit. You can change them below.`);
     const next: Brand = { ...brand };
     const take = <K extends keyof Brand>(k: K, v: Brand[K] | undefined) => {
       if (v === undefined || (Array.isArray(v) && !v.length)) return;
@@ -610,10 +630,11 @@ function LearnMyBrand({ brand, onChange, mode }: { brand: Brand; onChange: (b: B
         </button>
       </div>
       {error && <p className="error small">{error}</p>}
+      {saved && !found && <p className="small brain-saved" role="status"><InlineIcon name="check" /> {saved}</p>}
       {found && (
         <div className="brain-found">
           <p className="small">
-            <strong>Here&apos;s what we found.</strong>
+            <strong>Found on your website.</strong> Not saved yet.
           </p>
           <ul className="brain-found-list">
             {found.colors && found.colors.length > 0 && (
@@ -622,24 +643,28 @@ function LearnMyBrand({ brand, onChange, mode }: { brand: Brand; onChange: (b: B
                 {found.colors.map((c) => (
                   <span key={c} className="brand-dot" style={{ background: c }} title={colorName(c)} />
                 ))}{" "}
-                {found.colors.map(colorName).join(", ")}
+                {found.colors.map(colorName).join(", ")} {mark("colors")}
               </li>
             )}
             {rows
               .filter(([k]) => found[k])
               .map(([k, label]) => (
                 <li key={k}>
-                  <span className="muted">{label}:</span> {String(found[k])}
+                  <span className="muted">{label}:</span> {String(found[k])} {mark(k)}
                 </li>
               ))}
           </ul>
           <div className="eleven-row">
-            <button className="pill" onClick={() => use(false)}>
-              Fill my empty boxes
-            </button>
-            <button className="link-btn" onClick={() => use(true)}>
-              Replace what I have
-            </button>
+            {fresh.length > 0 && (
+              <button className="pill active" onClick={() => use(false)}>
+                Save {fresh.length === foundKeys.length ? "these" : `the ${fresh.length} new`} to my brand kit
+              </button>
+            )}
+            {fresh.length < foundKeys.length && (
+              <button className="link-btn" onClick={() => use(true)}>
+                Save all {foundKeys.length} and replace mine
+              </button>
+            )}
             <button className="link-btn" onClick={() => setFound(null)}>
               Not now
             </button>

@@ -2587,3 +2587,138 @@ input:where([type="range"]) { accent-color: #c9cfdd; }
   .toaster-popped .toaster-bread-toasty { transform: translateY(-40px); }
   .toaster-popped .toaster-lever { transform: translateY(-28px); }
 }
+
+/* UX review, round two (Rob, 2026-12-27) */
+.start-here { display: inline-block; margin-left: 8px; padding: 2px 9px; border-radius: 999px; font-size: 11px; font-weight: 600; vertical-align: 2px; color: #dff8ff; border: 1px solid rgba(127,231,255,0.55); background: rgba(127,231,255,0.1); white-space: nowrap; }
+.start-card.start-hero .start-text strong .start-here { font-size: 11px; color: #dff8ff; }
+
+/* Folded parts: a short line that says what is inside, with Edit or Open on the right */
+.fold { margin-top: 14px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: rgba(255,255,255,0.02); }
+.fold > summary, .ad-scene > summary, .script-row > summary, .model-more > summary { display: flex; align-items: center; gap: 12px; cursor: pointer; list-style: none; }
+.fold > summary { padding: 12px 14px; }
+.fold > summary::-webkit-details-marker, .ad-scene > summary::-webkit-details-marker, .script-row > summary::-webkit-details-marker { display: none; }
+.fold > summary:focus-visible, .ad-scene > summary:focus-visible, .script-row > summary:focus-visible, .model-more > summary:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; border-radius: 8px; }
+.fold-text { display: grid; gap: 3px; min-width: 0; flex: 1; }
+.fold-body { padding: 0 14px 14px; }
+.fold-cta { flex: none; margin-left: auto; font-size: 12px; font-weight: 600; color: var(--iris); }
+.fold-cta::after { content: "Open"; }
+.tpl-prompt .fold-cta::after, .ad-scene .fold-cta::after, .script-row .fold-cta::after { content: "Edit"; }
+details[open] > summary > .fold-cta::after { content: "Close"; }
+.tpl-live { margin-top: 4px; color: var(--text); opacity: 0.85; line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.tpl-prompt[open] .tpl-live { display: none; }
+.helpers .director-ask:first-child { margin-top: 0; }
+.helpers .film-teaser { margin-top: 12px; }
+.model-more .enhance-toggle { margin-top: 0; }
+
+/* The permission tick sits beside the button it unlocks */
+.refs-go { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; }
+.refs-go .refs-consent { flex: 1 1 280px; margin: 0; padding: 8px 10px; border-radius: 10px; border: 1px solid transparent; }
+.refs-go .refs-add { flex: 0 0 auto; margin: 0; width: auto; }
+.refs-go .refs-why { flex: 1 0 100%; }
+.refs-go .refs-nudge { border-color: var(--warn); background: rgba(255,190,90,0.08); }
+@media (max-width: 560px) { .refs-go .refs-consent { padding: 8px 0; } .refs-go .refs-nudge { padding: 8px 10px; } .refs-go .refs-add { width: 100%; } }
+
+/* The chosen look can't be missed */
+.look.active { box-shadow: 0 0 0 2px var(--cyan), 0 0 22px -4px rgba(127,231,255,0.65); }
+.look.active .look-name { font-weight: 700; }
+.look:not(.active) .look-pic { opacity: 0.72; }
+.look-chosen { position: absolute; top: 6px; left: 6px; display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; color: #fff; background: rgba(10,14,22,0.82); border: 1px solid rgba(127,231,255,0.7); }
+
+/* Full ad: planning and building are two separate charges */
+.two-steps { list-style: none; margin: 0 0 14px; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.two-steps li { display: grid; gap: 3px; align-content: start; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--line); background: rgba(255,255,255,0.02); }
+.two-steps li.now { border-color: rgba(127,231,255,0.5); }
+.two-steps-price { font-weight: 600; font-variant-numeric: tabular-nums; }
+@media (max-width: 480px) { .two-steps { grid-template-columns: 1fr; } }
+
+/* Full ad plan: scenes fold into summaries, the total stays in view */
+.ad-scenes > li { min-width: 0; }
+.ad-scene:not([open]) { gap: 0; }
+.ad-scene[open] > summary { margin-bottom: 4px; }
+.ad-scene > label, .ad-scene > .ad-row { margin-top: 10px; }
+.ad-scene-head { justify-content: flex-start; gap: 10px; }
+.ad-sum { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.45; font-size: 14px; }
+.ad-sum.small { font-size: 13px; }
+.ad-scene[open] .ad-sum { display: none; }
+.ad-total {
+  position: sticky; top: 10px; z-index: 12; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 14px; padding: 10px 14px;
+  border-radius: 14px; border: 1px solid var(--line-strong); background: rgba(16,17,24,0.94); backdrop-filter: blur(10px); box-shadow: 0 12px 30px -18px #000;
+}
+.ad-total > span { display: grid; gap: 1px; }
+@media (max-width: 900px) { .ad-total { top: 76px; } }
+.ad-changes { list-style: none; margin: 10px 0 0; padding: 8px 0 0; border-top: 1px solid var(--line); display: grid; gap: 5px; }
+.ad-changes li { display: flex; justify-content: space-between; gap: 12px; }
+.ad-changes strong { white-space: nowrap; }
+
+/* Templates: two in a row on phones, names easy to read */
+@media (max-width: 560px) {
+  .template-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .template-grid .template-name { font-size: 14px; }
+  .template-grid .template-use { font-size: 12px; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+}
+
+.page-head .everysize-files { margin: 12px 0 4px; }
+.everysize-files { display: flex; align-items: flex-start; gap: 8px; margin: 10px 0 0; font-size: 14px; line-height: 1.5; }
+.everysize-files .glass-svg { flex: none; margin-top: 3px; }
+
+/* Finished sizes: words get the full width, Download sits beside its picture */
+.postpack-grid { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+.postpack-rest:empty { display: none; }
+@media (max-width: 600px) {
+  .postpack-grid { grid-template-columns: minmax(0, 1fr); }
+  .postpack-card { grid-template-columns: 116px minmax(0, 1fr); gap: 12px; align-items: start; }
+  .postpack-card .postpack-frame { max-width: 116px; }
+  .postpack-rest { grid-column: 1 / -1; }
+}
+
+/* Brand kit: found is not the same as saved */
+.brain-tag { display: inline-block; margin-left: 4px; padding: 1px 8px; border-radius: 999px; font-size: 11px; color: var(--muted); border: 1px solid var(--line); white-space: nowrap; }
+.brain-tag.new { color: #dff8ff; border-color: rgba(127,231,255,0.5); }
+.brain-saved { margin: 12px 0 0; }
+
+/* Film Set: camera, light and look stay on Auto until asked for */
+.film-example { margin-bottom: 10px; }
+.film-more { display: flex; align-items: center; gap: 12px; width: 100%; margin-top: 14px; padding: 12px 14px; text-align: left; font: inherit; color: var(--text); cursor: pointer; border: 1px solid var(--line); border-radius: var(--radius-sm); background: rgba(255,255,255,0.02); }
+.film-more:hover { border-color: var(--line-strong); }
+.film-more > span:first-child { display: grid; gap: 3px; min-width: 0; }
+.film-more-cta { margin-left: auto; font-size: 12px; font-weight: 600; color: var(--iris); }
+
+/* Script to Video: one folding card per line */
+.script-row { display: block; }
+.script-sum { display: grid; gap: 3px; min-width: 0; flex: 1; }
+.script-words { line-height: 1.45; }
+.script-plan { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.script-row[open] .script-plan { display: none; }
+.script-meta { font-variant-numeric: tabular-nums; }
+.script-row > summary { align-items: flex-start; }
+.script-row > .script-shot { margin-top: 12px; }
+
+/* These bars reached past the edge of a phone and let the page slide sideways */
+@media (max-width: 960px) { .guided > .generate-bar { margin-left: 0; margin-right: 0; padding-left: 0; padding-right: 0; } }
+
+/* Clip My Video */
+.clips-limits { margin: 8px 0 0; }
+.clips-watch, .clips-settings .fold-body { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+@media (max-width: 760px) {
+  .clips-layout { display: flex; flex-direction: column; align-items: stretch; }
+  .clips-player { display: contents; }
+  .clips-watch { position: sticky; top: 69px; z-index: 12; padding: 8px 0; background: var(--bg, #08080c); }
+  .clips-watch .clips-frame { width: auto; height: 27vh; max-width: 100%; margin: 0 auto; }
+  .clips-settings { order: -1; margin-top: 0; }
+  .clips-tip, .clips-watch .clips-scrub-times { display: none; }
+  .clip-card, .clip-card .btn, .clip-card input { scroll-margin-top: 320px; scroll-margin-bottom: 90px; }
+}
+
+/* Menu: what each extra tool is for */
+.nav-two { display: grid; gap: 1px; line-height: 1.25; }
+.nav-two small { font-size: 11px; color: var(--faint); font-weight: 400; }
+
+/* Gallery: when each one was made */
+.gallery-grid { columns: 4 240px; column-gap: 14px; }
+.gallery-grid figure { margin: 0 0 16px; break-inside: avoid; }
+.gallery-grid .tile { margin: 0; }
+.gallery-grid figcaption { padding: 6px 4px 0; }
+.gallery-sort { margin-left: 4px; }
+
+.talk-privacy { margin-bottom: 16px; padding: 12px 14px; border: 1px solid var(--line-strong); border-radius: 14px; background: rgba(255,255,255,0.02); }
+.talk-privacy ul { margin: 8px 0; padding-left: 18px; display: grid; gap: 5px; line-height: 1.5; }

@@ -59,6 +59,9 @@ export default function EverySize({ mode, posts, onMake }: { mode: AppMode; post
           <GlassIcon name="sizes" size={30} /> Post Everywhere
         </h1>
         <p className="muted">Already have a post? Upload it (even one that&apos;s already on Instagram or TikTok) and get it at the right size and length for TikTok, Reels, Stories, the Instagram feed, Shorts, YouTube, Facebook, X, LinkedIn and Pinterest. You can also pick something you made here, or make a new one.</p>
+        <p className="everysize-files">
+          <GlassIcon name="download" size={16} /> <span><strong>This gets your files ready to download.</strong> Nothing is posted for you until you choose to post it.</span>
+        </p>
       </div>
 
       {picked ? (

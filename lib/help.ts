@@ -30,6 +30,9 @@ export const TOOLS: Tool[] = [
   { place: "talk", emoji: "🗣️", name: "You, talking", plain: "A video of you saying anything you type, in your own voice.", more: true },
 ];
 
+/** The heading over those tools in the full menus: says what they are for. */
+export const MORE_LABEL = "More tools: film, scripts and clips";
+
 /** The places listed under "More tools" in every menu. */
 export const MORE_TOOLS: Place[] = TOOLS.filter((t) => t.more).map((t) => t.place);
 
@@ -51,7 +54,7 @@ export const START_CARDS: StartCard[] = [
 /** A one-time tip from Toasty the first time someone opens each page. */
 export const FIRST_TIPS: Partial<Record<Place, string>> = {
   home: "Welcome! Pick what you want to make below, or just type it in the box. Everything shows an estimated price before you spend anything. I'm in the corner if you get stuck.",
-  create: "Four steps, top to bottom. Everything already has a good setting, so you can type what you want and press Generate. Not sure what to type? Try \"Give me ideas\".",
+  create: "Four steps, top to bottom. Everything already has a good setting, so you can type what you want and press Generate. Not sure what to type? Open \"Want a hand?\" for ideas.",
   product: "Upload a photo of your product, or of yourself, then pick a scene. We keep the real thing as close to your photo as we can, and check it before you see it.",
   templates: "Pick a design, fill in a couple of blanks, and it comes out the right size for where you'll post it.",
   gallery: "What you make lands here. From My Product Studio, only the pictures you add. Open one to download it, or tell me in the chat what to change.",
@@ -126,8 +129,9 @@ ${TOOLS.map((t) => `- ${t.name} (place "${t.place}"): ${t.plain}`).join("\n")}
 How things work:
 - Everything has good defaults. You can type what you want and press Generate.
 - Commercial use: on paid plans you can use what you make for your business (ads, shop listings, website, social posts). The Free plan is for trying things and personal projects. Details are on the Pricing page.
-- "Give me ideas" (in Create) gives 5 ad and post ideas for your business. Free.
-- "Ask the creative director" gives 3 ways to frame a picture. Free.
+- "Want a hand?" (in Create, under the words box) opens the helpers below.
+- "Give me ideas" (in Create, under "Want a hand?") gives 5 ad and post ideas for your business. Free.
+- "Ask the creative director" (also under "Want a hand?") gives 3 ways to frame a picture. Free.
 - "Enhance my prompt" adds professional lighting and camera details. Untick to use exact words.
 - Reference: add a photo of your product, logo, a person who agreed, or a style. Adults only.
 - Shapes: Square 1:1 = Instagram feed. Tall 9:16 = TikTok, Reels, Shorts, Stories. Wide 16:9 = YouTube, websites. Portrait 4:5 = Instagram feed, taller.
@@ -196,7 +200,7 @@ const RULES: { test: RegExp; reply: HelpReply }[] = [
   { test: /\b(me talking|talking|my voice|my face|avatar)\b/i, reply: { answer: "You, talking makes a video of you saying anything you type, in your own voice. Set up your voice and photo once.", go: "talk" } },
   { test: /\b(price|cost|how much|credits?|expensive|cheap|pay)\b/i, reply: { answer: "Every tool shows an estimated price range before you make anything, and failed jobs give their credits back automatically. Plans are on the Pricing page.", go: "pricing" } },
   { test: /\b(template|banner|background|thumbnail|cover)\b/i, reply: { answer: "Templates has ready-made designs already the right size, like YouTube banners, Zoom backgrounds and Instagram posts.", go: "templates" } },
-  { test: /\b(idea|what (should|to) (i )?make|inspir)/i, reply: { answer: "Press \"Give me ideas\" in Create, tell it your business, and you get 5 ideas ready to make with one click. It's free.", go: "create" } },
+  { test: /\b(idea|what (should|to) (i )?make|inspir)/i, reply: { answer: "In Create, open \"Want a hand?\" and press \"Give me ideas\". Tell it your business, and you get 5 ideas ready to make with one click. It's free.", go: "create" } },
   { test: /\b(video)\b/i, reply: { answer: "For a quick 5 to 10 second video, use Video clip in Create. For a finished ad with voiceover, try Full ad.", go: "video" } },
   { test: /\b(picture|image|photo|post)\b/i, reply: { answer: "Describe the picture in Create and press Generate. Everything already has good settings, and you see the price first.", go: "image" } },
   { test: /\b(where|find|saved|download|gallery)\b/i, reply: { answer: "Everything you make is in the Gallery. Open one to download it or ask for changes.", go: "gallery" } },
