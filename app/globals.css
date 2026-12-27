@@ -2097,7 +2097,7 @@ select.text-input { appearance: auto; }
 .postpack .tt-post > div > span:has(> button) { display: inline-flex; }
 
 /* Size cards (Rob, 2026-12-07): a shape, one word and the apps' silver logos, instead of long lists */
-.postpack-places:has(.postpack-size) { grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 10px; }
+.postpack-places:has(.postpack-size) { grid-template-columns: repeat(auto-fill, minmax(158px, 1fr)); gap: 10px; }
 .postpack-places .postpack-size {
   position: relative; flex-direction: column; align-items: center; justify-content: flex-start; gap: 7px;
   padding: 14px 8px 12px; min-height: 0; text-align: center;
@@ -2115,7 +2115,9 @@ select.text-input { appearance: auto; }
   background: linear-gradient(160deg, rgba(255,255,255,0.14), rgba(143,150,168,0.06));
 }
 .postpack-size:has(input:checked) .postpack-size-shape > span { border-color: rgba(255,255,255,0.9); box-shadow: 0 0 12px -2px rgba(127,231,255,0.55); }
-.postpack-size-apps { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; min-height: 18px; }
+.postpack-size-apps { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.postpack-places .postpack-size .postpack-size-app { display: flex; align-items: center; gap: 6px; font-size: 13px; line-height: 1.2; white-space: nowrap; }
+.postpack-size-app .platform-icon { flex: none; }
 .postpack-size-apps .platform-icon { filter: drop-shadow(0 0 4px rgba(200,215,255,0.25)); }
 .postpack-size:not(:has(input:checked)) .postpack-size-apps { opacity: 0.6; }
 .postpack-places .postpack-size .postpack-size-ratio { font-size: 11px; color: var(--muted, #8f96a8); margin: 0; padding: 0; border: 0; background: none; font-variant-numeric: tabular-nums; }
@@ -2126,9 +2128,8 @@ select.text-input { appearance: auto; }
   .postpack .btn, .postpack-closed .btn { min-height: 44px; font-size: 14px; }
   .postpack input[type="checkbox"], .postpack input[type="radio"] { width: 24px !important; height: 24px; }
   .postpack-places { grid-template-columns: 1fr; }
-  .postpack-places:has(.postpack-size) { grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .postpack-places:has(.postpack-size) { grid-template-columns: repeat(2, 1fr); gap: 8px; }
   .postpack-places .postpack-size { padding: 12px 4px 10px; }
-  .postpack-size-apps { gap: 4px; }
   .postpack-grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
   .postpack .tt-post, .postpack .yt-post { padding: 14px; }
   .postpack-closed { flex-direction: column; align-items: stretch; }

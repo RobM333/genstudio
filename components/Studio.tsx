@@ -3025,7 +3025,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
   }
 
   /**
-   * "Make it": the chosen look, made big (2K) from that same small preview, with
+   * "Make full-size picture": the chosen look, made big (2K) from that same small preview, with
    * the product matched to the person's own photo again so its label comes out
    * sharp. Then it's checked against the photo like any product picture.
    * Looks made before this change have no signed result and are simply sharpened.
@@ -4658,7 +4658,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
         <h2 className="looks-title">Choose your favourite look</h2>
         <p className="muted small">
           {looksDone
-            ? "These are small previews. Tap the one you like, then press Make it to get it full size, sharp and ready to download."
+            ? "These are small previews. Tap the one you like, then press Make full-size picture to get it sharp and ready to download."
             : "Your 4 preview looks are on their way. They show here as small previews."}
         </p>
       </div>
@@ -4690,12 +4690,12 @@ export default function Studio({ mode }: { mode: AppMode }) {
       )}
       {selected.status === "done" && selected.url && !madeBig && (
         <button className="generate looks-go" onClick={() => finishLook(selected)}>
-          <span className="generate-label">Make it: {selected.looks.style}</span>
+          <span className="generate-label">Make full-size picture</span>
           <span className="generate-cost">{mode === "demo" ? `Free in demo (est. ${formatCredits(lookFinish)})` : `est. ${formatCredits(lookFinish)}`}</span>
         </button>
       )}
       {selected.status === "done" && selected.url && !madeBig && (
-        <p className="hint">Makes this look big and sharp, keeps your {selected.refs?.some((r) => r.kind === "product") ? "product" : "photo"} true to your photo, and checks it before you see it. {mode === "demo" ? "" : COST_NOTE}</p>
+        <p className="hint">Makes {selected.looks.style} big and sharp, keeps your {selected.refs?.some((r) => r.kind === "product") ? "product" : "photo"} true to your photo, and checks it before you see it. {mode === "demo" ? "" : COST_NOTE}</p>
       )}
       {madeBig && (
         <div className="looks-made">

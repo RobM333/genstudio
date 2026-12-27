@@ -185,8 +185,13 @@ export default function PostPack({ item, mode, startOpen = false }: { item: Post
                 </span>
                 <strong>{word ?? g.label}</strong>
                 <span className="postpack-size-apps" aria-hidden>
-                  {platformsFor(g.places).map((p) => (
-                    <PlatformIcon key={p} name={p} size={18} />
+                  {g.places.map((id) => (
+                    <span key={id} className="postpack-size-app">
+                      {platformsFor([id]).map((p) => (
+                        <PlatformIcon key={p} name={p} size={15} />
+                      ))}
+                      {getPlace(id)?.short}
+                    </span>
                   ))}
                 </span>
                 {ratio && <span className="postpack-size-ratio">{ratio}</span>}

@@ -19,6 +19,8 @@ export type PlaceId = "tiktok" | "reels" | "story" | "igfeed" | "shorts" | "yout
 export type Place = {
   id: PlaceId;
   name: string;
+  /** The name beside the app's logo on the size cards. */
+  short: string;
   w: number;
   h: number;
   /** The longest video the place takes, in seconds (longer ones are cut to this). */
@@ -29,16 +31,16 @@ export type Place = {
 };
 
 export const PLACES: Place[] = [
-  { id: "tiktok", name: "TikTok", w: 1080, h: 1920, maxSeconds: 600, tall: true, tip: "Upload in the TikTok app with +." },
-  { id: "reels", name: "Instagram Reels", w: 1080, h: 1920, maxSeconds: 180, tall: true, tip: "Instagram app, +, then Reel." },
-  { id: "story", name: "Instagram & Facebook Story", w: 1080, h: 1920, maxSeconds: 60, tall: true, tip: "Instagram app, +, then Story." },
-  { id: "igfeed", name: "Instagram feed", w: 1080, h: 1350, maxSeconds: 180, tall: false, tip: "Instagram app, +, then Post." },
-  { id: "shorts", name: "YouTube Shorts", w: 1080, h: 1920, maxSeconds: 180, tall: true, tip: "YouTube app, +, then Create a Short." },
-  { id: "youtube", name: "YouTube (wide)", w: 1920, h: 1080, maxSeconds: 3600, tall: false, tip: "Upload at studio.youtube.com. A picture works as a thumbnail." },
-  { id: "facebook", name: "Facebook feed", w: 1080, h: 1350, maxSeconds: 240, tall: false, tip: "Facebook, What's on your mind, then Photo/video." },
-  { id: "x", name: "X (Twitter)", w: 1920, h: 1080, maxSeconds: 140, tall: false, tip: "Attach it to a new post on X." },
-  { id: "linkedin", name: "LinkedIn", w: 1080, h: 1080, maxSeconds: 600, tall: false, tip: "LinkedIn, Start a post, then Media." },
-  { id: "pinterest", name: "Pinterest", w: 1000, h: 1500, maxSeconds: 300, tall: false, tip: "Pinterest, +, then Pin." },
+  { id: "tiktok", name: "TikTok", short: "TikTok", w: 1080, h: 1920, maxSeconds: 600, tall: true, tip: "Upload in the TikTok app with +." },
+  { id: "reels", name: "Instagram Reels", short: "Instagram Reels", w: 1080, h: 1920, maxSeconds: 180, tall: true, tip: "Instagram app, +, then Reel." },
+  { id: "story", name: "Instagram & Facebook Story", short: "Stories", w: 1080, h: 1920, maxSeconds: 60, tall: true, tip: "Instagram app, +, then Story." },
+  { id: "igfeed", name: "Instagram feed", short: "Instagram feed", w: 1080, h: 1350, maxSeconds: 180, tall: false, tip: "Instagram app, +, then Post." },
+  { id: "shorts", name: "YouTube Shorts", short: "YouTube Shorts", w: 1080, h: 1920, maxSeconds: 180, tall: true, tip: "YouTube app, +, then Create a Short." },
+  { id: "youtube", name: "YouTube (wide)", short: "YouTube", w: 1920, h: 1080, maxSeconds: 3600, tall: false, tip: "Upload at studio.youtube.com. A picture works as a thumbnail." },
+  { id: "facebook", name: "Facebook feed", short: "Facebook feed", w: 1080, h: 1350, maxSeconds: 240, tall: false, tip: "Facebook, What's on your mind, then Photo/video." },
+  { id: "x", name: "X (Twitter)", short: "X", w: 1920, h: 1080, maxSeconds: 140, tall: false, tip: "Attach it to a new post on X." },
+  { id: "linkedin", name: "LinkedIn", short: "LinkedIn", w: 1080, h: 1080, maxSeconds: 600, tall: false, tip: "LinkedIn, Start a post, then Media." },
+  { id: "pinterest", name: "Pinterest", short: "Pinterest", w: 1000, h: 1500, maxSeconds: 300, tall: false, tip: "Pinterest, +, then Pin." },
 ];
 
 /** A size everyone shares: one checkbox (and one file) covers every place that uses it. */
