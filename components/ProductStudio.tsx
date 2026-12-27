@@ -175,7 +175,7 @@ export default function ProductStudio({
               </div>
               {looks && (
                 <p className="muted small ps-looks-note">
-                  {LOOK_STYLES.map((l) => l.label).join(", ")}. You see them as small previews, pick your favourite, then press Make it to get it full size, sharp and ready to download.
+                  {LOOK_STYLES.map((l) => l.label).join(", ")}. You see them as small previews, pick your favourite, then press Make full-size picture to get it sharp and ready to download.
                 </p>
               )}
             </>
@@ -201,7 +201,7 @@ export default function ProductStudio({
           </button>
           {fourLooks && (
             <p className="ps-two-prices">
-              This price is for the 4 small previews. The full-size picture of your favourite is a <strong>separate charge, {mode === "demo" ? "free in demo" : `est. ${formatCredits(costs.finish)}`}</strong>, and you see it again before you press Make it.
+              This price is for the 4 small previews. The full-size picture of your favourite is a <strong>separate charge, {mode === "demo" ? "free in demo" : `est. ${formatCredits(costs.finish)}`}</strong>, and you see it again before you make it.
             </p>
           )}
           {error && <p className="error small">{error}</p>}

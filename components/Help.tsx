@@ -7,7 +7,7 @@
 import { Fragment, useEffect, useRef, useState } from "react";
 import { GlassIcon } from "@/components/GlassIcon";
 import SignOutButton from "@/components/account/SignOutButton";
-import { FIRST_TIPS, INFO, MORE_TOOLS, START_CARDS, TOOLS, toolFor, type HelpTurn, type Place } from "@/lib/help";
+import { FIRST_TIPS, INFO, MORE_LABEL, MORE_TOOLS, START_CARDS, TOOLS, toolFor, type HelpTurn, type Place } from "@/lib/help";
 
 const TOASTY = "/brand/toasty-face.webp";
 const TIPS_KEY = "toastyfly.tips.v1";
@@ -54,7 +54,10 @@ export function StartCards({ onGo }: { onGo: (p: Place) => void }) {
           <button key={c.place} role="listitem" className={i === 0 ? "start-card start-hero" : "start-card"} onClick={() => onGo(c.place)}>
             <GlassIcon name={c.place} size={i === 0 ? 26 : 19} tile />
             <span className="start-text">
-              <strong>{c.title}</strong>
+              <strong>
+                {c.title}
+                {i === 0 && <span className="start-here">Start here</span>}
+              </strong>
               <span>{c.sub}</span>
             </span>
             <span className="start-arrow" aria-hidden>
@@ -176,7 +179,7 @@ export function MobileNav({ current, onGo, onFeedback }: { current: Place; onGo:
           </div>
           {[false, true].map((extra) => (
             <Fragment key={String(extra)}>
-              {extra && <div className="mobile-more-group">More tools</div>}
+              {extra && <div className="mobile-more-group">{MORE_LABEL}</div>}
               {TOOLS.filter((t) => !!t.more === extra && t.place !== "pricing").map((t) => (
                 <button key={t.place} className="mobile-tool" onClick={() => go(t.place)}>
                   <GlassIcon name={t.place} size={20} tile />

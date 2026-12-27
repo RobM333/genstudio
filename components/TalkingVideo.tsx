@@ -344,6 +344,7 @@ export function TalkForm({
           <h2>Your voice and face</h2>
           <span className="step-opt">set up once</span>
         </div>
+        <TalkPrivacy />
         <div className="talk-part">
           <strong><InlineIcon name="talk" /> Your voice</strong>
           {setup.voice && !redoVoice ? (
@@ -474,5 +475,23 @@ function DeleteVoice({ onDeleted }: { onDeleted: () => void }) {
       </button>
       {error && <span className="form-error"> {error}</span>}
     </span>
+  );
+}
+
+/** Said before anyone records: how the voice and photo are used, kept and deleted. Matches the privacy page. */
+function TalkPrivacy() {
+  return (
+    <div className="talk-privacy">
+      <strong><InlineIcon name="shield" /> Before you record</strong>
+      <ul className="small">
+        <li><strong>Used for:</strong> your own talking videos, and nothing else. We never use your voice copy to train AI.</li>
+        <li><strong>Sent to:</strong> the AI services that check your consent, copy your voice and make your video.</li>
+        <li><strong>Kept:</strong> with your account and in this browser. Only your account can use your voice copy.</li>
+        <li><strong>Deleted:</strong> press Delete my voice copy here or on your account page, any time. You can change your photo here.</li>
+      </ul>
+      <a className="small" href="/privacy" target="_blank" rel="noreferrer">
+        Read the privacy page
+      </a>
+    </div>
   );
 }

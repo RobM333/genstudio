@@ -185,8 +185,13 @@ export default function PostPack({ item, mode, startOpen = false }: { item: Post
                 </span>
                 <strong>{word ?? g.label}</strong>
                 <span className="postpack-size-apps" aria-hidden>
-                  {platformsFor(g.places).map((p) => (
-                    <PlatformIcon key={p} name={p} size={18} />
+                  {g.places.map((id) => (
+                    <span key={id} className="postpack-size-app">
+                      {platformsFor([id]).map((p) => (
+                        <PlatformIcon key={p} name={p} size={15} />
+                      ))}
+                      {getPlace(id)?.short}
+                    </span>
                   ))}
                 </span>
                 {ratio && <span className="postpack-size-ratio">{ratio}</span>}
@@ -326,7 +331,7 @@ function VersionCard({ pack, v, edits, onEdit }: { pack: Pack; v: PackVersion; e
           <span className="muted small">{v.status === "failed" ? "Didn't work" : v.status === "working" ? "Making…" : "Waiting…"}</span>
         )}
       </div>
-      <div className="postpack-card-body">
+      <div className="postpack-card-body postpack-info">
         <strong className="small">{shapeLabel(v.w, v.h)}</strong>
         <span className="small">For {names.join(", ")}</span>
         <span className="muted small">
@@ -349,6 +354,8 @@ function VersionCard({ pack, v, edits, onEdit }: { pack: Pack; v: PackVersion; e
             Download
           </button>
         )}
+      </div>
+      <div className="postpack-card-body postpack-rest">
         {v.status === "done" && pack.kind === "video" && v.url && (
           <YouTubePost url={v.url} w={v.w} h={v.h} seconds={v.seconds} words={pack.look?.words ? words(v.places.find((id) => /youtube|shorts/i.test(id)) ?? v.places[0]) : undefined} />
         )}
