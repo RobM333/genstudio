@@ -234,11 +234,6 @@ export function lookRange(lines: string[], look: ScriptLook, extras: ExtrasChoic
   return range(still * 0.15, still * 0.5);
 }
 
-export function formatRange([lo, hi]: [number, number]): string {
-  const f = (n: number) => (n >= 100 ? `$${Math.round(n)}` : `$${n.toFixed(2)}`);
-  return hi < 0.01 ? "under 1 cent" : `${f(lo)}–${f(hi)}`;
-}
-
 /** About how long the build takes, in minutes: AI shots take longest, three are made at a time. */
 export function buildMinutes(beats: Pick<ScriptBeat, "source">[]): number {
   const ai = beats.filter((b) => b.source === "ai").length;

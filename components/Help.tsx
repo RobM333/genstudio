@@ -226,6 +226,7 @@ export function Toasty({ place, onGo }: { place: Place; onGo: (p: Place) => void
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const logRef = useRef<HTMLDivElement>(null);
+  const lift = useRef(0); // how far Toasty has moved up, in pixels
 
   useEffect(() => {
     setTurns(read(CHAT_KEY, []));
@@ -233,6 +234,47 @@ export function Toasty({ place, onGo }: { place: Place; onGo: (p: Place) => void
   useEffect(() => {
     logRef.current?.scrollTo({ top: logRef.current.scrollHeight });
   }, [turns, open, busy]);
+
+  // Toasty never sits on top of a main button (Rob's UX review, 2026-12-27): when the page puts a send,
+  // Generate or Download button under him, he moves up just above it.
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (open) return;
+    let frame = 0;
+    const place = () => {
+      frame = 0;
+      const el = box.current;
+      if (!el) return;
+      const at = el.getBoundingClientRect();
+      const home = { left: at.left, right: at.right, top: at.top + lift.current, bottom: at.bottom + lift.current };
+      const spots = [...document.querySelectorAll(".main .generate, .main .chat-send, .main .btn-light, .main .keep-btn, .main .keep-note, .main .side-top .btn")]
+        .map((b) => b.getBoundingClientRect())
+        .filter((r) => r.width > 0 && r.right > home.left - 6 && r.left < home.right + 6)
+        .sort((a, b) => b.bottom - a.bottom);
+      let up = 0;
+      for (const r of spots) if (r.bottom > home.top - up - 6 && r.top < home.bottom - up + 6) up = home.bottom - r.top + 8;
+      if (home.top - up < 80) up = 0; // no room left on a very short screen
+      if (Math.abs(up - lift.current) < 1) return;
+      lift.current = up;
+      el.style.transform = up ? `translateY(${-up}px)` : "";
+    };
+    const soon = () => {
+      if (!frame) frame = requestAnimationFrame(place);
+    };
+    const sizes = new ResizeObserver(soon);
+    sizes.observe(document.body);
+    window.addEventListener("scroll", soon, { passive: true });
+    window.addEventListener("resize", soon);
+    soon();
+    return () => {
+      cancelAnimationFrame(frame);
+      sizes.disconnect();
+      window.removeEventListener("scroll", soon);
+      window.removeEventListener("resize", soon);
+      lift.current = 0;
+      if (box.current) box.current.style.transform = "";
+    };
+  }, [open]);
 
   function openChat() {
     setOpen(true);
@@ -265,7 +307,7 @@ export function Toasty({ place, onGo }: { place: Place; onGo: (p: Place) => void
   }
 
   return (
-    <div className="toasty">
+    <div className="toasty" ref={box}>
       {open && (
         <section className="toasty-panel" aria-label="Toasty helper">
           <header className="toasty-head">

@@ -8,7 +8,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { AppMode } from "@/lib/config";
 import { AD_LANGUAGES } from "@/lib/adplan";
-import { formatCost } from "@/lib/models";
+import { formatCredits } from "@/lib/pricing";
 import { creditsFor } from "@/lib/pricing";
 import {
   consentSentence,
@@ -241,7 +241,7 @@ export function VoiceSetup({ mode, onDone, onCancel }: { mode: AppMode; onDone: 
             <span>This is my own voice. I agree to ToastyFly making a copy of it that only I use, and I won&apos;t use it to pretend to be anyone else.</span>
           </label>
           <button className="btn btn-light" onClick={send} disabled={!!busy}>
-            {busy ?? `Make my voice copy · ${mode === "demo" ? "free in demo" : `est. ${formatCost(setupCost())}`}`}
+            {busy ?? `Make my voice copy · ${mode === "demo" ? "free in demo" : `est. ${formatCredits(setupCost())}`}`}
           </button>
           {mode !== "demo" && <p className="muted small">One time only, about {creditsFor(setupCost())} credits. If the check or the copy fails, it uses none.</p>}
         </>
@@ -431,7 +431,7 @@ export function TalkForm({
         </div>
         <button className="generate" onClick={onGenerate} disabled={mode === "locked" || !ready || !text.trim() || tooLong}>
           <span>{ready ? "Make my talking video" : "Set up your voice and photo first"}</span>
-          <span className="generate-cost">{mode === "demo" ? "Free" : `est. ${formatCost(cost)}`}</span>
+          <span className="generate-cost">{mode === "demo" ? "Free" : `est. ${formatCredits(cost)}`}</span>
         </button>
         {error && <p className="error">{error}</p>}
         <p className="muted small">It can take several minutes. If it fails, it uses no credits.</p>

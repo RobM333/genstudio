@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { AppMode } from "@/lib/config";
 import { COST_NOTE } from "@/lib/models";
 import { languageFromLocale } from "@/lib/adplan";
-import { formatRange } from "@/lib/script";
+import { formatCreditRange } from "@/lib/pricing";
 import { PlatformIcon, platformsFor } from "./PlatformIcon";
 import { canFillVideo, fileName, getPlace, packCost, packFiles, PLACES, postText, shapeLabel, SIZE_GROUPS, type PlaceId } from "@/lib/postpack";
 import { probeVideo } from "./scriptCheck";
@@ -81,7 +81,7 @@ export default function PostPack({ item, mode, startOpen = false }: { item: Post
   const files = useMemo(() => packFiles(places, item.kind, size?.seconds), [places, item.kind, size?.seconds]);
   const cost = size ? packCost(item.kind, size.w, size.h, files, { allowFill, captions, videoSeconds: size.seconds }) : null;
   const fillPossible = item.kind === "image" || canFillVideo(size?.seconds ?? 0);
-  const price = (c: [number, number]) => (mode === "demo" ? "Free in demo mode" : `est. ${formatRange(c)} total`);
+  const price = (c: [number, number]) => (mode === "demo" ? "Free in demo mode" : `est. ${formatCreditRange(c)} total`);
 
   function start(p: Pack) {
     running.current = p.itemId;

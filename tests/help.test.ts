@@ -39,9 +39,9 @@ assert.equal(shapeName("1:1"), "Square 1:1");
 assert.equal(shapeName("7:3"), "7:3");
 
 // The guide carries the price ranges and the rules
-const g = helpGuide({ image: "under 1 cent to $0.07", video: "about $0.25 to $0.40", ad: "about $0.82 to $1.06" }, "home");
+const g = helpGuide({ image: "about 1 to 15 credits", video: "about 20 to 40 credits", ad: "about 95 to 110 credits" }, "home");
 assert.match(g, /estimated ranges/);
-assert.match(g, /\$0\.82 to \$1\.06/);
+assert.match(g, /95 to 110 credits/);
 assert.match(g, /Never use the word "draft"/);
 
 console.log("help tests passed");

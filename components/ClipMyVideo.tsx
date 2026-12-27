@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import type { AppMode } from "@/lib/config";
 import type { BrandInfo } from "@/lib/brand";
 import { AD_LANGUAGES } from "@/lib/adplan";
-import { formatRange } from "@/lib/script";
+import { formatCreditRange } from "@/lib/pricing";
 import {
   CLIP_FORMATS,
   CLIP_LENGTHS,
@@ -402,7 +402,7 @@ export default function ClipMyVideo({
   }
 
   const demo = mode === "demo";
-  const price = (r: [number, number]) => (demo ? `Free in demo · live est. ${formatRange(r)}` : `est. ${formatRange(r)}`);
+  const price = (r: [number, number]) => (demo ? `Free in demo · live est. ${formatCreditRange(r)}` : `est. ${formatCreditRange(r)}`);
 
   // ---------- step 1: pick the video ----------
   if (!job) {
@@ -525,7 +525,7 @@ export default function ClipMyVideo({
           ? "Auto checked: everyone fits, so the middle fills the frame."
           : job.decided === "whole"
             ? "Auto checked: a crop would cut people off, so the whole picture shows, with bars."
-            : "Auto checks who's in the picture first (about 1 cent a look). It fills the frame only if nobody gets cut off; otherwise the whole picture shows, with bars.";
+            : "Auto checks who's in the picture first (about 1 credit a look). It fills the frame only if nobody gets cut off; otherwise the whole picture shows, with bars.";
   const runningClips = Object.values(job.clips).filter((c) => c.status === "making");
   const stepsAll = runningClips.reduce((a, c) => a + (c.total ?? 3), 0);
   const stepsDone = runningClips.reduce((a, c) => a + (c.n ?? 0), 0);
