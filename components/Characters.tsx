@@ -3,7 +3,8 @@
 import { useRef, useState } from "react";
 import type { AppMode } from "@/lib/config";
 import { checkCharacter, MAX_CHARACTERS, type Character } from "@/lib/characters";
-import { estimateCost, formatCost, REFERENCE_IMAGE_MODEL } from "@/lib/models";
+import { estimateCost, REFERENCE_IMAGE_MODEL } from "@/lib/models";
+import { formatCredits } from "@/lib/pricing";
 import { finishReference, shrink, type RefItem } from "./ReferencesBox";
 import { makeLook } from "./filmRunner";
 import { InlineIcon } from "./GlassIcon";
@@ -38,7 +39,7 @@ export default function Characters({
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
-  const price = mode === "demo" ? "Free in demo" : `est. ${formatCost(LOOK_COST)}`;
+  const price = mode === "demo" ? "Free in demo" : `est. ${formatCredits(LOOK_COST)}`;
 
   async function upload(file: File) {
     setError(null);

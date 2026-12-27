@@ -155,7 +155,7 @@ export function Toaster({ percent, done = false }: { percent: number; done?: boo
 /** Toaster plus the honest progress words. Drop-in for the old progress bar. */
 export function ToasterProgress({ percent }: { percent: number }) {
   return (
-    <div className="toaster-wrap" role="progressbar" aria-valuenow={Math.round(percent)} aria-valuemin={0} aria-valuemax={100}>
+    <div className="toaster-wrap" role="progressbar" aria-label="Progress" aria-valuenow={Math.round(percent)} aria-valuemin={0} aria-valuemax={100}>
       <Toaster percent={percent} />
     </div>
   );

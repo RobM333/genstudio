@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import { getMode } from "@/lib/config";
 import { checkPrompt } from "@/lib/safety";
 import { DAILY_HELP_LIMIT, HELP_MAX_QUESTION, HELP_SORRY, helpGuide, offlineAnswer, parseHelp, type HelpTurn } from "@/lib/help";
-import { formatCost, getModel, MODELS, estimateCost } from "@/lib/models";
+import { getModel, MODELS, estimateCost } from "@/lib/models";
+import { formatCreditRange } from "@/lib/pricing";
 import { AD_PRICES, checkCost, sceneCount } from "@/lib/adplan";
 import { WRITER_MODEL } from "@/lib/backups";
 
@@ -68,14 +69,13 @@ function prices() {
   const img = MODELS.filter((m) => m.kind === "image").map((m) => estimateCost(m));
   const cheapVideo = getModel("fal-ai/minimax/hailuo-02/standard/text-to-video");
   const goodVideo = getModel("fal-ai/kling-video/v2.5-turbo/pro/text-to-video");
-  const low = (usd: number) => formatCost(usd).split("–")[0];
-  const high = (usd: number) => formatCost(usd).split("–").pop();
+  const span = (usds: number[]) => formatCreditRange([Math.min(...usds) * 0.9, Math.max(...usds)]).replace("–", " to ");
   const n = sceneCount(15);
   const ad = n * (AD_PRICES.scene + AD_PRICES.picture) + 0.1 + checkCost(n); // the same sum Create shows for a 15-second ad
   return {
-    image: `${Math.min(...img) < 0.01 ? "under 1 cent" : `about ${low(Math.min(...img))}`} to ${high(Math.max(...img))}`,
-    video: cheapVideo && goodVideo ? `about ${low(estimateCost(cheapVideo, 5))} to ${high(estimateCost(goodVideo, 5))}` : "about $0.25 to $0.60",
-    ad: `about ${formatCost(ad).replace("–", " to ")}`,
+    image: `about ${span(img)}`,
+    video: cheapVideo && goodVideo ? `about ${span([estimateCost(cheapVideo, 5), estimateCost(goodVideo, 5)])}` : "about 20 to 40 credits",
+    ad: `about ${span([ad])}`,
   };
 }
 

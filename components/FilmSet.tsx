@@ -3,7 +3,8 @@
 import { useState } from "react";
 import type { AppMode } from "@/lib/config";
 import { FILM_NAME } from "@/lib/appBrand";
-import { COST_NOTE, formatCost, type AspectRatio } from "@/lib/models";
+import { COST_NOTE, type AspectRatio } from "@/lib/models";
+import { formatCredits } from "@/lib/pricing";
 import {
   ANGLES,
   choiceById,
@@ -106,7 +107,7 @@ export default function FilmSet({
   const shape = shapes.includes(d.aspectRatio) ? d.aspectRatio : shapes[0];
   const secs = shotSecondsFor(d.videoModelId, d.seconds);
   const cost = filmCost({ still: d.still, shots: shots.length, videoModelId: d.videoModelId, seconds: d.seconds, sound: d.sound, cast: cast.length, newLooks: cast.filter((c) => !c.sheetUrl).length });
-  const price = mode === "demo" ? "Free" : `est. ${formatCost(cost)}`;
+  const price = mode === "demo" ? "Free" : `est. ${formatCredits(cost)}`;
 
   const setShot = (i: number, patch: Partial<FilmShot>) => set({ shots: d.shots.map((s, j) => (j === i ? { ...s, ...patch } : s)) });
   const pick = (c: Character) => {
@@ -351,7 +352,7 @@ export default function FilmSet({
       </div>
       {error && <p className="notice warn">{error}</p>}
       <p className="muted small g-hint">
-        {mode === "demo" ? `Free in demo mode (live estimate ${formatCost(cost)}). ` : ""}
+        {mode === "demo" ? `Free in demo mode (live estimate ${formatCredits(cost)}). ` : ""}
         {d.still ? "Takes about half a minute." : `Takes about ${Math.round(3 + shots.length * 0.6)} to ${Math.round(5 + shots.length)} minutes; all shots are filmed at the same time.`} {COST_NOTE}
       </p>
       <details className="film-how">

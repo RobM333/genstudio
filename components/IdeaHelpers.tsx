@@ -130,7 +130,7 @@ export function WeekPlan({ brand, mode, onUse, compact }: { brand: Brand; mode: 
         <button className="pill active" onClick={plan} disabled={busy || !ready || mode === "locked"}>
           <IconText text={busy ? "Planning your week..." : week.length ? "📅 Plan a new week" : "📅 Plan my week of posts"} />
         </button>
-        <span className="tag">{mode === "demo" ? "Free" : "under 1 cent"}</span>
+        <span className="tag">{mode === "demo" ? "Free" : "under 1 credit"}</span>
         {week.length > 0 && made && <span className="muted small">Planned {made}</span>}
       </div>
       {error && <p className="error small">{error}</p>}
@@ -200,7 +200,7 @@ export function IdeasBox({
           <InlineIcon name="bulb" /> <strong>Not sure what to make? Give me ideas</strong>
           <span className="muted small"> Tell us your business and goal, and get 5 ad and post ideas, each ready to make with one click.</span>
         </span>
-        <span className="tag">{mode === "demo" ? "Free" : "under 1 cent"}</span>
+        <span className="tag">{mode === "demo" ? "Free" : "under 1 credit"}</span>
       </button>
     );
 

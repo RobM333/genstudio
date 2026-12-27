@@ -586,9 +586,14 @@ kbd {
 /* ---------- Create workspace ---------- */
 .workspace { display: grid; grid-template-columns: minmax(0, 1fr) 420px; gap: 24px; align-items: start; }
 @media (max-width: 1200px) { .workspace { grid-template-columns: minmax(0, 1fr) 380px; } }
-@media (max-width: 1000px) { .workspace { grid-template-columns: 1fr; } .workspace-side { order: -1; } }
+@media (max-width: 1000px) { .workspace { grid-template-columns: minmax(0, 1fr); gap: 16px; } }
+/* On phones the result comes first: picture or video, Download and Save, then the chat, then the details. */
+@media (max-width: 1000px) {
+  .workspace > .workspace-main, .workspace-main > .canvas-wrap { display: contents; }
+  .workspace-side { order: 1; min-width: 0; }
+  .workspace-main > .canvas-wrap > .details { order: 2; }
+}
 .workspace-main { min-width: 0; display: grid; gap: 14px; }
-@media (max-width: 1000px) { .workspace-main { position: static; } }
 .canvas-wrap { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
 .details { display: grid !important; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 14px 18px; align-items: start; }
 .details > .meta { grid-row: 1 / span 6; grid-column: 2; }
@@ -883,7 +888,7 @@ label.sub-label { display: block; }
 
 /* ---------- After a result: settings and chat on the right ---------- */
 .side-panel { display: flex; flex-direction: column; padding: 14px 16px 16px; height: calc(100vh - 120px); min-height: 520px; overflow: hidden; }
-@media (max-width: 1000px) { .side-panel { height: auto; overflow: visible; } }
+@media (max-width: 1000px) { .side-panel { height: auto; min-height: 0; overflow: visible; } }
 .side-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
 .side-settings { border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 10px 12px; margin-bottom: 12px; flex: none; max-height: 55vh; overflow-y: auto; }
 .side-settings summary { cursor: pointer; font-size: 13px; font-weight: 600; }
@@ -2354,6 +2359,8 @@ input:where([type="range"]) { accent-color: #c9cfdd; }
 
 /* My Product Studio: 4 looks, choose your favourite */
 .ps-looks-note { margin: 6px 0 0; }
+@media (max-width: 480px) { .ps-step .generate { padding-inline: 14px; font-size: 15px; } .ps-step .generate-cost { flex: none; font-size: 12px; padding: 3px 8px; white-space: nowrap; } }
+.ps-two-prices { margin: 10px 0 0; font-size: 14px; line-height: 1.5; text-align: center; }
 .looks-picker { margin: 0 auto 14px; max-width: 760px; padding: 12px 14px; border-radius: var(--radius-sm); border: 1px solid var(--line-strong); background: var(--panel); }
 .looks-head { margin-bottom: 10px; }
 .looks-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 12px; }
@@ -2374,7 +2381,9 @@ input:where([type="range"]) { accent-color: #c9cfdd; }
 .looks-made { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
 .looks-back { display: inline-block; margin: 0 0 8px; }
 .looks-side { margin: 10px 0 0; }
-.keep-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; margin: 12px 0; }
+.keep-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; margin: 0; }
+.keep-note { flex-basis: 100%; text-align: center; }
+.keep-note strong { color: var(--text); }
 .keep-btn { display: inline-flex; align-items: center; gap: 6px; }
 .keep-done { display: inline-flex; align-items: center; gap: 6px; }
 

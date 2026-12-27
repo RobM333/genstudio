@@ -21,8 +21,15 @@ assert.equal(nextLength(15, [15, 20, 30]), 20);
 assert.equal(nextLength(30, [15, 20, 30]), 30);
 console.log("chat tests passed");
 
-import { formatCost } from "../lib/models";
-assert.equal(formatCost(0.36), "$0.32–$0.42");
-assert.equal(formatCost(0.004), "under 1 cent");
-assert.match(formatCost(0.04), /^\$0\.03–\$0\.05$/);
+import { creditsFor, formatCreditRange, formatCredits } from "../lib/pricing";
+assert.equal(formatCredits(0.24), "20–25 credits"); // My Product Studio's 4 looks: about 23 come off the balance
+assert.equal(formatCredits(0.004), "under 1 credit");
+assert.equal(formatCredits(0.04), "3–4 credits");
+assert.equal(formatCreditRange([0.01, 0.17]), "1–20 credits");
+for (const usd of [0.011, 0.05, 0.12, 0.36, 0.97, 2.4, 9, 14]) {
+  const [low, high] = formatCredits(usd).replace(/,/g, "").match(/\d+/g)!.map(Number);
+  const charged = (usd * 1.15) / 0.012;
+  assert.ok(low <= charged && charged <= high && low < high, `what comes off (${charged}) sits inside the shown range ${low}-${high}`);
+  assert.ok(high === creditsFor(usd) || high === low + 1, "the top is the price list's figure");
+}
 console.log("price range tests passed");
