@@ -27,6 +27,7 @@ import { finishReference, shrink } from "./ReferencesBox";
 import { post, waitForResult } from "./storyRunner";
 import { useAccount } from "./account/Account";
 import { InlineIcon } from "./GlassIcon";
+import PhotoPicker from "./PhotoPicker";
 import {
   AI_LABEL_NOTE,
   AVATAR_ENGINES,
@@ -280,16 +281,14 @@ export function VoiceSetup({ mode, onDone, onCancel }: { mode: AppMode; onDone: 
   );
 }
 
-/** The user's own photo, checked like every person picture, plus a "this is me" tick. */
+/** The user's own photo, checked like every person picture, plus a "this is me" tick. Drop, pick or take it with the camera. */
 export function PhotoSetup({ mode, onDone }: { mode: AppMode; onDone: (p: TalkPhoto) => void }) {
   const [consent, setConsent] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const input = useRef<HTMLInputElement>(null);
 
   async function upload(file: File) {
     setError(null);
-    if (!/^image\/(png|jpeg|webp)$/.test(file.type)) return setError("Please use a PNG, JPG or WebP photo.");
     try {
       setBusy("Uploading...");
       const form = new FormData();
@@ -307,7 +306,6 @@ export function PhotoSetup({ mode, onDone }: { mode: AppMode; onDone: (p: TalkPh
       setError((e as Error).message || "Upload failed.");
     } finally {
       setBusy(null);
-      if (input.current) input.current.value = "";
     }
   }
 
@@ -318,19 +316,12 @@ export function PhotoSetup({ mode, onDone }: { mode: AppMode; onDone: (p: TalkPh
         <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
         <span>This is a photo of me, the same person whose voice I recorded. I&apos;m an adult.</span>
       </label>
-      <input
-        ref={input}
-        type="file"
-        accept="image/png,image/jpeg,image/webp"
-        hidden
-        onChange={(e) => {
-          const f = e.target.files?.[0];
-          if (f) upload(f);
-        }}
+      <PhotoPicker
+        onFile={upload}
+        check={() => (consent ? null : "Please tick the box first.")}
+        disabled={mode === "locked"}
+        busy={busy}
       />
-      <button className="btn" disabled={!!busy || mode === "locked"} onClick={() => (consent ? input.current?.click() : setError("Please tick the box first."))}>
-        {busy ?? "＋ Add my photo"}
-      </button>
       {error && <p className="notice warn small-notice">{error}</p>}
     </div>
   );
