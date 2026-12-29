@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { AVATAR_ENGINES, avatarCost, engineInput, ENGINE_TEST_ORDER, isTestEngine, checkAvatarScript, engineFor, lookLabel, lookPrompt, MAX_SCENES, splitScenes, cleanSayAs, pronunciationTone } from "../lib/avatar";
+import { AVATAR_ENGINES, avatarCost, engineInput, ENGINE_TEST_ORDER, isTestEngine, checkAvatarScript, engineFor, lookLabel, lookPrompt, MAX_SCENES, splitScenes, cleanSayAs, pronunciationTone, CLIP_TEST_ORDER, isClipEngine } from "../lib/avatar";
 import { creditsFor } from "../lib/pricing";
 import { getModel } from "../lib/models";
 import { lookUsd, talkVideoUsd } from "../lib/accounts/credits";
@@ -93,4 +93,21 @@ console.log("avatar tests passed");
   assert.deepEqual(pronunciationTone(list, "Hi, I'm Robert Magnano. MAGNANO!"), ["Magnano/Man-yah-no", "MAGNANO/Man-yah-no"]);
   assert.deepEqual(pronunciationTone(list, "Magnanos are not it"), []);
   console.log("passed: say my name right");
+}
+
+// Talking clip: lip-sync engines take the clip, not the photo, and stay owner-only test engines.
+{
+  const input = engineInput("sync3", "https://x/photo.png", "https://x/voice.mp3", "m", "https://x/clip.mp4");
+  assert.equal(input.video_url, "https://x/clip.mp4");
+  assert.equal(input.image_url, undefined);
+  assert.equal(input.sync_mode, "bounce");
+  for (const k of CLIP_TEST_ORDER) {
+    assert.ok(isClipEngine(k) && isTestEngine(k));
+    assert.ok(getModel(engineFor(k).id), `status check knows ${k}`);
+  }
+  assert.ok(!isClipEngine("heygen6") && !isClipEngine("standard"));
+  const { checkConsent, clipConsentSentence, CLIP_CONSENT_WORDS } = require("../lib/talk");
+  assert.ok(checkConsent(clipConsentSentence("4821").replace("4 8 2 1", "four eight two one"), "4821", 1, CLIP_CONSENT_WORDS).ok);
+  assert.ok(!checkConsent("hello there my code is 4 8 2 1", "4821", 1, CLIP_CONSENT_WORDS).ok);
+  console.log("passed: talking clip engines");
 }

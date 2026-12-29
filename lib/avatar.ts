@@ -22,14 +22,21 @@ export const DEFAULT_QUALITY: AvatarQuality = "standard";
  * Owner-only engine test (Rob OK'd about $8, 2026-12-29): the same words and photo through three more
  * engines, to pick the best by eye. Not offered to users. Inputs and prices from each fal page, 2026-12-29.
  */
-export type TestEngine = "heygen6" | "omnihuman2" | "fabric2";
+export type TestEngine = "heygen6" | "omnihuman2" | "fabric2" | ClipEngine;
+/** Lip-sync over the person's own talking clip (Rob said build it, 2026-12-29): only the mouth is redrawn. */
+export type ClipEngine = "sync3" | "veedlip2" | "sync2pro";
 export type AvatarEngineKey = AvatarQuality | TestEngine;
-type Engine = { id: string; perSecond: number; label: string; plain: string; extra?: Record<string, unknown>; promptField?: string };
+type Engine = { id: string; perSecond: number; label: string; plain: string; extra?: Record<string, unknown>; promptField?: string; clip?: boolean };
 export const TEST_ENGINES: Record<TestEngine, Engine> = {
   heygen6: { id: "heygen/avatar-6/image-to-video", perSecond: 0.1, label: "HeyGen Avatar 6", plain: "1080p", extra: { resolution: "1080p" }, promptField: "motion_prompt" },
   omnihuman2: { id: "bytedance/omnihuman/v2", perSecond: 0.105, label: "OmniHuman 2", plain: "ByteDance", promptField: "prompt" },
   fabric2: { id: "veed/fabric-2.0", perSecond: 0.1, label: "VEED Fabric 2", plain: "720p", extra: { resolution: "720p" } },
+  // From the person's own clip. "bounce" plays the clip forwards then backwards when the words run longer.
+  sync3: { id: "fal-ai/sync-lipsync/v3", perSecond: 8 / 60, label: "sync-3", plain: "lip-sync over your clip", extra: { sync_mode: "bounce" }, clip: true },
+  veedlip2: { id: "veed/lipsync/v2", perSecond: 0.07, label: "VEED Lipsync 2", plain: "lip-sync over your clip", clip: true },
+  sync2pro: { id: "fal-ai/sync-lipsync/v2/pro", perSecond: 5 / 60, label: "Sync Lipsync 2 Pro", plain: "lip-sync over your clip", extra: { sync_mode: "bounce" }, clip: true },
 };
+export const CLIP_TEST_ORDER: AvatarEngineKey[] = ["sync3", "veedlip2", "sync2pro"];
 export const ENGINE_TEST_ORDER: AvatarEngineKey[] = ["standard", "best", "heygen6", "omnihuman2", "fabric2"];
 
 const ALL_ENGINES: Record<AvatarEngineKey, Engine> = { ...AVATAR_ENGINES, ...TEST_ENGINES };
@@ -38,14 +45,20 @@ export function isTestEngine(key: unknown): key is TestEngine {
   return typeof key === "string" && key in TEST_ENGINES;
 }
 
+/** Engines that redraw the mouth on the person's own clip instead of animating a photo. */
+export function isClipEngine(key: unknown): key is ClipEngine {
+  return isTestEngine(key) && Boolean(TEST_ENGINES[key].clip);
+}
+
 /** The engine for a quality or test engine key; anything unknown is Standard. */
 export function engineFor(quality: unknown): Engine {
   return typeof quality === "string" && quality in ALL_ENGINES ? ALL_ENGINES[quality as AvatarEngineKey] : AVATAR_ENGINES.standard;
 }
 
 /** What each engine is sent: the photo, the voice, and the motion note where the engine takes one. */
-export function engineInput(key: unknown, imageUrl: string, audioUrl: string, motion: string): Record<string, unknown> {
+export function engineInput(key: unknown, imageUrl: string, audioUrl: string, motion: string, clipUrl?: string): Record<string, unknown> {
   const e = engineFor(key);
+  if (e.clip) return { video_url: clipUrl, audio_url: audioUrl, ...(e.extra ?? {}) };
   const isKling = e === AVATAR_ENGINES.standard || e === AVATAR_ENGINES.best;
   const input: Record<string, unknown> = { image_url: imageUrl, audio_url: audioUrl, ...(e.extra ?? {}) };
   if (isKling) input.prompt = motion;

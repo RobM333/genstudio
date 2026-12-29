@@ -2751,3 +2751,7 @@ details[open] > summary > .fold-cta::after { content: "Close"; }
 .photo-cam-view.mirror { transform: scaleX(-1); }
 .say-as-row { display: flex; gap: 8px; align-items: center; margin: 6px 0; flex-wrap: wrap; }
 .say-as-row .text-input { flex: 1 1 160px; min-width: 0; }
+.clip-setup { display: grid; gap: 10px; }
+.clip-video { max-width: 360px; width: 100%; border-radius: 12px; background: #000; }
+.clip-cam, .clip-review { display: grid; gap: 8px; justify-items: start; }
+.clip-thumb { max-width: 220px; border-radius: 10px; }

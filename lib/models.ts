@@ -641,6 +641,9 @@ export const TALK_TEST_MODELS: ModelInfo[] = [
   ["heygen/avatar-6/image-to-video", "HeyGen Avatar 6", "~$0.10 / second"],
   ["bytedance/omnihuman/v2", "OmniHuman 2", "~$0.105 / second"],
   ["veed/fabric-2.0", "VEED Fabric 2", "~$0.10 / second"],
+  ["fal-ai/sync-lipsync/v3", "sync-3 lip-sync", "~$0.13 / second"],
+  ["veed/lipsync/v2", "VEED Lipsync 2", "~$0.07 / second"],
+  ["fal-ai/sync-lipsync/v2/pro", "Sync Lipsync 2 Pro", "~$0.08 / second"],
 ].map(([id, name, approxCost]) => ({
   id,
   typicalSeconds: 300,

@@ -28,6 +28,7 @@ import { post, waitForResult } from "./storyRunner";
 import { useAccount } from "./account/Account";
 import { InlineIcon } from "./GlassIcon";
 import PhotoPicker from "./PhotoPicker";
+import ClipSetup, { type TalkClip } from "./ClipSetup";
 import {
   AI_LABEL_NOTE,
   AVATAR_ENGINES,
@@ -35,6 +36,7 @@ import {
   checkAvatarScript,
   engineFor,
   ENGINE_TEST_ORDER,
+  CLIP_TEST_ORDER,
   LOOK_PLACES,
   LOOK_USD,
   lookLabel,
@@ -49,7 +51,7 @@ import {
 export type TalkVoice = { id: string; token: string; sampleUrl?: string; at: number };
 export type TalkPhoto = { url: string; token: string; shape?: "1:1" | "16:9" | "9:16" }; // the video keeps the photo's shape
 export type TalkLook = TalkPhoto & { label: string; at: number };
-export type TalkSetup = { voice?: TalkVoice; photo?: TalkPhoto; looks?: TalkLook[]; quality?: AvatarQuality; sayAs?: SayAs[] };
+export type TalkSetup = { voice?: TalkVoice; photo?: TalkPhoto; looks?: TalkLook[]; quality?: AvatarQuality; sayAs?: SayAs[]; clip?: TalkClip };
 
 const STORE = "genstudio.talk.v1";
 
@@ -64,6 +66,7 @@ export function loadTalk(): TalkSetup {
         looks: Array.isArray(t.looks) ? t.looks.filter((l) => l && l.url && l.token).slice(0, MAX_LOOKS) : undefined,
         quality: t.quality === "best" ? "best" : "standard",
         sayAs: cleanSayAs(t.sayAs),
+        clip: t.clip && t.clip.url && t.clip.token ? t.clip : undefined,
       };
   } catch {
     // nothing saved, or storage blocked
@@ -422,8 +425,8 @@ export function TalkForm({
   onLanguage: (l: string) => void;
   /** Starts the video; sceneLooks holds the look picture for each scene, in order. */
   onGenerate: (sceneLooks: string[]) => void;
-  /** Owner only: the same words and photo through all five engines, side by side. */
-  onEngineTest?: () => void;
+  /** Owner only: the same words and photo through all five engines, side by side (or the clip through the lip-sync ones). */
+  onEngineTest?: (clip?: boolean) => void;
   error?: string | null;
 }) {
   const owner = Boolean(useAccount()?.me.admin);
@@ -432,6 +435,7 @@ export function TalkForm({
   const latest = useRef(setup);
   latest.current = setup;
   const [redoVoice, setRedoVoice] = useState(false);
+  const [filming, setFilming] = useState(false);
   const [redoPhoto, setRedoPhoto] = useState(false);
   const [makingLook, setMakingLook] = useState(false);
   const [picked, setPicked] = useState<string[]>([]); // the look chosen for each scene, by picture
@@ -541,6 +545,35 @@ export function TalkForm({
             />
           )}
         </div>
+        {owner && (
+          <div className="talk-part">
+            <strong><InlineIcon name="talk" /> Your talking clip <span className="muted small">(for the truest mouth, owner test for now)</span></strong>
+            {setup.clip && !filming ? (
+              <div className="talk-ready">
+                <span>✓ Ready</span>
+                <video src={setup.clip.url} controls playsInline className="clip-thumb" />
+                <button className="link-btn" onClick={() => setFilming(true)}>
+                  Film again
+                </button>
+              </div>
+            ) : filming || !setup.clip ? (
+              filming ? (
+                <ClipSetup
+                  mode={mode}
+                  onCancel={() => setFilming(false)}
+                  onDone={(clip) => {
+                    setFilming(false);
+                    onSetup({ ...latest.current, clip });
+                  }}
+                />
+              ) : (
+                <button className="btn btn-light" onClick={() => setFilming(true)} disabled={mode === "locked"}>
+                  Film my talking clip <span className="muted small">(20 to 30 seconds of you talking)</span>
+                </button>
+              )
+            ) : null}
+          </div>
+        )}
         <p className="muted small g-hint">
           Only your own voice and face. Your avatar is kept with your account and only you can use it.{" "}
           {(setup.voice || setup.photo) && <DeleteAvatar onDeleted={() => onSetup({ quality })} />}
@@ -632,7 +665,7 @@ export function TalkForm({
         </p>
         {owner && onEngineTest && (
           <div className="avatar-engine-test">
-            <button className="btn btn-light" onClick={onEngineTest} disabled={mode === "locked" || !ready || !text.trim() || tooLong || !script.ok || secs > 20}>
+            <button className="btn btn-light" onClick={() => onEngineTest()} disabled={mode === "locked" || !ready || !text.trim() || tooLong || !script.ok || secs > 20}>
               Owner test: make it with all 5 engines · est. {formatCredits(ENGINE_TEST_ORDER.reduce((sum, k) => sum + avatarCost([text || "a few words"], k, language), 0))}
             </button>
             {secs > 20 && <p className="muted small avatar-wait">This test needs a shorter script: up to 20 seconds of talking (yours is about {secs} seconds). Cut it to one or two sentences.</p>}
@@ -640,6 +673,16 @@ export function TalkForm({
               Only you see this. It makes 5 separate videos, one per engine, so you can compare them side by side. Your words are read once in your voice, then your photo says them through {ENGINE_TEST_ORDER.map((k) => engineFor(k).label).join(", ")}.
               Keep it to one short line (up to 20 seconds).
             </p>
+            {setup.clip && (
+              <>
+                <button className="btn btn-light" onClick={() => onEngineTest(true)} disabled={mode === "locked" || !setup.voice || !text.trim() || tooLong || !script.ok || secs > 20}>
+                  Owner test: lip-sync over my clip with 3 engines · est. {formatCredits(CLIP_TEST_ORDER.reduce((sum, k) => sum + avatarCost([text || "a few words"], k, language), 0))}
+                </button>
+                <p className="muted small">
+                  Your words in your voice, put on your own talking clip by {CLIP_TEST_ORDER.map((k) => engineFor(k).label).join(", ")}. Only your mouth is changed.
+                </p>
+              </>
+            )}
           </div>
         )}
       </section>

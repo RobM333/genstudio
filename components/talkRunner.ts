@@ -31,6 +31,8 @@ export type TalkJob = {
   scenes?: TalkScene[]; // My Avatar: the script in a few scenes; older jobs are one scene
   joinedUrl?: string;
   sayAs?: SayAs[]; // how to say names, used only while reading the words
+  clipUrl?: string; // lip-sync engines: the person's own checked talking clip
+  clipToken?: string;
   audioUrl?: string; // older one-scene jobs
   audioToken?: string;
   videoRequestId?: string;
@@ -83,6 +85,8 @@ export async function buildTalk(job: TalkJob, save: (j: TalkJob) => void): Promi
         audioToken: sc.audioToken,
         text: sc.text,
         quality,
+        clipUrl: job.clipUrl,
+        clipToken: job.clipToken,
       });
       if (res.status === "COMPLETED" && res.url) {
         sc.videoUrl = res.url;

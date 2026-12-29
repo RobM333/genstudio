@@ -52,7 +52,7 @@ import FeedbackForm from "./FeedbackForm";
 import { avatarLooks, loadTalk, saveTalk, TalkForm, type TalkSetup } from "./TalkingVideo";
 import { buildTalk, talkJobCost, type TalkJob, type TalkScene } from "./talkRunner";
 import { MAX_TALK_SECONDS, talkSeconds, TALK_SPEECH_MODEL_ID } from "@/lib/talk";
-import { AVATAR_NAME, avatarCost, checkAvatarScript, DEFAULT_QUALITY, engineFor, ENGINE_TEST_ORDER, splitScenes } from "@/lib/avatar";
+import { AVATAR_NAME, avatarCost, checkAvatarScript, DEFAULT_QUALITY, engineFor, ENGINE_TEST_ORDER, CLIP_TEST_ORDER, splitScenes } from "@/lib/avatar";
 import { report, type Report } from "./learnLog";
 
 /** The learned rules used across a result's steps, without repeats. */
@@ -1554,10 +1554,12 @@ export default function Studio({ mode }: { mode: AppMode }) {
    * Owner-only engine test: the words are read once in the owner's voice, then their photo says them
    * through each engine, one gallery item per engine, so they can be compared by eye.
    */
-  async function startEngineTest(text: string, language: string): Promise<string | null> {
+  async function startEngineTest(text: string, language: string, useClip = false): Promise<string | null> {
     const words = text.replace(/\s+/g, " ").trim();
     const voice = talkSetup.voice;
     const photo = talkSetup.photo;
+    const clip = useClip ? talkSetup.clip : undefined;
+    if (useClip && !clip) return "Film your talking clip first.";
     if (!voice || !photo) return "Set up your voice and photo first.";
     const script = checkAvatarScript(words);
     if (!words || !script.ok) return script.ok ? "Type what you'd like to say first." : script.reason;
@@ -1581,13 +1583,13 @@ export default function Studio({ mode }: { mode: AppMode }) {
       return (e as Error).message || "Couldn't read the words in your voice.";
     }
     const now = Date.now();
-    const made: Item[] = ENGINE_TEST_ORDER.map((key, i) => ({
+    const made: Item[] = (clip ? CLIP_TEST_ORDER : ENGINE_TEST_ORDER).map((key, i) => ({
       id: crypto.randomUUID(),
       kind: "video",
       modelId: engineFor(key).id,
-      modelName: `Engine test · ${engineFor(key).label} · ${seconds}s`,
+      modelName: `${clip ? "Clip test" : "Engine test"} · ${engineFor(key).label} · ${seconds}s`,
       prompt: words,
-      aspectRatio: photo.shape ?? "9:16",
+      aspectRatio: (clip ? clip.shape : photo.shape) ?? "9:16",
       duration: seconds,
       status: "pending",
       createdAt: now - i,
@@ -1596,6 +1598,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
       autoReason: `engine test: ${engineFor(key).label}`,
       talk: {
         text: words, language, seconds, voiceId: voice.id, voiceToken: voice.token, photoUrl: photo.url, photoToken: photo.token, quality: key,
+        clipUrl: clip?.url, clipToken: clip?.token,
         scenes: [{ text: words, photoUrl: photo.url, photoToken: photo.token, audioUrl: audio.url, audioToken: audio.token }],
       },
     }));
@@ -4574,10 +4577,10 @@ export default function Studio({ mode }: { mode: AppMode }) {
             setFormError(null);
             setTalkError(startTalk(talkText, talkLang, undefined, sceneLooks));
           }}
-          onEngineTest={() => {
+          onEngineTest={(useClip) => {
             setFormError(null);
             setTalkError(null);
-            startEngineTest(talkText, talkLang).then((err) => err && setTalkError(err));
+            startEngineTest(talkText, talkLang, useClip).then((err) => err && setTalkError(err));
           }}
         />
       ) : (

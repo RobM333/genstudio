@@ -34,6 +34,16 @@ export function consentSentence(code: string): string {
   return `I am recording my own voice for ToastyFly, and I agree to it making a copy of my voice. My code is ${code.split("").join(" ")}.`;
 }
 
+/** The talking clip (truest mouth): said on camera first, then the person just talks. */
+export function clipConsentSentence(code: string): string {
+  return `I am filming myself for ToastyFly, and I agree to it using my own face and voice. My code is ${code.split("").join(" ")}.`;
+}
+export const CLIP_CONSENT_WORDS = ["own", "face", "voice", "agree"];
+/** The clip needs enough natural talking for the lip-sync engines to learn the mouth. */
+export const MIN_CLIP_SECONDS = 15;
+export const MAX_CLIP_SECONDS = 60;
+export const CLIP_TALK_IDEAS = "After the line, keep talking to the camera like you would to a customer: who you are, what you do, and what you like about it.";
+
 /** Something natural to keep reading after the consent sentence, so the copy has enough of the voice. */
 export const READING_SCRIPT =
   "The best part of my week is the quiet first hour of the morning. I make a coffee, open the window and listen to the street wake up. " +
@@ -68,9 +78,9 @@ export type ConsentCheck = { ok: true } | { ok: false; reason: string };
  * Checks the transcript of the recording: the consent sentence's key words and
  * the code must be there, and only one person may be speaking.
  */
-export function checkConsent(transcript: string, code: string, speakers = 1): ConsentCheck {
+export function checkConsent(transcript: string, code: string, speakers = 1, required: string[] = ["own", "voice", "agree", "copy"]): ConsentCheck {
   const said = new Set(words(transcript));
-  const missing = ["own", "voice", "agree", "copy"].filter((w) => !said.has(w));
+  const missing = required.filter((w) => !said.has(w));
   if (!transcript.trim()) return { ok: false, reason: "We couldn't hear anything. Check your microphone and try again." };
   if (speakers > 1) return { ok: false, reason: "We heard more than one person. Only the person whose voice it is can record it, on their own." };
   if (missing.length)
