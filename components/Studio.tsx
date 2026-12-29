@@ -35,7 +35,7 @@ import { guessKind } from "@/lib/kind";
 import VoiceButton, { joinSpoken } from "./VoiceButton";
 import CanvaImport, { type Design } from "./CanvaImport";
 import { DESIGN_MOTION_PROMPT, nearestShape } from "@/lib/canva";
-import { addSoundTo, animateShot, joinShots, lastFrame, lockFrame, planStory, startPicture, waitFor, waitForResult, type Story } from "./storyRunner";
+import { addSoundTo, animateShot, CONNECTION_LOST, isConnectionLost, joinShots, lastFrame, lockFrame, planStory, startPicture, waitFor, waitForResult, type Story } from "./storyRunner";
 import { lengthAdvice, LONG_LENGTHS, MAX_STORY_SECONDS, type ShotPlan } from "@/lib/storyboard";
 import { nextLength, readChat } from "@/lib/chat";
 import { AD_LANGUAGES, AD_LENGTHS, AD_PRICES, AD_TONES, AD_VOICES, adCost, adPlanWithRules, languageFromLocale, maxVoiceChars, checkCost, endCardSeconds, maxRedos, maxVoiceWords, redoCap, SCENE_SECONDS, sceneCount, sceneRemakeCost, sceneVideoCost, speaksOnScreen, type AdBrief, type AdPlan } from "@/lib/adplan";
@@ -1614,6 +1614,19 @@ export default function Studio({ mode }: { mode: AppMode }) {
   /** Reads the words in the user's voice, then makes the video. Safe to call again to carry on. */
   async function runTalk(start: Item) {
     if (!start.talk || talkRuns.current.has(start.id)) return;
+    // With the studio open in several tabs, only one tab makes each video (the others would pay for it again).
+    const locks = typeof navigator !== "undefined" ? navigator.locks : undefined;
+    if (locks) {
+      await locks.request(`genstudio-talk-${start.id}`, { ifAvailable: true }, async (lock) => {
+        if (lock) await runTalkHere(start);
+      });
+      return;
+    }
+    await runTalkHere(start);
+  }
+
+  async function runTalkHere(start: Item) {
+    if (!start.talk || talkRuns.current.has(start.id)) return;
     talkRuns.current.add(start.id);
     const job: TalkJob = JSON.parse(JSON.stringify(start.talk));
     const save = (j: TalkJob, patch: Partial<Item> = {}) => update(start.id, { talk: JSON.parse(JSON.stringify(j)), ...patch });
@@ -1624,6 +1637,11 @@ export default function Studio({ mode }: { mode: AppMode }) {
       save(job, { status: "done", url, demo: url.startsWith("data:") || undefined });
     } catch (e) {
       job.step = undefined;
+      if (isConnectionLost(e)) {
+        // Only the connection dropped: the video jobs keep running, so Try again picks them up without paying twice.
+        save(job, { status: "failed", error: CONNECTION_LOST });
+        return;
+      }
       job.videoRequestId = undefined; // a failed video is started fresh next time; the voice parts are kept
       job.scenes?.forEach((sc) => { if (!sc.videoUrl) sc.videoRequestId = undefined; });
       save(job, { status: "failed", error: (e as Error).message || "The talking video failed." });
@@ -2847,7 +2865,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
       {it.status === "failed" && (
         <div className="tile-state failed">
           <span>Failed</span>
-          <span className="muted small">{it.error}</span>
+          <span className="muted small">{it.error === "Failed to fetch" ? CONNECTION_LOST : it.error}</span>
         </div>
       )}
       {it.status === "done" && it.url && <Media item={it} thumb />}
@@ -4816,7 +4834,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
         {selected.status === "failed" && (
           <div className="tile-state failed">
             <span>Failed</span>
-            <span className="muted small">{selected.error}</span>
+            <span className="muted small">{selected.error === "Failed to fetch" ? CONNECTION_LOST : selected.error}</span>
           </div>
         )}
         {selected.status === "done" && selected.url && <Media item={selected} />}
