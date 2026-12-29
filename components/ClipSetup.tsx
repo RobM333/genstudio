@@ -45,6 +45,8 @@ export default function ClipSetup({ mode, onDone, onCancel }: { mode: AppMode; o
   const [live, setLive] = useState(false); // frames are arriving
   const [recording, setRecording] = useState(false);
   const [seconds, setSeconds] = useState(0);
+  const [talked, setTalked] = useState(0); // seconds the microphone heard talking (a guide; the server checks the words)
+  const [quiet, setQuiet] = useState(false); // the last take was mostly quiet
   const [clip, setClip] = useState<{ blob: Blob; type: string; preview: string; shape: TalkClip["shape"] } | null>(null);
   const [consent, setConsent] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
@@ -64,9 +66,14 @@ export default function ClipSetup({ mode, onDone, onCancel }: { mode: AppMode; o
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const audioRef = useRef<AudioContext | null>(null);
+  const talkedRef = useRef<() => number>(() => 0);
+
   function stopAll() {
     if (timerRef.current) clearInterval(timerRef.current);
     timerRef.current = null;
+    audioRef.current?.close().catch(() => {});
+    audioRef.current = null;
     if (recRef.current && recRef.current.state !== "inactive") recRef.current.stop();
     streamRef.current?.getTracks().forEach((t) => t.stop());
     streamRef.current = null;
@@ -137,18 +144,55 @@ export default function ClipSetup({ mode, onDone, onCancel }: { mode: AppMode; o
     recRef.current = rec;
     rec.start(1000);
     setSeconds(0);
+    setTalked(0);
+    setQuiet(false);
     setRecording(true);
+    // A simple loudness meter: time with sound well above the room's quiet counts as talking.
+    let level: (() => number) | null = null;
+    try {
+      const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      const ctx = new AC();
+      audioRef.current = ctx;
+      const an = ctx.createAnalyser();
+      an.fftSize = 1024;
+      ctx.createMediaStreamSource(s).connect(an);
+      const buf = new Float32Array(an.fftSize);
+      level = () => {
+        an.getFloatTimeDomainData(buf);
+        let sum = 0;
+        for (const v of buf) sum += v * v;
+        return Math.sqrt(sum / buf.length);
+      };
+    } catch {
+      level = null;
+    }
+    let floor = 0.01;
+    let talk = 0;
     const started = Date.now();
+    let last = started;
+    talkedRef.current = () => (level ? talk : (Date.now() - started) / 1000);
     timerRef.current = setInterval(() => {
-      const secs = Math.floor((Date.now() - started) / 1000);
+      const now = Date.now();
+      const secs = Math.floor((now - started) / 1000);
       setSeconds(secs);
+      if (level) {
+        const l = level();
+        // The quiet level follows the room slowly upwards and drops at once to anything quieter.
+        floor = l < floor ? Math.max(l, 0.002) : floor * 1.002;
+        if (l > Math.max(floor * 3, 0.015)) talk += (now - last) / 1000;
+        setTalked(Math.floor(talk));
+      }
+      last = now;
       if (secs >= MAX_CLIP_SECONDS) stopRecording();
-    }, 250);
+    }, 200);
   }
 
   function stopRecording() {
     if (timerRef.current) clearInterval(timerRef.current);
     timerRef.current = null;
+    setQuiet(talkedRef.current() < MIN_CLIP_SECONDS);
+    audioRef.current?.close().catch(() => {});
+    audioRef.current = null;
     if (recRef.current && recRef.current.state !== "inactive") recRef.current.stop();
   }
 
@@ -217,7 +261,7 @@ export default function ClipSetup({ mode, onDone, onCancel }: { mode: AppMode; o
   return (
     <div className="clip-setup">
       <p className="muted small talk-intro">
-        Film yourself talking, looking at the camera, in good light. The whole clip needs at least {MIN_CLIP_SECONDS} seconds of talking, the line in the box included; 20 to 30 seconds is best. Start by saying the line out loud, then just keep talking until the timer passes {MIN_CLIP_SECONDS}.
+        Film yourself talking, looking at the camera, in good light. Keep talking the whole time: we need at least {MIN_CLIP_SECONDS} seconds of you actually talking, the line in the box included (pauses don&apos;t count). 20 to 30 seconds is best. Start by saying the line out loud, then keep going about who you are and what you do.
         Your videos keep your real head movement and expressions, and only your mouth is changed to say your new words. They also keep this clip&apos;s
         background and outfit.
       </p>
@@ -234,10 +278,15 @@ export default function ClipSetup({ mode, onDone, onCancel }: { mode: AppMode; o
             </button>
           ) : (
             <button className="btn" onClick={stopRecording} disabled={seconds < MIN_CLIP_SECONDS}>
-              ■ Stop ({seconds}s){seconds < MIN_CLIP_SECONDS ? ` · keep talking, at least ${MIN_CLIP_SECONDS}s` : ""}
+              ■ Stop ({seconds}s)
             </button>
           )}
-          {recording && <p className="muted small">{seconds < 8 ? "Say the line first, with your code..." : seconds < 20 ? "Now just keep talking naturally..." : "Great, press Stop whenever you're ready."}</p>}
+          {recording && (
+            <p className={talked >= MIN_CLIP_SECONDS ? "muted small" : "small avatar-wait"}>
+              Talking: {Math.min(talked, MIN_CLIP_SECONDS)} of {MIN_CLIP_SECONDS} seconds.{" "}
+              {seconds < 8 ? "Say the line first, with your code..." : talked < MIN_CLIP_SECONDS ? "Keep talking the whole time, pauses don't count." : "Great, press Stop whenever you're ready."}
+            </p>
+          )}
         </div>
       )}
 
@@ -261,6 +310,11 @@ export default function ClipSetup({ mode, onDone, onCancel }: { mode: AppMode; o
       {clip && !camera && (
         <div className="clip-review">
           <video src={clip.preview} controls playsInline className="clip-video" />
+          {quiet && (
+            <p className="notice warn small-notice">
+              That take sounded mostly quiet. We need at least {MIN_CLIP_SECONDS} seconds of you actually talking, so it may not pass. Press &quot;Film or pick again&quot; and keep talking the whole time.
+            </p>
+          )}
           <label className="refs-consent">
             <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
             <span>This is me. I agree to ToastyFly using my face and voice from this clip for videos only I make, and I won&apos;t use it to pretend to be anyone else.</span>

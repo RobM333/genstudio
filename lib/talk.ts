@@ -42,6 +42,25 @@ export const CLIP_CONSENT_WORDS = ["own", "face", "voice", "agree"];
 /** The clip needs enough natural talking for the lip-sync engines to learn the mouth. */
 export const MIN_CLIP_SECONDS = 15;
 export const MAX_CLIP_SECONDS = 60;
+/** Seconds of actual speech in a transcript: words joined across short pauses (under 0.7s), long silences left out. */
+export function speechSeconds(words: { start?: number; end?: number }[]): number {
+  let total = 0;
+  let from = -1;
+  let to = -1;
+  for (const w of words) {
+    const s = Number(w.start);
+    const e = Number(w.end);
+    if (!Number.isFinite(s) || !Number.isFinite(e) || e < s) continue;
+    if (from < 0) [from, to] = [s, e];
+    else if (s - to < 0.7) to = Math.max(to, e);
+    else {
+      total += to - from;
+      [from, to] = [s, e];
+    }
+  }
+  if (from >= 0) total += to - from;
+  return Math.round(total * 10) / 10;
+}
 export const CLIP_TALK_IDEAS = "After the line, keep talking to the camera like you would to a customer: who you are, what you do, and what you like about it.";
 
 /** Something natural to keep reading after the consent sentence, so the copy has enough of the voice. */

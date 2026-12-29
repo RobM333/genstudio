@@ -10,6 +10,7 @@ import {
   CLIP_CONSENT_WORDS,
   CODE_MINUTES,
   MIN_CLIP_SECONDS,
+  speechSeconds,
   MAX_TALK_CHARS,
   newCode,
   speechLanguage,
@@ -286,14 +287,15 @@ export async function GET(req: Request) {
       const status = await fal.queue.status(TRANSCRIBE_MODEL_ID, { requestId });
       if (status.status !== "COMPLETED") return NextResponse.json({ status: "CHECKING" });
       const result = await fal.queue.result(TRANSCRIBE_MODEL_ID, { requestId });
-      const data = result.data as { text?: string; words?: { type?: string; speaker_id?: string | null; end?: number }[] };
+      const data = result.data as { text?: string; words?: { type?: string; speaker_id?: string | null; start?: number; end?: number }[] };
       const spoken = (data.words ?? []).filter((w) => w.type === "word");
       const speakers = new Set(spoken.filter((w) => w.speaker_id).map((w) => w.speaker_id)).size;
       const verdict = checkConsent(String(data.text ?? ""), code, speakers, CLIP_CONSENT_WORDS);
       if (!verdict.ok) return NextResponse.json({ status: "REJECTED", error: verdict.reason.replace("the box", "the line on screen") });
-      const seconds = Math.round(Math.max(0, ...spoken.map((w) => Number(w.end) || 0)));
+      // Actual talking, not just length: long quiet parts don't count.
+      const seconds = Math.round(speechSeconds(spoken));
       if (seconds < MIN_CLIP_SECONDS)
-        return NextResponse.json({ status: "REJECTED", error: `We only heard about ${seconds} seconds of talking. Please film again and keep talking for at least ${MIN_CLIP_SECONDS} seconds after the consent line.` });
+        return NextResponse.json({ status: "REJECTED", error: `We only heard about ${seconds} seconds of talking (quiet parts don't count). Please film again and keep talking the whole time, at least ${MIN_CLIP_SECONDS} seconds of talking, the line included.` });
       return NextResponse.json({ status: "COMPLETED", url: fileUrl, seconds, token: sign("talk-clip", fileUrl) });
     } catch (err) {
       console.error("talk clip check failed", falDetail(err));

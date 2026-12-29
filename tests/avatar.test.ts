@@ -109,5 +109,7 @@ console.log("avatar tests passed");
   const { checkConsent, clipConsentSentence, CLIP_CONSENT_WORDS } = require("../lib/talk");
   assert.ok(checkConsent(clipConsentSentence("4821").replace("4 8 2 1", "four eight two one"), "4821", 1, CLIP_CONSENT_WORDS).ok);
   assert.ok(!checkConsent("hello there my code is 4 8 2 1", "4821", 1, CLIP_CONSENT_WORDS).ok);
+  const { speechSeconds } = require("../lib/talk");
+  assert.equal(speechSeconds([{ start: 0, end: 1 }, { start: 1.2, end: 2 }, { start: 10, end: 11 }]), 3);
   console.log("passed: talking clip engines");
 }
