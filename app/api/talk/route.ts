@@ -84,22 +84,38 @@ export async function POST(req: Request) {
     }
     const pay = await payForStep(req, talkSpeechUsd(text), "My Avatar: your voice");
     if (pay.error) return pay.error;
+    const input = {
+      text,
+      voice_setting: { voice_id: voiceId, speed: 1, vol: 1 },
+      language_boost: speechLanguage(String(body.language ?? "")) as "English",
+      output_format: "url" as const,
+    };
+    const submit = (withNames: boolean) =>
+      fal.queue.submit(TALK_SPEECH_MODEL_ID, { input: withNames && tone.length ? { ...input, pronunciation_dict: { tone_list: tone } } : input });
     try {
-      const { request_id } = await fal.queue.submit(TALK_SPEECH_MODEL_ID, {
-        input: {
-          text,
-          voice_setting: { voice_id: voiceId, speed: 1, vol: 1 },
-          language_boost: speechLanguage(String(body.language ?? "")) as "English",
-          output_format: "url",
-          ...(tone.length ? { pronunciation_dict: { tone_list: tone } } : {}),
-        },
-      });
+      let request_id: string;
+      try {
+        ({ request_id } = await submit(true));
+      } catch (err) {
+        // If the speech service won't take the name spellings, read the words without them rather than fail.
+        if (!tone.length) throw err;
+        console.error("talk speak: name spellings refused, trying without", falDetail(err));
+        ({ request_id } = await submit(false));
+      }
       await pay.done(request_id);
       return NextResponse.json({ status: "IN_QUEUE", requestId: request_id, modelId: TALK_SPEECH_MODEL_ID });
     } catch (err) {
       await pay.undo();
-      console.error("talk speak failed", err);
-      return bad("Couldn't read the words in your voice. Please try again.", 502);
+      const detail = falDetail(err);
+      console.error("talk speak failed", detail, err);
+      const user = accountsOn() ? await currentUser(req).catch(() => null) : null;
+      const status = (err as { status?: number })?.status;
+      const ours = status === 401 || status === 403 || /balance|locked|credit|unauthor/i.test(detail);
+      const reason = ours
+        ? "Our AI service is paused on our side right now. It used none of your credits. Please try again a bit later."
+        : "Couldn't read the words in your voice. It used none of your credits. Please try again.";
+      // The owner sees what the service said, so the cause can be fixed.
+      return bad(user?.admin ? `${reason} (Owner note: ${status ?? "?"} ${detail.slice(0, 200)})` : reason, 502);
     }
   }
 
@@ -276,4 +292,11 @@ export async function GET(req: Request) {
   }
 
   return bad();
+}
+
+/** What fal said about a refused request, as text. */
+function falDetail(err: unknown): string {
+  const e = err as { status?: number; message?: string; body?: { detail?: unknown } };
+  const d = e?.body?.detail;
+  return (typeof d === "string" ? d : d ? JSON.stringify(d) : e?.message ?? String(err)).slice(0, 500);
 }
