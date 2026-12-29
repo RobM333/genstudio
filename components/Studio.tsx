@@ -1569,7 +1569,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
       setAskTerms(true);
       return null;
     }
-    let audio: { url: string; token: string };
+    let audio: { url: string; token: string; seconds?: number };
     try {
       const res = await fetch("/api/talk", {
         method: "POST",
@@ -1599,7 +1599,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
       talk: {
         text: words, language, seconds, voiceId: voice.id, voiceToken: voice.token, photoUrl: photo.url, photoToken: photo.token, quality: key,
         clipUrl: clip?.url, clipToken: clip?.token,
-        scenes: [{ text: words, photoUrl: photo.url, photoToken: photo.token, audioUrl: audio.url, audioToken: audio.token }],
+        scenes: [{ text: words, photoUrl: photo.url, photoToken: photo.token, audioUrl: audio.url, audioToken: audio.token, audioSeconds: audio.seconds }],
       },
     }));
     made.forEach((it) => madeHere.current.add(it.id));

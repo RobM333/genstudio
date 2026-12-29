@@ -5,7 +5,7 @@
 // and nothing already made is paid for twice.
 
 import { avatarCost, engineFor, type AvatarEngineKey, type SayAs } from "@/lib/avatar";
-import { MERGE_VIDEOS_MODEL } from "@/lib/models";
+import { MERGE_VIDEOS_MODEL, TRIM_MODEL } from "@/lib/models";
 import { TALK_SPEECH_MODEL_ID } from "@/lib/talk";
 import { post, waitFor, waitForResult } from "./storyRunner";
 
@@ -15,6 +15,8 @@ export type TalkScene = {
   photoToken: string;
   audioUrl?: string; // the words in their voice
   audioToken?: string;
+  audioSeconds?: number; // how long the words last
+  trimmed?: boolean; // the video was cut to the words (some engines add a silent tail where the mouth keeps moving)
   videoRequestId?: string; // the video job, so a closed page picks it up again instead of paying twice
   videoUrl?: string;
 };
@@ -64,7 +66,10 @@ export async function buildTalk(job: TalkJob, save: (j: TalkJob) => void): Promi
 
   for (let i = 0; i < n; i++) {
     const sc = scenes[i];
-    if (sc.videoUrl) continue;
+    if (sc.videoUrl) {
+      await trimToWords(sc, label(i, "tidying the ending"), job, save);
+      continue;
+    }
     if (!sc.audioUrl) {
       job.step = label(i, "reading your words in your voice");
       save(job);
@@ -72,6 +77,7 @@ export async function buildTalk(job: TalkJob, save: (j: TalkJob) => void): Promi
       const out = await waitForResult(res.modelId ?? TALK_SPEECH_MODEL_ID, res);
       sc.audioUrl = out.url;
       sc.audioToken = out.token;
+      sc.audioSeconds = out.seconds;
       save(job);
     }
     job.step = label(i, "making your avatar talk, lips matched to your voice");
@@ -102,6 +108,7 @@ export async function buildTalk(job: TalkJob, save: (j: TalkJob) => void): Promi
       sc.videoUrl = await waitFor(engine.id, { requestId: sc.videoRequestId });
     }
     save(job);
+    await trimToWords(sc, label(i, "tidying the ending"), job, save);
   }
 
   if (n === 1) return scenes[0].videoUrl!;
@@ -112,4 +119,23 @@ export async function buildTalk(job: TalkJob, save: (j: TalkJob) => void): Promi
   job.joinedUrl = res.status === "COMPLETED" && res.url ? res.url : await waitFor(res.modelId ?? MERGE_VIDEOS_MODEL.id, res);
   save(job);
   return job.joinedUrl;
+}
+
+/**
+ * Some engines (Kling) make the video a second or two longer than the words, and the mouth keeps moving
+ * in that silent tail, which looks out of sync, above all between joined scenes (found 2026-12-29).
+ * Each scene is cut to the words plus a short breath. If the cut fails the scene is kept as it is.
+ */
+async function trimToWords(sc: TalkScene, step: string, job: TalkJob, save: (j: TalkJob) => void) {
+  if (sc.trimmed || !sc.videoUrl || !sc.audioSeconds || sc.videoUrl.startsWith("data:")) return;
+  job.step = step;
+  save(job);
+  try {
+    const res = await post("/api/tool", { tool: "script-trim", url: sc.videoUrl, seconds: Math.round((sc.audioSeconds + 0.25) * 100) / 100 });
+    sc.videoUrl = res.status === "COMPLETED" && res.url ? res.url : await waitFor(res.modelId ?? TRIM_MODEL.id, res);
+  } catch {
+    // keep the untrimmed scene
+  }
+  sc.trimmed = true;
+  save(job);
 }
