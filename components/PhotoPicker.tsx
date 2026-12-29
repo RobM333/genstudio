@@ -30,6 +30,8 @@ export default function PhotoPicker({ onFile, check, disabled, busy, label = "Ad
   const [camera, setCamera] = useState(false);
   const [shot, setShot] = useState<{ file: File; url: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [live, setLive] = useState(false); // the camera is sending pictures
+  const [streamId, setStreamId] = useState(0); // a new camera stream, so the view attaches it again
 
   const stopCamera = () => {
     stream.current?.getTracks().forEach((t) => t.stop());
@@ -53,18 +55,15 @@ export default function PhotoPicker({ onFile, check, disabled, busy, label = "Ad
 
   async function openCamera() {
     if (blocked()) return;
+    stopCamera(); // a camera left open (for example from Retake) can block a new one
     setShot(null);
     if (!navigator.mediaDevices?.getUserMedia) return setError("This browser can't use a camera here. Drop or pick a photo instead.");
     try {
       const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing, width: { ideal: 1280 }, height: { ideal: 1280 } }, audio: false });
       stream.current = s;
+      setLive(false);
       setCamera(true);
-      requestAnimationFrame(() => {
-        if (video.current) {
-          video.current.srcObject = s;
-          video.current.play().catch(() => {});
-        }
-      });
+      setStreamId((n) => n + 1); // the effect below attaches it once the view is on screen
     } catch (e) {
       const name = (e as { name?: string }).name;
       setError(
@@ -77,9 +76,39 @@ export default function PhotoPicker({ onFile, check, disabled, busy, label = "Ad
     }
   }
 
+  // Attach the stream after the video view is on screen (it isn't yet when the camera opens),
+  // and say so if no picture arrives within a few seconds.
+  useEffect(() => {
+    if (!camera || shot) return;
+    const v = video.current;
+    const s = stream.current;
+    if (!v || !s) return;
+    v.muted = true;
+    v.playsInline = true;
+    v.srcObject = s;
+    const onReady = () => {
+      v.play().catch(() => {});
+      if (v.videoWidth > 0) setLive(true);
+    };
+    v.addEventListener("loadedmetadata", onReady);
+    v.addEventListener("playing", onReady);
+    v.play().catch(() => {});
+    const watchdog = setTimeout(() => {
+      if (!v.videoWidth)
+        setError(
+          "Your camera isn't sending a picture. Check that nothing covers the lens (some laptops have a small privacy slider or a camera key), close other apps that use the camera (Zoom, Teams, the Camera app), then press Cancel and try again. Or drop a photo instead.",
+        );
+    }, 4000);
+    return () => {
+      clearTimeout(watchdog);
+      v.removeEventListener("loadedmetadata", onReady);
+      v.removeEventListener("playing", onReady);
+    };
+  }, [camera, shot, streamId]);
+
   function capture() {
     const v = video.current;
-    if (!v || !v.videoWidth) return;
+    if (!v || !v.videoWidth) return setError("The camera isn't ready yet. Wait a moment for your picture to appear, then press Take the photo.");
     const c = document.createElement("canvas");
     c.width = v.videoWidth;
     c.height = v.videoHeight;
@@ -97,6 +126,7 @@ export default function PhotoPicker({ onFile, check, disabled, busy, label = "Ad
 
   function closeCamera() {
     stopCamera();
+    setError(null);
     setCamera(false);
     setShot(null);
   }
@@ -131,8 +161,8 @@ export default function PhotoPicker({ onFile, check, disabled, busy, label = "Ad
               </button>
             </>
           ) : (
-            <button className="btn btn-light" onClick={capture}>
-              <InlineIcon name="camera" /> Take the photo
+            <button className="btn btn-light" onClick={capture} disabled={!live}>
+              <InlineIcon name="camera" /> {live ? "Take the photo" : "Starting the camera..."}
             </button>
           )}
           <button className="link-btn" onClick={closeCamera}>
