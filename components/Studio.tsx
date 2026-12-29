@@ -1524,7 +1524,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
       const look = looks.find((l) => l.url === want) ?? looks[i % looks.length];
       return { text: t, photoUrl: look.url, photoToken: look.token };
     });
-    const job: TalkJob = { text: words, language, seconds, voiceId: voice.id, voiceToken: voice.token, photoUrl: photo.url, photoToken: photo.token, quality, scenes };
+    const job: TalkJob = { text: words, language, seconds, voiceId: voice.id, voiceToken: voice.token, photoUrl: photo.url, photoToken: photo.token, quality, scenes, sayAs: talkSetup.sayAs };
     const item: Item = {
       id: crypto.randomUUID(),
       kind: "video",
@@ -1572,7 +1572,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
       const res = await fetch("/api/talk", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "speak", text: words, voiceId: voice.id, voiceToken: voice.token, language }),
+        body: JSON.stringify({ action: "speak", text: words, voiceId: voice.id, voiceToken: voice.token, language, sayAs: talkSetup.sayAs }),
       });
       const d = await res.json().catch(() => ({}));
       if (!res.ok) return d.error ?? "Couldn't read the words in your voice.";

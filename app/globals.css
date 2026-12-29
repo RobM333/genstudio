@@ -2749,3 +2749,5 @@ details[open] > summary > .fold-cta::after { content: "Close"; }
 .photo-cam { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
 .photo-cam-view { width: 100%; max-width: 420px; aspect-ratio: 1 / 1; object-fit: cover; border-radius: 12px; background: #000; border: 1px solid var(--line-strong); }
 .photo-cam-view.mirror { transform: scaleX(-1); }
+.say-as-row { display: flex; gap: 8px; align-items: center; margin: 6px 0; flex-wrap: wrap; }
+.say-as-row .text-input { flex: 1 1 160px; min-width: 0; }

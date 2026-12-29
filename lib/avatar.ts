@@ -184,3 +184,43 @@ export function checkAvatarScript(text: string): ScriptCheck {
 /** Shown under every finished avatar video, and in the post boxes. */
 export const AI_LABEL_NOTE =
   "This is an AI video of you. TikTok, Instagram, YouTube and Facebook ask you to label realistic AI videos. When you post to TikTok or YouTube from here, the AI label is ticked for you.";
+
+// ---------- names said right ----------
+// The voice copy keeps how someone sounds, not how they say each word, so a
+// typed name like "Magnano" can come out the English way. People write how a
+// name sounds once ("Man-yah-no") and it's swapped in only while speaking
+// (MiniMax pronunciation_dict), never shown in the script.
+
+export type SayAs = { word: string; say: string };
+export const MAX_SAY_AS = 8;
+
+/** Keeps only sensible entries: short, no slashes (the dictionary's separator), no duplicates. */
+export function cleanSayAs(list: unknown): SayAs[] {
+  if (!Array.isArray(list)) return [];
+  const out: SayAs[] = [];
+  for (const x of list) {
+    if (!x || typeof x !== "object") continue;
+    const word = String((x as SayAs).word ?? "").replace(/[\/\n]/g, " ").replace(/\s+/g, " ").trim().slice(0, 40);
+    const say = String((x as SayAs).say ?? "").replace(/[\/\n]/g, " ").replace(/\s+/g, " ").trim().slice(0, 60);
+    if (!word || !say || word.toLowerCase() === say.toLowerCase()) continue;
+    if (out.some((o) => o.word.toLowerCase() === word.toLowerCase())) continue;
+    out.push({ word, say });
+    if (out.length >= MAX_SAY_AS) break;
+  }
+  return out;
+}
+
+/** The dictionary lines for the words that are in this text, in the ways they're written there. */
+export function pronunciationTone(list: unknown, text: string): string[] {
+  const lines: string[] = [];
+  for (const { word, say } of cleanSayAs(list)) {
+    const re = new RegExp(`(?<![\\p{L}\\p{N}])${word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}\\p{N}])`, "giu");
+    const seen = new Set<string>();
+    for (const m of text.matchAll(re)) {
+      if (seen.has(m[0])) continue;
+      seen.add(m[0]);
+      lines.push(`${m[0]}/${say}`);
+    }
+  }
+  return lines;
+}

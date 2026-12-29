@@ -20,7 +20,7 @@ import { accountsOn } from "@/lib/accounts/config";
 import { currentUser, payForStep, signInNeeded, stepFailed } from "@/lib/accounts/current";
 import { setVoice } from "@/lib/accounts/store";
 import { lookUsd, talkSpeechUsd, talkVideoUsd, voiceCopyUsd } from "@/lib/accounts/credits";
-import { checkAvatarScript, engineFor, engineInput, isTestEngine, lookPrompt } from "@/lib/avatar";
+import { checkAvatarScript, engineFor, engineInput, isTestEngine, lookPrompt, pronunciationTone } from "@/lib/avatar";
 import { PRODUCT_IMAGE_MODEL } from "@/lib/models";
 
 export const dynamic = "force-dynamic";
@@ -69,6 +69,8 @@ export async function POST(req: Request) {
     if (!checkPrompt(text).ok) return bad("These words can't be used. Please change them and try again.", 422);
     const script = checkAvatarScript(text);
     if (!script.ok) return bad(script.reason, 422);
+    // How to say names: only the words in this text, and only spellings that pass the same check.
+    const tone = pronunciationTone(body.sayAs, text).filter((l) => checkPrompt(l.replace("/", " ")).ok);
     if (mode === "demo") return NextResponse.json({ status: "COMPLETED", demo: true, url: "demo", resultToken: "demo" });
     // Only voices copied here, after the consent check, can be used.
     if (!verify(String(body.voiceToken ?? ""), "voice", voiceId)) return bad("Please set up your voice again.", 403);
@@ -89,6 +91,7 @@ export async function POST(req: Request) {
           voice_setting: { voice_id: voiceId, speed: 1, vol: 1 },
           language_boost: speechLanguage(String(body.language ?? "")) as "English",
           output_format: "url",
+          ...(tone.length ? { pronunciation_dict: { tone_list: tone } } : {}),
         },
       });
       await pay.done(request_id);

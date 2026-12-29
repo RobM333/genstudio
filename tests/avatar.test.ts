@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { AVATAR_ENGINES, avatarCost, engineInput, ENGINE_TEST_ORDER, isTestEngine, checkAvatarScript, engineFor, lookLabel, lookPrompt, MAX_SCENES, splitScenes } from "../lib/avatar";
+import { AVATAR_ENGINES, avatarCost, engineInput, ENGINE_TEST_ORDER, isTestEngine, checkAvatarScript, engineFor, lookLabel, lookPrompt, MAX_SCENES, splitScenes, cleanSayAs, pronunciationTone } from "../lib/avatar";
 import { creditsFor } from "../lib/pricing";
 import { getModel } from "../lib/models";
 import { lookUsd, talkVideoUsd } from "../lib/accounts/credits";
@@ -83,3 +83,14 @@ const testUsd = ENGINE_TEST_ORDER.reduce((sum, k) => sum + avatarCost([fifteen],
 assert.ok(testUsd < 8, `engine test ${testUsd}`);
 
 console.log("avatar tests passed");
+
+// Names said right
+{
+
+  const list = cleanSayAs([{ word: "Magnano", say: "Man-yah-no" }, { word: "a/b", say: "x" }, { word: "", say: "y" }, { word: "magnano", say: "dup" }]);
+  assert.equal(list.length, 2);
+  assert.equal(list[1].word, "a b");
+  assert.deepEqual(pronunciationTone(list, "Hi, I'm Robert Magnano. MAGNANO!"), ["Magnano/Man-yah-no", "MAGNANO/Man-yah-no"]);
+  assert.deepEqual(pronunciationTone(list, "Magnanos are not it"), []);
+  console.log("passed: say my name right");
+}

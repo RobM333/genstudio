@@ -4,7 +4,7 @@
 // Progress is saved on the item, so a closed page carries on where it stopped
 // and nothing already made is paid for twice.
 
-import { avatarCost, engineFor, type AvatarEngineKey } from "@/lib/avatar";
+import { avatarCost, engineFor, type AvatarEngineKey, type SayAs } from "@/lib/avatar";
 import { MERGE_VIDEOS_MODEL } from "@/lib/models";
 import { TALK_SPEECH_MODEL_ID } from "@/lib/talk";
 import { post, waitFor, waitForResult } from "./storyRunner";
@@ -30,6 +30,7 @@ export type TalkJob = {
   quality?: AvatarEngineKey; // older jobs have none: they were made at Best; test engines are owner-only
   scenes?: TalkScene[]; // My Avatar: the script in a few scenes; older jobs are one scene
   joinedUrl?: string;
+  sayAs?: SayAs[]; // how to say names, used only while reading the words
   audioUrl?: string; // older one-scene jobs
   audioToken?: string;
   videoRequestId?: string;
@@ -65,7 +66,7 @@ export async function buildTalk(job: TalkJob, save: (j: TalkJob) => void): Promi
     if (!sc.audioUrl) {
       job.step = label(i, "reading your words in your voice");
       save(job);
-      const res = await post("/api/talk", { action: "speak", text: sc.text, voiceId: job.voiceId, voiceToken: job.voiceToken, language: job.language });
+      const res = await post("/api/talk", { action: "speak", text: sc.text, voiceId: job.voiceId, voiceToken: job.voiceToken, language: job.language, sayAs: job.sayAs });
       const out = await waitForResult(res.modelId ?? TALK_SPEECH_MODEL_ID, res);
       sc.audioUrl = out.url;
       sc.audioToken = out.token;

@@ -39,14 +39,17 @@ import {
   LOOK_USD,
   lookLabel,
   MAX_LOOKS,
+  cleanSayAs,
+  MAX_SAY_AS,
   splitScenes,
   type AvatarQuality,
+  type SayAs,
 } from "@/lib/avatar";
 
 export type TalkVoice = { id: string; token: string; sampleUrl?: string; at: number };
 export type TalkPhoto = { url: string; token: string; shape?: "1:1" | "16:9" | "9:16" }; // the video keeps the photo's shape
 export type TalkLook = TalkPhoto & { label: string; at: number };
-export type TalkSetup = { voice?: TalkVoice; photo?: TalkPhoto; looks?: TalkLook[]; quality?: AvatarQuality };
+export type TalkSetup = { voice?: TalkVoice; photo?: TalkPhoto; looks?: TalkLook[]; quality?: AvatarQuality; sayAs?: SayAs[] };
 
 const STORE = "genstudio.talk.v1";
 
@@ -60,6 +63,7 @@ export function loadTalk(): TalkSetup {
         photo: t.photo && t.photo.url && t.photo.token ? t.photo : undefined,
         looks: Array.isArray(t.looks) ? t.looks.filter((l) => l && l.url && l.token).slice(0, MAX_LOOKS) : undefined,
         quality: t.quality === "best" ? "best" : "standard",
+        sayAs: cleanSayAs(t.sayAs),
       };
   } catch {
     // nothing saved, or storage blocked
@@ -592,6 +596,7 @@ export function TalkForm({
             ))}
           </ol>
         )}
+        <SayAsBox list={setup.sayAs ?? []} onChange={(sayAs) => onSetup({ ...latest.current, sayAs })} />
         <p className="muted small g-hint">
           Write it in the language you pick. Your voice speaks it, even if you recorded in English. Longer scripts are split into scenes at sentence ends; pick a look
           for each.
@@ -639,6 +644,59 @@ export function TalkForm({
         )}
       </section>
     </>
+  );
+}
+
+/** Names said right: the user writes how a name sounds, used only while speaking. */
+function SayAsBox({ list, onChange }: { list: SayAs[]; onChange: (l: SayAs[]) => void }) {
+  const [rows, setRows] = useState<SayAs[]>(() => (list.length ? list : [{ word: "", say: "" }]));
+  const set = (next: SayAs[]) => {
+    setRows(next);
+    onChange(cleanSayAs(next));
+  };
+  return (
+    <details className="fold say-as" open={list.length > 0}>
+      <summary>
+        <span className="fold-text">
+          <strong>Say my name right</strong>
+          <span className="muted small">Your name or business name coming out wrong? Write how it sounds, once.</span>
+        </span>
+        <span className="fold-cta" aria-hidden />
+      </summary>
+      <div className="fold-body">
+        <p className="muted small">
+          Type the word as it&apos;s written, then write it the way it sounds, for example <strong>Magnano</strong> → <strong>Man-yah-no</strong>. Your video
+          says it that way every time. Your script stays as you typed it.
+        </p>
+        {rows.map((r, i) => (
+          <div key={i} className="say-as-row">
+            <input
+              className="text-input"
+              placeholder="Written (e.g. Magnano)"
+              maxLength={40}
+              value={r.word}
+              onChange={(e) => set(rows.map((x, j) => (j === i ? { ...x, word: e.target.value } : x)))}
+            />
+            <span aria-hidden>→</span>
+            <input
+              className="text-input"
+              placeholder="Sounds like (e.g. Man-yah-no)"
+              maxLength={60}
+              value={r.say}
+              onChange={(e) => set(rows.map((x, j) => (j === i ? { ...x, say: e.target.value } : x)))}
+            />
+            <button className="link-btn small" onClick={() => set(rows.length > 1 ? rows.filter((_, j) => j !== i) : [{ word: "", say: "" }])}>
+              Remove
+            </button>
+          </div>
+        ))}
+        {rows.length < MAX_SAY_AS && (
+          <button className="link-btn small" onClick={() => setRows([...rows, { word: "", say: "" }])}>
+            ＋ Another word
+          </button>
+        )}
+      </div>
+    </details>
   );
 }
 
