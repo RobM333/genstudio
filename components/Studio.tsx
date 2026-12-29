@@ -385,6 +385,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [menuPeek, menuOpen]);
   const [formError, setFormError] = useState<string | null>(null);
+  const [talkError, setTalkError] = useState<string | null>(null); // My Avatar only, so other forms' messages never show there
   const [refs, setRefs] = useState<RefItem[]>([]);
   const [refsSignal, setRefsSignal] = useState(0); // bumps when the Reference button is pressed
   const [homeRefsOpen, setHomeRefsOpen] = useState(false);
@@ -4568,14 +4569,15 @@ export default function Studio({ mode }: { mode: AppMode }) {
           onText={setTalkText}
           language={talkLang}
           onLanguage={setTalkLang}
-          error={formError}
+          error={talkError}
           onGenerate={(sceneLooks) => {
-            const err = startTalk(talkText, talkLang, undefined, sceneLooks);
-            setFormError(err);
+            setFormError(null);
+            setTalkError(startTalk(talkText, talkLang, undefined, sceneLooks));
           }}
           onEngineTest={() => {
             setFormError(null);
-            startEngineTest(talkText, talkLang).then((err) => err && setFormError(err));
+            setTalkError(null);
+            startEngineTest(talkText, talkLang).then((err) => err && setTalkError(err));
           }}
         />
       ) : (

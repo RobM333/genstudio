@@ -439,6 +439,15 @@ export function TalkForm({
     return want && looks.some((l) => l.url === want) ? want : (looks[i % Math.max(1, looks.length)]?.url ?? "");
   });
   const script = text.trim() ? checkAvatarScript(text) : ({ ok: true } as const);
+  const waitReason = !setup.voice
+    ? "First copy your voice in step 2, Your avatar."
+    : !setup.photo
+      ? "Next add your photo in step 2, Your avatar."
+      : !text.trim()
+        ? "Type what you want to say in step 3, then press the button."
+        : tooLong
+          ? `Your script is too long. Keep it under ${MAX_TALK_SECONDS} seconds of talking.`
+          : null;
   const cost = avatarCost(scenes.length ? scenes : ["a few words"], quality, language);
   const pick = (i: number, url: string) => setPicked((p) => { const next = [...p]; next[i] = url; return next; });
 
@@ -606,15 +615,20 @@ export function TalkForm({
           <span>{ready ? "Make my avatar video" : "Set up your voice and photo first"}</span>
           <span className="generate-cost">{mode === "demo" ? "Free" : `est. ${formatCredits(cost)}`}</span>
         </button>
+        {waitReason && <p className="muted small avatar-wait">{waitReason}</p>}
         {error && <p className="error">{error}</p>}
-        <p className="muted small">It can take several minutes. If it fails, it uses no credits. {AI_LABEL_NOTE}</p>
+        <p className="muted small">
+          After you press it, a card with the toaster shows up on this page. It reads your words in your voice first, then makes your photo say them, scene by scene.
+          It can take several minutes, so you can leave the page open and come back. If it fails, it uses no credits. {AI_LABEL_NOTE}
+        </p>
         {owner && onEngineTest && (
           <div className="avatar-engine-test">
             <button className="btn btn-light" onClick={onEngineTest} disabled={mode === "locked" || !ready || !text.trim() || tooLong || !script.ok || secs > 20}>
               Owner test: make it with all 5 engines · est. {formatCredits(ENGINE_TEST_ORDER.reduce((sum, k) => sum + avatarCost([text || "a few words"], k, language), 0))}
             </button>
+            {secs > 20 && <p className="muted small avatar-wait">This test needs a shorter script: up to 20 seconds of talking (yours is about {secs} seconds). Cut it to one or two sentences.</p>}
             <p className="muted small">
-              Only you see this. Your words are read once in your voice, then your photo says them through {ENGINE_TEST_ORDER.map((k) => engineFor(k).label).join(", ")}.
+              Only you see this. It makes 5 separate videos, one per engine, so you can compare them side by side. Your words are read once in your voice, then your photo says them through {ENGINE_TEST_ORDER.map((k) => engineFor(k).label).join(", ")}.
               Keep it to one short line (up to 20 seconds).
             </p>
           </div>
