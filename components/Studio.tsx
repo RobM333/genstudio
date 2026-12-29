@@ -35,7 +35,7 @@ import { guessKind } from "@/lib/kind";
 import VoiceButton, { joinSpoken } from "./VoiceButton";
 import CanvaImport, { type Design } from "./CanvaImport";
 import { DESIGN_MOTION_PROMPT, nearestShape } from "@/lib/canva";
-import { addSoundTo, animateShot, joinShots, lastFrame, lockFrame, planStory, startPicture, waitFor, type Story } from "./storyRunner";
+import { addSoundTo, animateShot, joinShots, lastFrame, lockFrame, planStory, startPicture, waitFor, waitForResult, type Story } from "./storyRunner";
 import { lengthAdvice, LONG_LENGTHS, MAX_STORY_SECONDS, type ShotPlan } from "@/lib/storyboard";
 import { nextLength, readChat } from "@/lib/chat";
 import { AD_LANGUAGES, AD_LENGTHS, AD_PRICES, AD_TONES, AD_VOICES, adCost, adPlanWithRules, languageFromLocale, maxVoiceChars, checkCost, endCardSeconds, maxRedos, maxVoiceWords, redoCap, SCENE_SECONDS, sceneCount, sceneRemakeCost, sceneVideoCost, speaksOnScreen, type AdBrief, type AdPlan } from "@/lib/adplan";
@@ -51,8 +51,8 @@ import SignOutButton from "./account/SignOutButton";
 import FeedbackForm from "./FeedbackForm";
 import { avatarLooks, loadTalk, saveTalk, TalkForm, type TalkSetup } from "./TalkingVideo";
 import { buildTalk, talkJobCost, type TalkJob, type TalkScene } from "./talkRunner";
-import { MAX_TALK_SECONDS, talkSeconds } from "@/lib/talk";
-import { AVATAR_NAME, avatarCost, checkAvatarScript, DEFAULT_QUALITY, engineFor, splitScenes } from "@/lib/avatar";
+import { MAX_TALK_SECONDS, talkSeconds, TALK_SPEECH_MODEL_ID } from "@/lib/talk";
+import { AVATAR_NAME, avatarCost, checkAvatarScript, DEFAULT_QUALITY, engineFor, ENGINE_TEST_ORDER, splitScenes } from "@/lib/avatar";
 import { report, type Report } from "./learnLog";
 
 /** The learned rules used across a result's steps, without repeats. */
@@ -1546,6 +1546,64 @@ export default function Studio({ mode }: { mode: AppMode }) {
     setView("create");
     setComposing(false);
     runTalk(item);
+    return null;
+  }
+
+  /**
+   * Owner-only engine test: the words are read once in the owner's voice, then their photo says them
+   * through each engine, one gallery item per engine, so they can be compared by eye.
+   */
+  async function startEngineTest(text: string, language: string): Promise<string | null> {
+    const words = text.replace(/\s+/g, " ").trim();
+    const voice = talkSetup.voice;
+    const photo = talkSetup.photo;
+    if (!voice || !photo) return "Set up your voice and photo first.";
+    const script = checkAvatarScript(words);
+    if (!words || !script.ok) return script.ok ? "Type what you'd like to say first." : script.reason;
+    const seconds = talkSeconds(words, language);
+    if (seconds > 20) return "Keep the engine test to one short line, up to 20 seconds.";
+    if (!hasAcceptedTerms()) {
+      setAskTerms(true);
+      return null;
+    }
+    let audio: { url: string; token: string };
+    try {
+      const res = await fetch("/api/talk", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "speak", text: words, voiceId: voice.id, voiceToken: voice.token, language }),
+      });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) return d.error ?? "Couldn't read the words in your voice.";
+      audio = await waitForResult(d.modelId ?? TALK_SPEECH_MODEL_ID, d);
+    } catch (e) {
+      return (e as Error).message || "Couldn't read the words in your voice.";
+    }
+    const now = Date.now();
+    const made: Item[] = ENGINE_TEST_ORDER.map((key, i) => ({
+      id: crypto.randomUUID(),
+      kind: "video",
+      modelId: engineFor(key).id,
+      modelName: `Engine test · ${engineFor(key).label} · ${seconds}s`,
+      prompt: words,
+      aspectRatio: photo.shape ?? "9:16",
+      duration: seconds,
+      status: "pending",
+      createdAt: now - i,
+      wantSound: true,
+      hasAudio: true,
+      autoReason: `engine test: ${engineFor(key).label}`,
+      talk: {
+        text: words, language, seconds, voiceId: voice.id, voiceToken: voice.token, photoUrl: photo.url, photoToken: photo.token, quality: key,
+        scenes: [{ text: words, photoUrl: photo.url, photoToken: photo.token, audioUrl: audio.url, audioToken: audio.token }],
+      },
+    }));
+    made.forEach((it) => madeHere.current.add(it.id));
+    setItems((prev) => [...made, ...prev]);
+    setSelectedId(made[0].id);
+    setView("create");
+    setComposing(false);
+    made.forEach((it) => runTalk(it));
     return null;
   }
 
@@ -4514,6 +4572,10 @@ export default function Studio({ mode }: { mode: AppMode }) {
           onGenerate={(sceneLooks) => {
             const err = startTalk(talkText, talkLang, undefined, sceneLooks);
             setFormError(err);
+          }}
+          onEngineTest={() => {
+            setFormError(null);
+            startEngineTest(talkText, talkLang).then((err) => err && setFormError(err));
           }}
         />
       ) : (

@@ -32,6 +32,8 @@ import {
   AVATAR_ENGINES,
   avatarCost,
   checkAvatarScript,
+  engineFor,
+  ENGINE_TEST_ORDER,
   LOOK_PLACES,
   LOOK_USD,
   lookLabel,
@@ -401,6 +403,7 @@ export function TalkForm({
   language,
   onLanguage,
   onGenerate,
+  onEngineTest,
   error,
 }: {
   mode: AppMode;
@@ -412,8 +415,11 @@ export function TalkForm({
   onLanguage: (l: string) => void;
   /** Starts the video; sceneLooks holds the look picture for each scene, in order. */
   onGenerate: (sceneLooks: string[]) => void;
+  /** Owner only: the same words and photo through all five engines, side by side. */
+  onEngineTest?: () => void;
   error?: string | null;
 }) {
+  const owner = Boolean(useAccount()?.me.admin);
   const [redoVoice, setRedoVoice] = useState(false);
   const [redoPhoto, setRedoPhoto] = useState(false);
   const [makingLook, setMakingLook] = useState(false);
@@ -599,6 +605,17 @@ export function TalkForm({
         </button>
         {error && <p className="error">{error}</p>}
         <p className="muted small">It can take several minutes. If it fails, it uses no credits. {AI_LABEL_NOTE}</p>
+        {owner && onEngineTest && (
+          <div className="avatar-engine-test">
+            <button className="btn btn-light" onClick={onEngineTest} disabled={mode === "locked" || !ready || !text.trim() || tooLong || !script.ok || secs > 20}>
+              Owner test: make it with all 5 engines · est. {formatCredits(ENGINE_TEST_ORDER.reduce((sum, k) => sum + avatarCost([text || "a few words"], k, language), 0))}
+            </button>
+            <p className="muted small">
+              Only you see this. Your words are read once in your voice, then your photo says them through {ENGINE_TEST_ORDER.map((k) => engineFor(k).label).join(", ")}.
+              Keep it to one short line (up to 20 seconds).
+            </p>
+          </div>
+        )}
       </section>
     </>
   );

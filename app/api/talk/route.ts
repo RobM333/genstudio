@@ -20,7 +20,7 @@ import { accountsOn } from "@/lib/accounts/config";
 import { currentUser, payForStep, signInNeeded, stepFailed } from "@/lib/accounts/current";
 import { setVoice } from "@/lib/accounts/store";
 import { lookUsd, talkSpeechUsd, talkVideoUsd, voiceCopyUsd } from "@/lib/accounts/credits";
-import { checkAvatarScript, engineFor, lookPrompt } from "@/lib/avatar";
+import { checkAvatarScript, engineFor, engineInput, isTestEngine, lookPrompt } from "@/lib/avatar";
 import { PRODUCT_IMAGE_MODEL } from "@/lib/models";
 
 export const dynamic = "force-dynamic";
@@ -113,10 +113,15 @@ export async function POST(req: Request) {
     if (!isFalMediaUrl(audioUrl) || !verify(String(body.audioToken ?? ""), "result", audioUrl)) return bad();
     // Older saved jobs have no quality: they were made with the Best engine.
     const engine = engineFor(body.quality ?? "best");
+    // The extra engines are only for the owner's engine test.
+    if (isTestEngine(body.quality)) {
+      const user = accountsOn() ? await currentUser(req) : null;
+      if (!user?.admin) return bad("That engine isn't available.", 403);
+    }
     const pay = await payForStep(req, talkVideoUsd(String(body.text ?? ""), body.quality ?? "best"), `My Avatar: video (${engine.label})`);
     if (pay.error) return pay.error;
     try {
-      const { request_id } = await fal.queue.submit(engine.id, { input: { image_url: imageUrl, audio_url: audioUrl, prompt: TALK_MOTION } });
+      const { request_id } = await fal.queue.submit(engine.id, { input: engineInput(body.quality ?? "best", imageUrl, audioUrl, TALK_MOTION) });
       await pay.done(request_id);
       return NextResponse.json({ status: "IN_QUEUE", requestId: request_id, modelId: engine.id });
     } catch (err) {

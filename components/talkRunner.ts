@@ -4,7 +4,7 @@
 // Progress is saved on the item, so a closed page carries on where it stopped
 // and nothing already made is paid for twice.
 
-import { avatarCost, engineFor, type AvatarQuality } from "@/lib/avatar";
+import { avatarCost, engineFor, type AvatarEngineKey } from "@/lib/avatar";
 import { MERGE_VIDEOS_MODEL } from "@/lib/models";
 import { TALK_SPEECH_MODEL_ID } from "@/lib/talk";
 import { post, waitFor, waitForResult } from "./storyRunner";
@@ -27,7 +27,7 @@ export type TalkJob = {
   voiceToken: string;
   photoUrl: string;
   photoToken: string;
-  quality?: AvatarQuality; // older jobs have none: they were made at Best
+  quality?: AvatarEngineKey; // older jobs have none: they were made at Best; test engines are owner-only
   scenes?: TalkScene[]; // My Avatar: the script in a few scenes; older jobs are one scene
   joinedUrl?: string;
   audioUrl?: string; // older one-scene jobs

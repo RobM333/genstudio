@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { AVATAR_ENGINES, avatarCost, checkAvatarScript, engineFor, lookLabel, lookPrompt, MAX_SCENES, splitScenes } from "../lib/avatar";
+import { AVATAR_ENGINES, avatarCost, engineInput, ENGINE_TEST_ORDER, isTestEngine, checkAvatarScript, engineFor, lookLabel, lookPrompt, MAX_SCENES, splitScenes } from "../lib/avatar";
 import { creditsFor } from "../lib/pricing";
 import { getModel } from "../lib/models";
 import { lookUsd, talkVideoUsd } from "../lib/accounts/credits";
@@ -69,5 +69,17 @@ const yt = checkPostRequest({ videoUrl: "https://x/v.mp4", title: "t", privacy: 
 assert.ok(yt.ok && videoResource(yt.req).status.containsSyntheticMedia === true);
 const ytOff = checkPostRequest({ videoUrl: "https://x/v.mp4", title: "t", privacy: "private", madeForKids: false, aiMade: false });
 assert.ok(ytOff.ok && videoResource(ytOff.req).status.containsSyntheticMedia === false);
+
+// Owner-only engine test: five engines, each sent the photo and voice in its own fields.
+assert.equal(ENGINE_TEST_ORDER.length, 5);
+for (const k of ENGINE_TEST_ORDER) assert.ok(getModel(engineFor(k).id), `status check knows ${k}`);
+assert.ok(isTestEngine("heygen6") && !isTestEngine("standard") && !isTestEngine("nope"));
+assert.deepEqual(engineInput("standard", "i", "a", "m"), { image_url: "i", audio_url: "a", prompt: "m" });
+assert.deepEqual(engineInput("heygen6", "i", "a", "m"), { image_url: "i", audio_url: "a", resolution: "1080p", motion_prompt: "m" });
+assert.deepEqual(engineInput("omnihuman2", "i", "a", "m"), { image_url: "i", audio_url: "a", prompt: "m" });
+assert.deepEqual(engineInput("fabric2", "i", "a", "m"), { image_url: "i", audio_url: "a", resolution: "720p" });
+// The whole test for one 15-second line stays inside the $8 Rob agreed.
+const testUsd = ENGINE_TEST_ORDER.reduce((sum, k) => sum + avatarCost([fifteen], k), 0);
+assert.ok(testUsd < 8, `engine test ${testUsd}`);
 
 console.log("avatar tests passed");
