@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ADD_SOUND_MODEL, animateModelFor, costRange, EDIT_IMAGE_MODEL, estimateCost, HD_IMAGE_MODEL, HD_VIDEO_MODEL, hdScaleFor, KEYFRAME_MODEL_ID, pictureUsd, PRODUCT_IMAGE_MODEL, type PictureSize, REFERENCE_IMAGE_MODEL, referenceModelFor, formatCost, COST_NOTE, getModel, MODELS, type AspectRatio, type MediaKind } from "@/lib/models";
+import { ADD_SOUND_MODEL, animateModelFor, EDIT_IMAGE_MODEL, estimateCost, HD_IMAGE_MODEL, HD_VIDEO_MODEL, hdScaleFor, KEYFRAME_MODEL_ID, pictureUsd, PRODUCT_IMAGE_MODEL, type PictureSize, REFERENCE_IMAGE_MODEL, referenceModelFor, COST_NOTE, getModel, MODELS, type AspectRatio, type MediaKind } from "@/lib/models";
 import { allClearlyWrong, CHECK_PICTURE_USD, checksPicture, extraCost, isNewImage, isTextToVideo, jobCost, pickBest, takesFor } from "@/lib/quality";
 import { checkedNote, lengthProblem, remakePrompt, shapeProblem, shouldRemake, trustText, withTechnical, type FinalCheck } from "@/lib/finalcheck";
 import { probeVideo } from "./scriptCheck";
@@ -11,7 +11,7 @@ import type { AppMode } from "@/lib/config";
 import { INSPIRATION, TEMPLATE_MEDIA, type ShowcaseMedia } from "@/lib/showcase";
 import { FirstTip, Info, MobileNav, StartCards, Toasty } from "@/components/Help";
 import { GlassIcon, InlineIcon, IconText, stripEmoji, type GlassName } from "@/components/GlassIcon";
-import { shapeName, type Place } from "@/lib/help";
+import { MORE_LABEL, shapeName, type Place } from "@/lib/help";
 import { checkPrompt } from "@/lib/safety";
 import AgreeModal, { hasAcceptedTerms } from "./AgreeModal";
 import Link from "next/link";
@@ -38,11 +38,11 @@ import { DESIGN_MOTION_PROMPT, nearestShape } from "@/lib/canva";
 import { addSoundTo, animateShot, joinShots, lastFrame, lockFrame, planStory, startPicture, waitFor, type Story } from "./storyRunner";
 import { lengthAdvice, LONG_LENGTHS, MAX_STORY_SECONDS, type ShotPlan } from "@/lib/storyboard";
 import { nextLength, readChat } from "@/lib/chat";
-import { AD_LANGUAGES, AD_LENGTHS, AD_PRICES, AD_TONES, AD_VOICES, adCost, languageFromLocale, maxVoiceChars, checkCost, endCardSeconds, maxRedos, maxVoiceWords, redoCap, SCENE_SECONDS, sceneCount, sceneRemakeCost, sceneVideoCost, speaksOnScreen, type AdBrief, type AdPlan } from "@/lib/adplan";
+import { AD_LANGUAGES, AD_LENGTHS, AD_PRICES, AD_TONES, AD_VOICES, adCost, adPlanWithRules, languageFromLocale, maxVoiceChars, checkCost, endCardSeconds, maxRedos, maxVoiceWords, redoCap, SCENE_SECONDS, sceneCount, sceneRemakeCost, sceneVideoCost, speaksOnScreen, type AdBrief, type AdPlan } from "@/lib/adplan";
 import { AD_T2V, buildAd, cardWords, changedAdJob, checkPart, drawCardText, newAdJob, type AdJob } from "./adRunner";
 import { ADVERTISE_PROMISE, asksForSpeech, decide, MONTHLY_CAP, promiseNote, type PromiseOutcome } from "@/lib/promise";
 import type { Analysis } from "@/lib/analyze";
-import { creditsFor } from "@/lib/pricing";
+import { creditsFor, formatCredits } from "@/lib/pricing";
 import { logAutoRemake, logFreeRemake, logReturned, logTurnedDownRemake, logUsed, remakeCreditsLeft, usedThisMonth } from "./creditLog";
 import { canFreeRemake, fitsAllowance } from "@/lib/remake";
 import { creditsForUsd } from "@/lib/accounts/credits";
@@ -349,6 +349,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
   const [items, setItems] = useState<Item[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [filter, setFilter] = useState<"all" | MediaKind>("all");
+  const [oldestFirst, setOldestFirst] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [recreateAsk, setRecreateAsk] = useState<string | null>(null); // a result waiting for "yes" before an expensive new take
   const [view, setView] = useState<View>("home");
@@ -2305,11 +2306,41 @@ export default function Studio({ mode }: { mode: AppMode }) {
   }
 
   const galleryItems = items.filter(inGallery);
-  const shown = galleryItems.filter((it) => filter === "all" || it.kind === filter);
+  const shown = galleryItems.filter((it) => filter === "all" || it.kind === filter).sort((a, b) => (oldestFirst ? a.createdAt - b.createdAt : b.createdAt - a.createdAt));
   const pendingCount = items.filter((it) => it.status === "pending").length;
   const kindTemplates = templatesIn(tplCat).filter((t) => t.kind === kind);
   const selected = items.find((it) => it.id === selectedId) ?? items.find(showsThisVisit) ?? null;
   const recent = items.filter(showsThisVisit).slice(0, 12);
+
+  // Pressing Generate goes straight to the progress at the top of the page. On a phone it also comes
+  // back to the result once it's ready (never while the person is typing). Both are read out by screen
+  // readers. The 4 looks count as one job: ready when the last look is.
+  const onShow = view === "create" && !composing ? selected : null;
+  const onShowKey = onShow ? (onShow.looks?.group ?? onShow.id) : "";
+  const onShowState = !onShow
+    ? ""
+    : onShow.looks
+      ? (["pending", "done"] as const).find((st) => items.some((it) => it.looks?.group === onShow.looks!.group && it.status === st)) ?? "failed"
+      : onShow.status;
+  const onShowName = onShow?.looks ? "4 preview looks" : onShow?.ad ? "ad" : onShow?.kind === "video" ? "video" : "picture";
+  const lastShown = useRef({ key: "", state: "" });
+  const [spoken, setSpoken] = useState("");
+  useEffect(() => {
+    const was = lastShown.current;
+    lastShown.current = { key: onShowKey, state: onShowState };
+    if (!onShowKey) return setSpoken("");
+    if (onShowState === "pending") {
+      if (was.key === onShowKey && was.state === "pending") return;
+      window.scrollTo({ top: 0 });
+      setSpoken(`Making your ${onShowName}. The progress is at the top of the page.`);
+    } else if (was.key === onShowKey && was.state === "pending") {
+      setSpoken(onShowState === "failed" ? `Your ${onShowName} couldn't be made. The reason is at the top of the page.` : `Your ${onShowName} ${onShowName === "4 preview looks" ? "are" : "is"} ready, at the top of the page.`);
+      const typing = document.activeElement?.matches("textarea, input, select");
+      if (!typing && window.matchMedia("(max-width: 1000px)").matches) {
+        window.scrollTo({ top: 0, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+      }
+    }
+  }, [onShowKey, onShowState, onShowName]);
   const selSize = selected ? sizedFor(selected) : undefined; // a picture made for an exact size (Teams background...)
 
   function go(v: View) {
@@ -2619,6 +2650,17 @@ export default function Studio({ mode }: { mode: AppMode }) {
     else setPrompt(text);
   }
 
+  const canvaButton = (
+    <button
+      type="button"
+      className={canvaOpen ? "tool-btn on" : "tool-btn"}
+      onClick={() => setCanvaOpen((o) => !o)}
+      title="Bring in a design you made in Canva, then animate it, resize it or turn it into an ad"
+    >
+      <span aria-hidden><InlineIcon name="brand" /></span> From Canva
+    </button>
+  );
+
   const promptTools = (home: boolean) => (
     <div className="prompt-tools">
       {home && (
@@ -2634,14 +2676,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
         <span aria-hidden><InlineIcon name="paperclip" /></span> Reference{refs.length ? ` · ${refs.length}` : ""}
       </button>
       )}
-      <button
-        type="button"
-        className={canvaOpen ? "tool-btn on" : "tool-btn"}
-        onClick={() => setCanvaOpen((o) => !o)}
-        title="Bring in a design you made in Canva, then animate it, resize it or turn it into an ad"
-      >
-        <span aria-hidden><InlineIcon name="brand" /></span> From Canva
-      </button>
+      {home && canvaButton}
       <VoiceButton onText={(t) => speak(t, home)} onError={setVoiceError} />
     </div>
   );
@@ -2712,7 +2747,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
             ? "Generate with your references"
             : `Generate ${kind}`}
       </span>
-      <span className="generate-cost">{mode === "demo" ? "Free" : `est. ${formatCost(nowCost)}`}</span>
+      <span className="generate-cost">{mode === "demo" ? "Free" : `est. ${formatCredits(nowCost)}`}</span>
     </button>
   );
 
@@ -2819,7 +2854,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
     return cur?.id ?? id;
   }
 
-  const price = (c: number) => (mode === "demo" ? `nothing in demo mode (about ${formatCost(c)} live)` : `about ${formatCost(c)}`);
+  const price = (c: number) => (mode === "demo" ? `nothing in demo mode (about ${formatCredits(c)} live)` : `about ${formatCredits(c)}`);
 
   // ---------- Learn from every fix ----------
 
@@ -3006,7 +3041,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
   }
 
   /**
-   * "Make it": the chosen look, made big (2K) from that same small preview, with
+   * "Make full-size picture": the chosen look, made big (2K) from that same small preview, with
    * the product matched to the person's own photo again so its label comes out
    * sharp. Then it's checked against the photo like any product picture.
    * Looks made before this change have no signed result and are simply sharpened.
@@ -3474,6 +3509,18 @@ export default function Studio({ mode }: { mode: AppMode }) {
               : "“make it brighter” or “the text should say SALE”"}
             . I always tell you the estimated price before anything is made. {COST_NOTE}
           </p>
+          {selected.ad && selected.status === "done" && (
+            <ul className="ad-changes small">
+              <li>
+                <span>One scene, and only that scene</span>
+                <strong>{mode === "demo" ? "Free" : `est. ${formatCredits(sceneRemakeCost(selected.ad.plan, Boolean(selected.ad.refs?.length)))}`}</strong>
+              </li>
+              <li>
+                <span>The end card, and only the end card</span>
+                <strong>{mode === "demo" ? "Free" : `est. ${formatCredits(adChangeCost(selected.ad, selected.ad.plan, { card: true }))}`}</strong>
+              </li>
+            </ul>
+          )}
         </div>
         {threadMsgs.map((m) => (
           <div key={m.id} className={`chat-msg ${m.from}`}>
@@ -3492,7 +3539,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
               <div className="chat-offers">
                 {m.offers.map((o, i) => (
                   <button key={o.label} className={i === 0 ? "pill active" : "pill"} onClick={() => acceptOffer(m, o)} disabled={mode === "locked" && o.act.type !== "remember" && o.act.type !== "brainSkip"}>
-                    <IconText text={o.act.type === "brainSkip" ? o.label : `${o.label} · ${mode === "demo" || o.free ? "Free" : `est. ${formatCost(o.cost)}`}`} />
+                    <IconText text={o.act.type === "brainSkip" ? o.label : `${o.label} · ${mode === "demo" || o.free ? "Free" : `est. ${formatCredits(o.cost)}`}`} />
                   </button>
                 ))}
                 <button className="link-btn" onClick={() => patchMsg(m.id, { state: "cancelled" })}>
@@ -3519,7 +3566,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
         const hasPicture = Boolean(it.ad!.cardPicture);
         const wordsCost = plan ? adChangeCost(it.ad!, plan, { card: true }) : 0;
         const bgCost = plan ? adChangeCost(it.ad!, plan, { card: true, newBackground: true }) : 0;
-        const costLabel = (c: number) => (mode === "demo" ? "Free" : `est. ${formatCost(c)}`);
+        const costLabel = (c: number) => (mode === "demo" ? "Free" : `est. ${formatCredits(c)}`);
         return (
           <div className="card-edit">
             <strong>Edit end card</strong>
@@ -3609,7 +3656,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
                 : " Get 3 ways to film it: shots, camera moves, pacing, length and shape. Pick one with a click."}
             </span>
           </span>
-          <span className="tag">{mode === "demo" ? "Free" : "under 1 cent"}</span>
+          <span className="tag">{mode === "demo" ? "Free" : "under 1 credit"}</span>
         </button>
       )}
       {directorShown && (
@@ -3674,7 +3721,8 @@ export default function Studio({ mode }: { mode: AppMode }) {
     </div>
   );
 
-  const describeBlock = (
+  /** The words box and what belongs to it. Everything optional sits below it, folded away. */
+  const promptBlock = (
     <>
     <div className="prompt-box">
       <textarea
@@ -3702,7 +3750,6 @@ export default function Studio({ mode }: { mode: AppMode }) {
       </div>
     )}
     {promptTools(false)}
-    {canvaOpen && <CanvaImport mode={mode} onDone={importDesign} onClose={() => setCanvaOpen(false)} />}
     {voiceError && <p className="notice warn small-notice">{voiceError}</p>}
     {kind === "image" && describesSeveralShots(prompt) && (
       <div className="notice warn small-notice shots-warning">
@@ -3717,8 +3764,37 @@ export default function Studio({ mode }: { mode: AppMode }) {
         </span>
       </div>
     )}
-    {directorPanel}
+    </>
+  );
+
+  const helpersOpen = canvaOpen || directorShown || directorBusy || (ideasOpen && !template);
+  const describeExtras = (withIdeas: boolean) => (
+    <>
     <ReferencesBox refs={refs} onChange={setRefs} mode={mode} kit={kitPics} kitSwitch={hasBrand(brand) ? { on: useBrand, name: brand.name, onChange: setUseBrand } : undefined} onSave={saveToKit} openSignal={refsSignal} />
+    <details className="fold helpers" open={helpersOpen}>
+      <summary>
+        <span className="fold-text">
+          <strong><InlineIcon name="bulb" /> Want a hand?</strong>
+          <span className="muted small">{withIdeas ? "Get ideas, ask the creative director, or bring in a Canva design" : "Ask the creative director, or bring in a Canva design"}</span>
+        </span>
+        <span className="fold-cta" aria-hidden />
+      </summary>
+      <div className="fold-body">
+        {withIdeas && <IdeasBox brand={brand} mode={mode} open={ideasOpen} onOpen={setIdeasOpen} onUse={makeIdea} />}
+        {directorPanel}
+        <div className="prompt-tools">{canvaButton}</div>
+        {canvaOpen && <CanvaImport mode={mode} onDone={importDesign} onClose={() => setCanvaOpen(false)} />}
+        {withIdeas && (
+          <button className="film-teaser" onClick={() => go("film")}>
+            <span aria-hidden><InlineIcon name="ad" /></span>
+            <span>
+              <strong>Want to direct it like a film?</strong> Pick the camera angle, lens, light and look shot by shot, with the same characters in every shot.
+            </span>
+            <span className="film-teaser-go">Open {FILM_NAME} →</span>
+          </button>
+        )}
+      </div>
+    </details>
     </>
   );
 
@@ -3809,7 +3885,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
             {m.kind === "video" && !m.audio && <span className="sound-tag"> Sound can be added.</span>}
           </span>
           <span className="model-cost">
-            est. {formatCost(jobCost(m, m.durations?.[0], false))} {m.kind === "video" ? `per ${m.durations?.[0]}s clip` : "per image"}
+            est. {formatCredits(jobCost(m, m.durations?.[0], false))} {m.kind === "video" ? `per ${m.durations?.[0]}s clip` : "per image"}
           </span>
         </button>
       ))}
@@ -3891,7 +3967,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
         {storyOn ? (
           <div className="story-advice on">
             <strong>
-              <InlineIcon name="film" /> {storyShots * shotSeconds}-second video · est. {formatCost(nowCost)}
+              <InlineIcon name="film" /> {storyShots * shotSeconds}-second video · est. {formatCredits(nowCost)}
             </strong>
             <span className="muted small">
               We plan your idea moment by moment and make it as {storyShots} linked shots, each continuing from the last
@@ -3910,7 +3986,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
                 onClick={() => setStoryLen(Math.min(MAX_STORY_SECONDS, plan!.neededSeconds))}
               >
                 Make it {Math.min(MAX_STORY_SECONDS, plan!.neededSeconds)}s ·{" "}
-                est. {formatCost(storyCost(model.id, Math.round(Math.min(MAX_STORY_SECONDS, plan!.neededSeconds) / shotSeconds), sound, refs.length > 0))}
+                est. {formatCredits(storyCost(model.id, Math.round(Math.min(MAX_STORY_SECONDS, plan!.neededSeconds) / shotSeconds), sound, refs.length > 0))}
               </button>
             </div>
           )
@@ -3925,11 +4001,11 @@ export default function Studio({ mode }: { mode: AppMode }) {
         <div className="segmented">
           <button className={sound ? "seg active" : "seg"} onClick={() => setSound(true)}>
             <strong><InlineIcon name="sound" /> With sound</strong>
-            <span>est. {formatCost(costWith)}</span>
+            <span>est. {formatCredits(costWith)}</span>
           </button>
           <button className={!sound ? "seg active" : "seg"} onClick={() => setSound(false)}>
             <strong><InlineIcon name="mute" /> No sound</strong>
-            <span>est. {formatCost(costWithout)}</span>
+            <span>est. {formatCredits(costWithout)}</span>
           </button>
         </div>
         {sound && (
@@ -3949,20 +4025,30 @@ export default function Studio({ mode }: { mode: AppMode }) {
       {formError && <p className="error">{formError}</p>}
       {generateButton}
       <p className="hint">
-        {mode === "demo" ? `Free in demo mode (live estimate ${formatCost(nowCost)}).` : `Estimated cost: ${formatCost(nowCost)}.`} {COST_NOTE}{" "}
+        {mode === "demo" ? `Free in demo mode (live estimate ${formatCredits(nowCost)}).` : `Estimated cost: ${formatCredits(nowCost)}.`} {COST_NOTE}{" "}
         <kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>Enter</kbd> to generate.
       </p>
     </div>
   );
 
-  const modelSummary = (
+  const advancedBlock = (
     <details className="model-more">
       <summary>
-        <span className="sub-label-inline">Model <Info k="model" /></span>
-        <strong>{isAuto ? "✦ Auto" : model.name}</strong>
-        <span className="muted small">{isAuto ? ` uses ${model.name}` : ""}</span>
+        <span className="fold-text">
+          <strong>Advanced settings</strong>
+          <span className="muted small">
+            Quality: {isAuto ? "Auto, recommended" : model.name} · Enhance {enhance ? "on" : "off"}
+          </span>
+        </span>
         <span className="model-more-cta">Change</span>
       </summary>
+      {enhanceToggle}
+      <div className="sub-label">Quality <Info k="model" /></div>
+      <p className="muted small">
+        {kind === "video"
+          ? "Different AI models make the video. Dearer ones usually look more real and move more smoothly. Auto picks a good one at a fair price."
+          : "Different AI models make the picture. Dearer ones usually show finer detail. Auto picks a good one at a fair price."}
+      </p>
       {modelBlock}
     </details>
   );
@@ -3979,6 +4065,8 @@ export default function Studio({ mode }: { mode: AppMode }) {
 
   // ---------- Full ad: the brief, then the plan to review ----------
 
+  // Priced the same way as the finished plan, so the total doesn't jump up on the next page.
+  const briefBuildCost = adCost(adPlanWithRules({ ...brief, product: brief.product || "your product" }), refs.length > 0, adCheck);
   const adBrief = (
     <>
       <section className="g-step">
@@ -4103,7 +4191,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
         </div>
         <p className="muted small g-hint">
           {sceneCount(brief.seconds)} scenes of {SCENE_SECONDS} seconds and a {endCardSeconds(brief.seconds)}-second end card with your product name. A {brief.seconds}-second ad usually costs est.{" "}
-          {formatCost(sceneCount(brief.seconds) * (AD_PRICES.scene + AD_PRICES.picture) + (refs.length ? 0.06 : 0.1) + checkCost(sceneCount(brief.seconds)))} to make.
+          {formatCredits(briefBuildCost)} to make.
         </p>
       </section>
 
@@ -4112,12 +4200,23 @@ export default function Studio({ mode }: { mode: AppMode }) {
           <span className="g-num">4</span>
           <h2>Plan it</h2>
         </div>
+        <ol className="two-steps">
+          <li className="now">
+            <strong>Now: plan it</strong>
+            <span className="two-steps-price">{mode === "demo" ? "Free" : "under 1 credit"}</span>
+            <span className="muted small">Plan only. You read the scenes and change anything. No ad is made yet.</span>
+          </li>
+          <li>
+            <strong>Next: build it</strong>
+            <span className="two-steps-price">{mode === "demo" ? "Free in demo" : `est. ${formatCredits(briefBuildCost)}`}</span>
+            <span className="muted small">A separate charge, only if you press Build after reading the plan.</span>
+          </li>
+        </ol>
         {adError && <p className="error">{adError}</p>}
         <button className="generate" onClick={() => planAd()} disabled={!!adBusy || mode === "locked"}>
           <span className="generate-label"><IconText text={adBusy ?? "📝 Plan my ad"} /></span>
-          <span className="generate-cost">{mode === "demo" ? "Free" : "under 1 cent"}</span>
+          <span className="generate-cost">{mode === "demo" ? "Free" : "under 1 credit"}</span>
         </button>
-        <p className="hint">You get a concept and a scene-by-scene plan to review. Nothing is made until you press Build.</p>
       </section>
     </>
   );
@@ -4134,6 +4233,17 @@ export default function Studio({ mode }: { mode: AppMode }) {
         </button>
       </div>
 
+      {/* The total stays in view while reading a long plan. */}
+      <div className="ad-total">
+        <span>
+          <span className="muted small">Total to build, nothing made yet</span>
+          <strong>{mode === "demo" ? "Free in demo" : `est. ${formatCredits(adCost(adPlan, refs.length > 0, adCheck))}`}</strong>
+        </span>
+        <button className="btn btn-small" onClick={() => document.getElementById("ad-build")?.scrollIntoView({ behavior: "smooth", block: "center" })}>
+          Go to Build
+        </button>
+      </div>
+
       <section className="g-step">
         <div className="g-head">
           <span className="g-num">✓</span>
@@ -4147,13 +4257,21 @@ export default function Studio({ mode }: { mode: AppMode }) {
 
         <ol className="ad-scenes">
           {adPlan.scenes.map((sc, i) => (
-            <li key={i} className="ad-scene">
-              <div className="ad-scene-head">
-                <strong>Scene {i + 1}</strong>
-                <span className="muted small">
-                  {i * SCENE_SECONDS}–{(i + 1) * SCENE_SECONDS}s
+            <li key={i}>
+              <details className="ad-scene">
+              <summary>
+                <span className="fold-text">
+                  <span className="ad-scene-head">
+                    <strong>Scene {i + 1}</strong>
+                    <span className="muted small">
+                      {i * SCENE_SECONDS}–{(i + 1) * SCENE_SECONDS}s
+                    </span>
+                  </span>
+                  <span className="ad-sum">{sc.visual}</span>
+                  {sc.voice && <span className="ad-sum muted small">“{sc.voice}”</span>}
                 </span>
-              </div>
+                <span className="fold-cta" aria-hidden />
+              </summary>
               <label className="ad-label">
                 What we see
                 <textarea className="prompt ad-field" rows={3} maxLength={500} value={sc.visual} onChange={(e) => editScene(i, { visual: e.target.value })} />
@@ -4186,15 +4304,23 @@ export default function Studio({ mode }: { mode: AppMode }) {
                   </option>
                 </select>
               </label>
+              </details>
             </li>
           ))}
-          <li className="ad-scene ad-card">
-            <div className="ad-scene-head">
-              <strong>End card</strong>
-              <span className="muted small">
-                {adPlan.scenes.length * SCENE_SECONDS}–{adPlan.seconds}s
+          <li>
+            <details className="ad-scene ad-card">
+            <summary>
+              <span className="fold-text">
+                <span className="ad-scene-head">
+                  <strong>End card</strong>
+                  <span className="muted small">
+                    {adPlan.scenes.length * SCENE_SECONDS}–{adPlan.seconds}s
+                  </span>
+                </span>
+                <span className="ad-sum">{[adPlan.endCard.headline, adPlan.endCard.tagline].filter(Boolean).join(" · ")}</span>
               </span>
-            </div>
+              <span className="fold-cta" aria-hidden />
+            </summary>
             <div className="ad-row">
               <label className="ad-label">
                 Headline
@@ -4209,6 +4335,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
               <InlineIcon name="talk" /> Voiceover
               <input className="text-input" maxLength={160} value={adPlan.endCard.voice} onChange={(e) => editPlan({ endCard: { ...adPlan.endCard, voice: e.target.value } })} />
             </label>
+            </details>
           </li>
         </ol>
 
@@ -4263,7 +4390,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
         {adError && <p className="error">{adError}</p>}
       </section>
 
-      <section className="g-step g-go">
+      <section className="g-step g-go" id="ad-build">
         <label className="check-toggle">
           <input type="checkbox" checked={adCheck} onChange={(e) => setAdCheck(e.target.checked)} />
           <span>
@@ -4271,18 +4398,18 @@ export default function Studio({ mode }: { mode: AppMode }) {
             <br />
             <span className="muted small">
               An AI looks at every shot before it&apos;s filmed and at every finished scene, then fixes clearly wrong ones on its own (wrong product, broken hands,
-              impossible movement). It remakes at most {maxRedos(adPlan.scenes.length)} scene{maxRedos(adPlan.scenes.length) > 1 ? "s" : ""}, so it never costs more than
-              up to ${costRange(redoCap(adPlan.scenes.length, adPlan))[1].toFixed(2)} extra, and only if something needs fixing. The check itself is included in the price.
+              impossible movement). It remakes at most {maxRedos(adPlan.scenes.length)} scene{maxRedos(adPlan.scenes.length) > 1 ? "s" : ""}, so it costs at most
+              about {creditsFor(redoCap(adPlan.scenes.length, adPlan))} credits extra, and only if something needs fixing. The check itself is included in the price.
             </span>
           </span>
         </label>
         <button className="generate" onClick={buildPlannedAd} disabled={mode === "locked" || !!adBusy}>
           <span className="generate-label"><InlineIcon name="ad" /> Build my {adPlan.seconds}-second ad</span>
-          <span className="generate-cost">{mode === "demo" ? "Free" : `est. ${formatCost(adCost(adPlan, refs.length > 0, adCheck))}`}</span>
+          <span className="generate-cost">{mode === "demo" ? "Free" : `est. ${formatCredits(adCost(adPlan, refs.length > 0, adCheck))}`}</span>
         </button>
         <p className="hint">
           Makes every scene{refs.length ? " with your product" : ""}, the end card, the voiceover and the music, and gives you one finished video. Takes about{" "}
-          {Math.round(3 + adPlan.scenes.length * 1.6)} minutes. {mode === "demo" ? `Free in demo mode (live estimate ${formatCost(adCost(adPlan, refs.length > 0, adCheck))}).` : ""} {COST_NOTE}
+          {Math.round(3 + adPlan.scenes.length * 1.6)} minutes. {mode === "demo" ? `Free in demo mode (live estimate ${formatCredits(adCost(adPlan, refs.length > 0, adCheck))}).` : ""} {COST_NOTE}
         </p>
       </section>
     </div>
@@ -4364,15 +4491,6 @@ export default function Studio({ mode }: { mode: AppMode }) {
             few looks, and your script plays across scenes.
           </p>
         )}
-        {!adMode && !talkMode && (
-          <button className="film-teaser" onClick={() => go("film")}>
-            <span aria-hidden><InlineIcon name="ad" /></span>
-            <span>
-              <strong>Want to direct it like a film?</strong> Pick the camera angle, lens, light and look shot by shot, with the same characters in every shot.
-            </span>
-            <span className="film-teaser-go">Open {FILM_NAME} →</span>
-          </button>
-        )}
         {adMode && (
           <p className="muted small g-hint">
             A finished ad with several scenes, a voiceover and music. You see the whole plan and can change it before anything is made.
@@ -4429,23 +4547,44 @@ export default function Studio({ mode }: { mode: AppMode }) {
               </button>
             )}
             {templateFields}
-            <label className="sub-label" htmlFor="prompt">
-              Your prompt (edit freely)
-            </label>
-            {describeBlock}
+            <details className="fold tpl-prompt">
+              <summary>
+                <span className="fold-text">
+                  <strong>Full description</strong>
+                  <span className="muted small">Written for you. It updates as you fill in the blanks above.</span>
+                  <span className="tpl-live small" aria-live="polite">{prompt}</span>
+                </span>
+                <span className="fold-cta" aria-hidden />
+              </summary>
+              <div className="fold-body">
+                <label className="sub-label" htmlFor="prompt">
+                  Edit it freely. Changing a blank above writes it again.
+                </label>
+                {promptBlock}
+              </div>
+            </details>
+            {describeExtras(false)}
           </>
         ) : (
           <>
-            <IdeasBox brand={brand} mode={mode} open={ideasOpen} onOpen={setIdeasOpen} onUse={makeIdea} />
-            {describeBlock}
-            <div className="g-or">
-              <span>or start from a template</span>
-            </div>
-            {categoryChips}
-            <div className="templates g-templates" id="templates">
-              {kindTemplates.map(templateCard)}
-            </div>
-            {!kindTemplates.length && <p className="muted small">No {kind} templates in this group yet. Pick another group.</p>}
+            {promptBlock}
+            {describeExtras(true)}
+            <details className="fold">
+              <summary>
+                <span className="fold-text">
+                  <strong><InlineIcon name="templates" /> Or start from a template</strong>
+                  <span className="muted small">Ready-made designs with a few blanks to fill in</span>
+                </span>
+                <span className="fold-cta" aria-hidden />
+              </summary>
+              <div className="fold-body">
+                {categoryChips}
+                <div className="templates g-templates" id="templates">
+                  {kindTemplates.map(templateCard)}
+                </div>
+                {!kindTemplates.length && <p className="muted small">No {kind} templates in this group yet. Pick another group.</p>}
+              </div>
+            </details>
           </>
         )}
       </section>
@@ -4457,8 +4596,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
           <span className="step-opt">already set, change if you like</span>
         </div>
         {settingsBlock}
-        {enhanceToggle}
-        {modelSummary}
+        {advancedBlock}
       </section>
 
       <section className="g-step g-go">
@@ -4482,11 +4620,11 @@ export default function Studio({ mode }: { mode: AppMode }) {
       <label className="sub-label" htmlFor="prompt">
         Describe your {kind}
       </label>
-      {describeBlock}
+      {promptBlock}
+      {describeExtras(false)}
       {template && templateFields}
       {settingsBlock}
-      {enhanceToggle}
-      {modelSummary}
+      {advancedBlock}
       {generateBar}
     </details>
   );
@@ -4510,7 +4648,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
 
   // A new take of the selected result, priced before anything is spent. Big jobs ask once more.
   const reCost = selected && selected.status !== "pending" && mode !== "locked" ? recreateCost(selected) : null;
-  const rePrice = reCost === null ? "" : mode === "demo" ? "free in demo" : `est. ${formatCost(reCost)}`;
+  const rePrice = reCost === null ? "" : mode === "demo" ? "free in demo" : `est. ${formatCredits(reCost)}`;
   const reAsking = !!selected && recreateAsk === selected.id && reCost !== null;
   const reButton = selected && reCost !== null && (
     <button
@@ -4536,8 +4674,8 @@ export default function Studio({ mode }: { mode: AppMode }) {
         <h2 className="looks-title">Choose your favourite look</h2>
         <p className="muted small">
           {looksDone
-            ? "These are small previews. Tap the one you like, then press Make it to get it big, sharp and ready to download."
-            : "Your 4 looks are on their way. They show here as small previews."}
+            ? "These are small previews. Tap the one you like, then press Make full-size picture to get it sharp and ready to download."
+            : "Your 4 preview looks are on their way. They show here as small previews."}
         </p>
       </div>
       <div className="looks-row" role="list">
@@ -4553,6 +4691,11 @@ export default function Studio({ mode }: { mode: AppMode }) {
               ) : (
                 <span className="film-state">{it.status === "failed" ? "!" : <span className="spinner small" />}</span>
               )}
+              {it.id === selected.id && looksDone && it.status === "done" && (
+                <span className="look-chosen">
+                  <InlineIcon name="check" /> Chosen
+                </span>
+              )}
             </span>
             <span className="look-name">{it.looks!.style}</span>
           </button>
@@ -4563,12 +4706,12 @@ export default function Studio({ mode }: { mode: AppMode }) {
       )}
       {selected.status === "done" && selected.url && !madeBig && (
         <button className="generate looks-go" onClick={() => finishLook(selected)}>
-          <span className="generate-label">Make it: {selected.looks.style}</span>
-          <span className="generate-cost">{mode === "demo" ? `Free in demo (est. ${formatCost(lookFinish)})` : `est. ${formatCost(lookFinish)}`}</span>
+          <span className="generate-label">Make full-size picture</span>
+          <span className="generate-cost">{mode === "demo" ? `Free in demo (est. ${formatCredits(lookFinish)})` : `est. ${formatCredits(lookFinish)}`}</span>
         </button>
       )}
       {selected.status === "done" && selected.url && !madeBig && (
-        <p className="hint">Makes this look big and sharp, keeps your {selected.refs?.some((r) => r.kind === "product") ? "product" : "photo"} true to your photo, and checks it before you see it. {mode === "demo" ? "" : COST_NOTE}</p>
+        <p className="hint">Makes {selected.looks.style} big and sharp, keeps your {selected.refs?.some((r) => r.kind === "product") ? "product" : "photo"} true to your photo, and checks it before you see it. {mode === "demo" ? "" : COST_NOTE}</p>
       )}
       {madeBig && (
         <div className="looks-made">
@@ -4586,6 +4729,8 @@ export default function Studio({ mode }: { mode: AppMode }) {
 
   // My Product Studio's results from this visit only, not everything made there before.
   const filmItems = selected?.templateName === PRODUCT_STUDIO ? items.filter((it) => it.templateName === PRODUCT_STUDIO && !it.looks && (it.visit === thisVisit() || madeHere.current.has(it.id))) : recent;
+
+  const productResult = selected?.status === "done" && selected.templateName === PRODUCT_STUDIO;
 
   const stage = looksStage ? (
     <div className="canvas-wrap">{looksStage}</div>
@@ -4610,22 +4755,25 @@ export default function Studio({ mode }: { mode: AppMode }) {
         {selected.status === "done" && selected.url && <Media item={selected} />}
         <ToastPop key={selected.id} status={selected.status} />
       </div>
-      {filmstrip(filmItems)}
-      {selected.status === "done" && selected.url && selected.templateName === PRODUCT_STUDIO && (
+      {selected.url && (
         <div className="keep-row">
-          {selected.unsaved ? (
-            <>
-              <button className="btn keep-btn" onClick={() => update(selected.id, { unsaved: false })}>
-                <InlineIcon name="gallery" /> Add to gallery
-              </button>
-              <span className="muted small">Only the ones you add are kept in your gallery. The rest are cleared after {UNSAVED_DAYS} days.</span>
-            </>
-          ) : (
-            <span className="muted small keep-done"><InlineIcon name="check" /> In your gallery</span>
-          )}
+          <button className="btn btn-light" onClick={() => download(selected)}>
+            Download
+          </button>
+          {productResult &&
+            (selected.unsaved ? (
+              <>
+                <button className="btn keep-btn" onClick={() => update(selected.id, { unsaved: false })}>
+                  <InlineIcon name="gallery" /> Add to gallery
+                </button>
+                <span className="muted small keep-note"><strong>Not saved yet.</strong> Only the ones you add are kept in your gallery. The rest are cleared after {UNSAVED_DAYS} days.</span>
+              </>
+            ) : (
+              <span className="small keep-done" role="status"><InlineIcon name="check" /> Saved in your gallery</span>
+            ))}
         </div>
       )}
-
+      {filmstrip(filmItems)}
       <div className="details">
         <div className="details-text">
           <p className="viewer-prompt">
@@ -4740,11 +4888,6 @@ export default function Studio({ mode }: { mode: AppMode }) {
         )}
         {selected.script && selected.status === "done" && <ScriptSummary job={selected.script} />}
         <div className="viewer-actions">
-          {selected.url && (
-            <button className="btn btn-light" onClick={() => download(selected)}>
-              Download
-            </button>
-          )}
           {selected.url && showsAiPerson(selected) && <p className="muted small ai-label-note">ℹ️ {AI_LABEL_NOTE}</p>}
           {!reAsking && reButton}
           {!selected.design && !selected.prompt.startsWith(DESIGN_MOTION_PROMPT) && (
@@ -4766,7 +4909,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
           <div className="recreate-ask">
             <p>
               Make a new take of this {selected.ad ? "ad" : selected.kind} with the same prompt and settings? Estimated cost{" "}
-              <strong>{formatCost(reCost!)}</strong>
+              <strong>{formatCredits(reCost!)}</strong>
               {selected.ad?.check?.on ? ", plus a little more only if the quality check has to fix a scene" : ""}. {COST_NOTE}
             </p>
             <div className="viewer-actions">
@@ -5032,6 +5175,10 @@ export default function Studio({ mode }: { mode: AppMode }) {
               {f === "all" ? "All" : f === "image" ? "Images" : "Videos"}
             </button>
           ))}
+          <select className="mini-select gallery-sort" aria-label="Sort by date" value={oldestFirst ? "old" : "new"} onChange={(e) => setOldestFirst(e.target.value === "old")}>
+            <option value="new">Newest first</option>
+            <option value="old">Oldest first</option>
+          </select>
         </div>
       </div>
       {loaded && shown.length === 0 && (
@@ -5044,7 +5191,16 @@ export default function Studio({ mode }: { mode: AppMode }) {
           {inspiration}
         </div>
       )}
-      <div className="grid">{shown.map(tile)}</div>
+      {shown.length > 0 && (
+        <div className="gallery-grid">
+          {shown.map((it) => (
+            <figure key={it.id}>
+              {tile(it)}
+              <figcaption className="muted small">{madeOn(it.createdAt)}</figcaption>
+            </figure>
+          ))}
+        </div>
+      )}
     </div>
   );
 
@@ -5175,7 +5331,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
             {hasBrand(brand) && <span className="brand-dot" style={{ background: brand.colors?.[0] ?? "var(--accent)" }} aria-hidden />}
           </button>
           <button className="nav-group nav-more-toggle" onClick={() => setMoreOpen(!moreShown)} aria-expanded={moreShown}>
-            More tools <span className="nav-more-arrow" aria-hidden>›</span>
+            {MORE_LABEL} <span className="nav-more-arrow" aria-hidden>›</span>
           </button>
           {moreShown && (
             <>
@@ -5183,25 +5339,37 @@ export default function Studio({ mode }: { mode: AppMode }) {
                 <span className="nav-icon" aria-hidden>
                   <GlassIcon name="film" size={18} />
                 </span>
-                {FILM_NAME}
+                <span className="nav-two">
+                  {FILM_NAME}
+                  <small>Direct it shot by shot</small>
+                </span>
               </button>
               <button className={view === "script" ? "nav-item active" : "nav-item"} onClick={() => go("script")} title="Paste your script and get a full video">
                 <span className="nav-icon" aria-hidden>
                   <GlassIcon name="script" size={18} />
                 </span>
-                {SCRIPT_NAME}
+                <span className="nav-two">
+                  {SCRIPT_NAME}
+                  <small>Your words, made into a video</small>
+                </span>
               </button>
               <button className={view === "clips" ? "nav-item active" : "nav-item"} onClick={() => go("clips")} title="Turn a long video into short clips">
                 <span className="nav-icon" aria-hidden>
                   <GlassIcon name="clips" size={18} />
                 </span>
-                {CLIPS_NAME}
+                <span className="nav-two">
+                  {CLIPS_NAME}
+                  <small>Short clips from a long video</small>
+                </span>
               </button>
               <button className={view === "create" && talkMode ? "nav-item active" : "nav-item"} onClick={() => goPlace("talk")} title="Your own avatar: you saying anything you type, in your own voice">
                 <span className="nav-icon" aria-hidden>
                   <GlassIcon name="talk" size={18} />
                 </span>
-                {AVATAR_NAME}
+                <span className="nav-two">
+                  {AVATAR_NAME}
+                  <small>You say what you type</small>
+                </span>
               </button>
             </>
           )}
@@ -5253,6 +5421,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
       {feedbackOpen && <FeedbackForm page={view} onClose={() => setFeedbackOpen(false)} />}
 
       <main className="main" id="top">
+        <p className="sr-only" role="status">{spoken}</p>
         {(view !== "create" || composing || !selected) && <FirstTip key={view} place={view} />}
         {view === "home" && homeView}
         {view === "create" && (
@@ -5404,6 +5573,16 @@ function IconVideo() {
       <path d="M16 10l6-3v10l-6-3z" />
     </svg>
   );
+}
+
+/** The day something was made, the way people say it: Today, Yesterday, or 12 Dec. */
+function madeOn(at: number): string {
+  const day = (t: number) => new Date(t).setHours(0, 0, 0, 0);
+  const days = Math.round((day(Date.now()) - day(at)) / 86_400_000);
+  if (days <= 0) return "Today";
+  if (days === 1) return "Yesterday";
+  const d = new Date(at);
+  return d.toLocaleDateString(undefined, { day: "numeric", month: "short", ...(d.getFullYear() === new Date().getFullYear() ? {} : { year: "numeric" }) });
 }
 
 function typicalSeconds(it: Item): number {
@@ -5620,7 +5799,7 @@ function AnimateBox({ pic, onAnimate }: { pic: Item; onAnimate: (p: Item) => voi
       </button>
       <p className="hint">
         Turns this picture into a {d}s video with {m.name.replace(" (animate)", "")}
-        {plan.sound ? ", with sound" : ""}. About {formatCost(estimateCost(m, d, plan.sound))}. If something is off, fix the
+        {plan.sound ? ", with sound" : ""}. About {formatCredits(estimateCost(m, d, plan.sound))}. If something is off, fix the
         picture first below. It&apos;s much cheaper than fixing the video.
       </p>
     </div>

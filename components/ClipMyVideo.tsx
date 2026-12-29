@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import type { AppMode } from "@/lib/config";
 import type { BrandInfo } from "@/lib/brand";
 import { AD_LANGUAGES } from "@/lib/adplan";
-import { formatRange } from "@/lib/script";
+import { formatCreditRange } from "@/lib/pricing";
 import {
   CLIP_FORMATS,
   CLIP_LENGTHS,
@@ -402,7 +402,7 @@ export default function ClipMyVideo({
   }
 
   const demo = mode === "demo";
-  const price = (r: [number, number]) => (demo ? `Free in demo · live est. ${formatRange(r)}` : `est. ${formatRange(r)}`);
+  const price = (r: [number, number]) => (demo ? `Free in demo · live est. ${formatCreditRange(r)}` : `est. ${formatCreditRange(r)}`);
 
   // ---------- step 1: pick the video ----------
   if (!job) {
@@ -420,19 +420,20 @@ export default function ClipMyVideo({
           <div className="g-head">
             <span className="g-num">1</span>
             <h2>Your video</h2>
-            <span className="step-opt">{file ? `${file.name} · ${timeLabel(fileSecs)}` : "1 to 90 minutes"}</span>
+            <span className="step-opt">{file ? `${file.name} · ${timeLabel(fileSecs)}` : ""}</span>
           </div>
           <input ref={fileRef} type="file" accept={VIDEO_TYPES.join(",")} hidden onChange={(e) => onFile(e.target.files?.[0])} />
           <button className="btn btn-light" onClick={() => fileRef.current?.click()} disabled={!!busy || mode === "locked"}>
             <IconText text={file ? "Pick a different video" : "⬆️ Upload your video"} />
           </button>
+          <p className="muted small clips-limits">MP4, MOV or WebM · up to 2 GB · 1 to 90 minutes long</p>
           {file && preview && (
             <div className="clips-check">
               <video src={preview} controls playsInline preload="metadata" />
               <p className="muted small">Check it&apos;s the right video: play it or drag along the bar. Nothing is uploaded until you press Find the best moments.</p>
             </div>
           )}
-          <p className="muted small g-hint">MP4, MOV or WebM, up to 2 GB. Uploading is free. Only use videos you own or have the right to use.</p>
+          <p className="muted small g-hint">Uploading is free. Only use videos you own or have the right to use.</p>
         </section>
 
         <section className="g-step">
@@ -525,7 +526,7 @@ export default function ClipMyVideo({
           ? "Auto checked: everyone fits, so the middle fills the frame."
           : job.decided === "whole"
             ? "Auto checked: a crop would cut people off, so the whole picture shows, with bars."
-            : "Auto checks who's in the picture first (about 1 cent a look). It fills the frame only if nobody gets cut off; otherwise the whole picture shows, with bars.";
+            : "Auto checks who's in the picture first (about 1 credit a look). It fills the frame only if nobody gets cut off; otherwise the whole picture shows, with bars.";
   const runningClips = Object.values(job.clips).filter((c) => c.status === "making");
   const stepsAll = runningClips.reduce((a, c) => a + (c.total ?? 3), 0);
   const stepsDone = runningClips.reduce((a, c) => a + (c.n ?? 0), 0);
@@ -559,6 +560,7 @@ export default function ClipMyVideo({
 
       <div className="clips-layout">
         <div className="clips-player">
+          <div className="clips-watch">
           <div className={shownWhole ? "clips-frame whole" : "clips-frame"} style={{ aspectRatio: frameRatio }}>
             <video
               ref={player}
@@ -607,7 +609,19 @@ export default function ClipMyVideo({
               <span>{timeLabel(job.seconds)}</span>
             </div>
           </div>
-          <p className="muted small">Drag the bar to move through your video. The coloured marks are the moments we found.</p>
+            <p className="muted small clips-tip">Drag the bar to move through your video. The coloured marks are the moments we found.</p>
+          </div>
+          <details className="fold clips-settings">
+          <summary>
+            <span className="fold-text">
+              <strong>Shape and captions</strong>
+              <span className="muted small">
+                {CLIP_FORMATS[jobFormat].label} · {job.captions ? "Captions on" : "No captions"}
+              </span>
+            </span>
+            <span className="fold-cta" aria-hidden />
+          </summary>
+          <div className="fold-body">
           <p className="muted small">
             <strong>{CLIP_FORMATS[jobFormat].label}</strong> ({CLIP_FORMATS[jobFormat].hint}). {fitNote}
           </p>
@@ -630,6 +644,8 @@ export default function ClipMyVideo({
               </div>
             </>
           )}
+          </div>
+          </details>
         </div>
 
         <div className="clips-list">

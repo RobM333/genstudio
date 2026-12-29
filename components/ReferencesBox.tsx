@@ -139,6 +139,7 @@ export default function ReferencesBox({
     if (kinds && !kinds.includes(kind)) setKindRaw(kinds[0] ?? "product");
   }, [kinds, kind]);
   const [consent, setConsent] = useState(false);
+  const [nudge, setNudge] = useState(false); // upload was pressed before the box was ticked
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -292,10 +293,6 @@ export default function ReferencesBox({
               ))}
             </ul>
           )}
-          <label className="refs-consent">
-            <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
-            <span>{consentText(kind)}</span>
-          </label>
           <input
             ref={fileInput}
             type="file"
@@ -306,9 +303,33 @@ export default function ReferencesBox({
               if (f) upload(f);
             }}
           />
-          <button className="refs-add" disabled={!!busy || mode === "locked"} onClick={() => (consent ? fileInput.current?.click() : setError("Please tick the box first."))}>
-            {busy ?? (kind === "product" ? "＋ Add your product photo" : kind === "person" ? "＋ Add the photo" : "＋ Add picture")}
-          </button>
+          {/* The tick sits right beside the button it unlocks, so nobody wonders why upload won't open. */}
+          <div className="refs-go">
+            <label className={nudge && !consent ? "refs-consent refs-nudge" : "refs-consent"}>
+              <input
+                type="checkbox"
+                checked={consent}
+                onChange={(e) => {
+                  setConsent(e.target.checked);
+                  if (e.target.checked && nudge) setError(null);
+                  setNudge(false);
+                }}
+              />
+              <span>{consentText(kind)}</span>
+            </label>
+            <button
+              className="refs-add"
+              disabled={!!busy || mode === "locked"}
+              onClick={() => {
+                if (consent) return fileInput.current?.click();
+                setNudge(true);
+                setError("Tick the box that starts “" + consentText(kind).split(",")[0].split(".")[0] + "”, then press this button again.");
+              }}
+            >
+              {busy ?? (kind === "product" ? "＋ Add your product photo" : kind === "person" ? "＋ Add the photo" : "＋ Add picture")}
+            </button>
+            {!consent && !nudge && <span className="muted small refs-why">Tick the box first, then add your photo.</span>}
+          </div>
         </>
       )}
       {error && <p className="notice warn small-notice">{error}</p>}

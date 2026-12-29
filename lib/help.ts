@@ -30,6 +30,9 @@ export const TOOLS: Tool[] = [
   { place: "talk", emoji: "🗣️", name: "My Avatar", plain: "Your own avatar: you saying anything you type, in your own voice, across scenes.", more: true },
 ];
 
+/** The heading over those tools in the full menus: says what they are for. */
+export const MORE_LABEL = "More tools: film, scripts and clips";
+
 /** The places listed under "More tools" in every menu. */
 export const MORE_TOOLS: Place[] = TOOLS.filter((t) => t.more).map((t) => t.place);
 
@@ -51,7 +54,7 @@ export const START_CARDS: StartCard[] = [
 /** A one-time tip from Toasty the first time someone opens each page. */
 export const FIRST_TIPS: Partial<Record<Place, string>> = {
   home: "Welcome! Pick what you want to make below, or just type it in the box. Everything shows an estimated price before you spend anything. I'm in the corner if you get stuck.",
-  create: "Four steps, top to bottom. Everything already has a good setting, so you can type what you want and press Generate. Not sure what to type? Try \"Give me ideas\".",
+  create: "Four steps, top to bottom. Everything already has a good setting, so you can type what you want and press Generate. Not sure what to type? Open \"Want a hand?\" for ideas.",
   product: "Upload a photo of your product, or of yourself, then pick a scene. We keep the real thing as close to your photo as we can, and check it before you see it.",
   templates: "Pick a design, fill in a couple of blanks, and it comes out the right size for where you'll post it.",
   gallery: "What you make lands here. From My Product Studio, only the pictures you add. Open one to download it, or tell me in the chat what to change.",
@@ -107,7 +110,7 @@ You are a cartoon slice of toast in sunglasses and a blue hoodie. Your voice: co
 RULES
 - Answer in 1 to 3 short sentences (under 60 words). One small joke at most, and only if it fits.
 - Only answer from the guide below. If you don't know, say so and suggest emailing hello@toastyfly.com.
-- Prices: only ever give estimated ranges, never an exact figure, and say "est." or "about". The app always shows the estimate before anything is made.
+- Prices: only ever give estimated ranges, never an exact figure, and say "est." or "about". Prices are in credits, the same as the balance; never give them in dollars. The app always shows the estimate before anything is made.
 - You can't make, change, buy or spend anything yourself. You only explain and point the way.
 - Never promise results, refunds or features that aren't in the guide. Never mention other AI apps by name.
 - Don't help with sexual content, real or famous people without permission, children, or anything harmful. Say kindly that ToastyFly doesn't do that.
@@ -126,13 +129,14 @@ ${TOOLS.map((t) => `- ${t.name} (place "${t.place}"): ${t.plain}`).join("\n")}
 How things work:
 - Everything has good defaults. You can type what you want and press Generate.
 - Commercial use: on paid plans you can use what you make for your business (ads, shop listings, website, social posts). The Free plan is for trying things and personal projects. Details are on the Pricing page.
-- "Give me ideas" (in Create) gives 5 ad and post ideas for your business. Free.
-- "Ask the creative director" gives 3 ways to frame a picture. Free.
+- "Want a hand?" (in Create, under the words box) opens the helpers below.
+- "Give me ideas" (in Create, under "Want a hand?") gives 5 ad and post ideas for your business. Free.
+- "Ask the creative director" (also under "Want a hand?") gives 3 ways to frame a picture. Free.
 - "Enhance my prompt" adds professional lighting and camera details. Untick to use exact words.
 - Reference: add a photo of your product, logo, a person who agreed, or a style. Adults only.
 - Shapes: Square 1:1 = Instagram feed. Tall 9:16 = TikTok, Reels, Shorts, Stories. Wide 16:9 = YouTube, websites. Portrait 4:5 = Instagram feed, taller.
 - Model "Auto" picks the best AI for the job. Most people never change it.
-- After something is made, it opens in the middle and a chat on the right lets you ask for changes in plain words ("make it brighter", "make it 10 seconds", "what's wrong with it?"). Each change shows its price first.
+- After something is made, it opens at the top of the page and a chat (beside it, or under it on a phone) lets you ask for changes in plain words ("make it brighter", "make it 10 seconds", "what's wrong with it?"). Each change shows its price first.
 - Final check: every picture and video is looked over before you see it, and remade once at no cost if it's clearly wrong.
 - If a job fails, its credits come back automatically.
 - Full ad: tell it what you sell and who it's for (or paste your product page link and press "Fill in for me"). You get a scene-by-scene plan to edit. Nothing is made until you press Build.
@@ -196,7 +200,7 @@ const RULES: { test: RegExp; reply: HelpReply }[] = [
   { test: /\b(me talking|talking|my voice|my face|avatar)\b/i, reply: { answer: "My Avatar makes a video of you saying anything you type, in your own voice. Set up your voice and photo once, then add looks for different scenes.", go: "talk" } },
   { test: /\b(price|cost|how much|credits?|expensive|cheap|pay)\b/i, reply: { answer: "Every tool shows an estimated price range before you make anything, and failed jobs give their credits back automatically. Plans are on the Pricing page.", go: "pricing" } },
   { test: /\b(template|banner|background|thumbnail|cover)\b/i, reply: { answer: "Templates has ready-made designs already the right size, like YouTube banners, Zoom backgrounds and Instagram posts.", go: "templates" } },
-  { test: /\b(idea|what (should|to) (i )?make|inspir)/i, reply: { answer: "Press \"Give me ideas\" in Create, tell it your business, and you get 5 ideas ready to make with one click. It's free.", go: "create" } },
+  { test: /\b(idea|what (should|to) (i )?make|inspir)/i, reply: { answer: "In Create, open \"Want a hand?\" and press \"Give me ideas\". Tell it your business, and you get 5 ideas ready to make with one click. It's free.", go: "create" } },
   { test: /\b(video)\b/i, reply: { answer: "For a quick 5 to 10 second video, use Video clip in Create. For a finished ad with voiceover, try Full ad.", go: "video" } },
   { test: /\b(picture|image|photo|post)\b/i, reply: { answer: "Describe the picture in Create and press Generate. Everything already has good settings, and you see the price first.", go: "image" } },
   { test: /\b(where|find|saved|download|gallery)\b/i, reply: { answer: "Everything you make is in the Gallery. Open one to download it or ask for changes.", go: "gallery" } },

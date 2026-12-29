@@ -9,7 +9,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { AppMode } from "@/lib/config";
 import { AD_LANGUAGES } from "@/lib/adplan";
-import { formatCost } from "@/lib/models";
+import { formatCredits } from "@/lib/pricing";
 import { creditsFor } from "@/lib/pricing";
 import {
   consentSentence,
@@ -256,7 +256,7 @@ export function VoiceSetup({ mode, onDone, onCancel }: { mode: AppMode; onDone: 
             <span>This is my own voice. I agree to ToastyFly making a copy of it that only I use, and I won&apos;t use it to pretend to be anyone else.</span>
           </label>
           <button className="btn btn-light" onClick={send} disabled={!!busy}>
-            {busy ?? `Make my voice copy · ${mode === "demo" ? "free in demo" : `est. ${formatCost(setupCost())}`}`}
+            {busy ?? `Make my voice copy · ${mode === "demo" ? "free in demo" : `est. ${formatCredits(setupCost())}`}`}
           </button>
           {mode !== "demo" && <p className="muted small">One time only, about {creditsFor(setupCost())} credits. If the check or the copy fails, it uses none.</p>}
         </>
@@ -371,7 +371,7 @@ function LookMaker({ mode, photo, onDone, onCancel }: { mode: AppMode; photo: Ta
       <input className="text-input" maxLength={150} placeholder="Outfit (optional), e.g. a navy blazer" value={outfit} onChange={(e) => setOutfit(e.target.value)} />
       <div className="talk-rec">
         <button className="btn btn-light" onClick={make} disabled={!!busy || mode === "locked"}>
-          {busy ?? `Make this look · ${mode === "demo" ? "free in demo" : `est. ${formatCost(LOOK_USD)}`}`}
+          {busy ?? `Make this look · ${mode === "demo" ? "free in demo" : `est. ${formatCredits(LOOK_USD)}`}`}
         </button>
         {!busy && (
           <button className="link-btn" onClick={onCancel}>
@@ -441,6 +441,7 @@ export function TalkForm({
           <h2>Your avatar</h2>
           <span className="step-opt">set up once</span>
         </div>
+        <TalkPrivacy />
         <div className="talk-part">
           <strong><InlineIcon name="talk" /> Your voice</strong>
           {setup.voice && !redoVoice ? (
@@ -594,7 +595,7 @@ export function TalkForm({
           disabled={mode === "locked" || !ready || !text.trim() || tooLong || !script.ok}
         >
           <span>{ready ? "Make my avatar video" : "Set up your voice and photo first"}</span>
-          <span className="generate-cost">{mode === "demo" ? "Free" : `est. ${formatCost(cost)} · about ${creditsFor(cost)} credits`}</span>
+          <span className="generate-cost">{mode === "demo" ? "Free" : `est. ${formatCredits(cost)}`}</span>
         </button>
         {error && <p className="error">{error}</p>}
         <p className="muted small">It can take several minutes. If it fails, it uses no credits. {AI_LABEL_NOTE}</p>
@@ -674,5 +675,23 @@ function DeleteVoice({ onDeleted }: { onDeleted: () => void }) {
       </button>
       {error && <span className="form-error"> {error}</span>}
     </span>
+  );
+}
+
+/** Said before anyone records: how the voice and photo are used, kept and deleted. Matches the privacy page. */
+function TalkPrivacy() {
+  return (
+    <div className="talk-privacy">
+      <strong><InlineIcon name="shield" /> Before you record</strong>
+      <ul className="small">
+        <li><strong>Used for:</strong> your own talking videos, and nothing else. We never use your voice copy to train AI.</li>
+        <li><strong>Sent to:</strong> the AI services that check your consent, copy your voice and make your video.</li>
+        <li><strong>Kept:</strong> with your account and in this browser. Only your account can use your voice copy.</li>
+        <li><strong>Deleted:</strong> press Delete my voice copy here or on your account page, any time. You can change your photo here.</li>
+      </ul>
+      <a className="small" href="/privacy" target="_blank" rel="noreferrer">
+        Read the privacy page
+      </a>
+    </div>
   );
 }

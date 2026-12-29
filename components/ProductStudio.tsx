@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import type { AppMode } from "@/lib/config";
-import { formatCost, COST_NOTE, type AspectRatio } from "@/lib/models";
+import { COST_NOTE, type AspectRatio } from "@/lib/models";
+import { formatCredits } from "@/lib/pricing";
 import { LOOK_STYLES, PRODUCT_SIZES, productPrompt, scenesFor, sceneById, type ProductOutput, type Subject } from "@/lib/productscenes";
 import type { Template } from "@/lib/templates";
 import { GlassIcon, IconText, InlineIcon } from "./GlassIcon";
@@ -166,7 +167,7 @@ export default function ProductStudio({
               <div className="sub-label">How many</div>
               <div className="pills" role="group" aria-label="How many pictures">
                 <button className={looks ? "pill active" : "pill"} onClick={() => setLooks(true)}>
-                  <InlineIcon name="templates" /> 4 looks, choose your favourite
+                  <InlineIcon name="templates" /> 4 preview looks, choose your favourite
                 </button>
                 <button className={!looks ? "pill active" : "pill"} onClick={() => setLooks(false)}>
                   Just one picture
@@ -174,7 +175,7 @@ export default function ProductStudio({
               </div>
               {looks && (
                 <p className="muted small ps-looks-note">
-                  {LOOK_STYLES.map((l) => l.label).join(", ")}. You see them as small previews, pick your favourite, then press Make it to get it big, sharp and ready to download.
+                  {LOOK_STYLES.map((l) => l.label).join(", ")}. You see them as small previews, pick your favourite, then press Make full-size picture to get it sharp and ready to download.
                 </p>
               )}
             </>
@@ -195,15 +196,20 @@ export default function ProductStudio({
             <h2>Make it</h2>
           </div>
           <button className="generate" onClick={make} disabled={mode === "locked" || !ready}>
-            <span className="generate-label">{output === "ad" ? "Plan my ad" : output === "video" ? "Generate video" : fourLooks ? "Make 4 looks" : "Generate picture"}</span>
-            <span className="generate-cost">{output === "ad" ? "See the price first" : mode === "demo" ? "Free" : `est. ${formatCost(cost)}`}</span>
+            <span className="generate-label">{output === "ad" ? "Plan my ad" : output === "video" ? "Generate video" : fourLooks ? "Make 4 preview looks" : "Generate picture"}</span>
+            <span className="generate-cost">{output === "ad" ? "See the price first" : mode === "demo" ? "Free" : `est. ${formatCredits(cost)}`}</span>
           </button>
+          {fourLooks && (
+            <p className="ps-two-prices">
+              This price is for the 4 small previews. The full-size picture of your favourite is a <strong>separate charge, {mode === "demo" ? "free in demo" : `est. ${formatCredits(costs.finish)}`}</strong>, and you see it again before you make it.
+            </p>
+          )}
           {error && <p className="error small">{error}</p>}
           <p className="hint">
             {output === "ad"
               ? "Opens Full ad with your photo added. You see the plan and an estimated price before anything is made."
-              : `${fourLooks ? `This price is for the 4 small looks. Making your favourite big is est. ${formatCost(costs.finish)} more, and you see that price again before you press Make it. ` : ""}We keep your ${noun} as close to your photo as we can${subject === "product" ? " and check it before you see it" : ""}. Very small print can come out soft.`}{" "}
-            {output !== "ad" && (mode === "demo" ? `Free in demo mode (live estimate ${formatCost(cost)}).` : COST_NOTE)}
+              : `We keep your ${noun} as close to your photo as we can${subject === "product" ? " and check it before you see it" : ""}. Very small print can come out soft.`}{" "}
+            {output !== "ad" && (mode === "demo" ? `Free in demo mode (live estimate ${formatCredits(cost)}).` : COST_NOTE)}
           </p>
           {!hasSubject && <p className="muted small">Add your {subject === "product" ? "product photo" : "photo"} in step 1 to start.</p>}
         </section>

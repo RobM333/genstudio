@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { AppMode } from "@/lib/config";
 import { COST_NOTE, type AspectRatio } from "@/lib/models";
+import { formatCreditRange } from "@/lib/pricing";
 import { AD_VOICES, DEFAULT_VOICE } from "@/lib/adplan";
 import { brandLine } from "@/lib/brand";
 import { characterRefs } from "@/lib/characters";
@@ -12,7 +13,6 @@ import {
   beatSeconds,
   buildMinutes,
   formatLength,
-  formatRange,
   LOOKS,
   lookRange,
   MAX_CLIP_BYTES,
@@ -79,6 +79,8 @@ const SOURCE_HINT: Record<ShotSource, string> = {
   still: "An AI picture with a slow zoom or pan",
   mine: "One of your own clips",
 };
+/** About a minute of talking, to show what each look costs before a script is pasted. */
+const SAMPLE_MINUTE = Array.from({ length: 12 }, () => "Every morning starts the same way, and the light comes slowly in.");
 const SHOWN = 40; // lines shown before "Show all"
 
 /** Sends a big file straight to storage (our server only hands out the upload address). */
@@ -282,7 +284,12 @@ export default function ScriptToVideo({
   // ---------- build ----------
   const cost = d.plan ? scriptCost(d.plan, extras) : 0;
   const range = (usd: number): [number, number] => [Math.max(0.01, Math.floor(usd * 0.9 * 100) / 100), Math.ceil(usd * 1.15 * 100) / 100];
-  const price = (r: [number, number]) => (mode === "demo" ? "Free" : `est. ${formatRange(r)}`);
+  const price = (r: [number, number]) => (mode === "demo" ? "Free" : `est. ${formatCreditRange(r)}`);
+
+  const linePrice = (b: ScriptBeat) => {
+    const usd = shotCost(b.source === "stock" && !b.stock ? "still" : b.source, beatSeconds(b.text));
+    return mode === "demo" ? "Free" : usd === 0 ? "free" : `est. ${formatCreditRange(range(usd))}`;
+  };
 
   function go() {
     setError(null);
@@ -365,16 +372,17 @@ export default function ScriptToVideo({
         </div>
         <div className="script-looks" role="radiogroup" aria-label="Look">
           {LOOKS.map((l) => {
-            const r: [number, number] = d.plan ? range(scriptCost(applyLook(d.plan, l.id, stockOn), extras)) : lookRange(lines, l.id, extras, stockOn);
+            const r: [number, number] = d.plan ? range(scriptCost(applyLook(d.plan, l.id, stockOn), extras)) : lookRange(lines.length ? lines : SAMPLE_MINUTE, l.id, extras, stockOn);
             return (
               <button key={l.id} role="radio" aria-checked={d.look === l.id} className={d.look === l.id ? "script-look on" : "script-look"} onClick={() => pickLook(l.id)}>
                 <strong>{l.label}</strong>
-                <span className="script-look-price">{lines.length ? (mode === "demo" ? `Free in demo · live est. ${formatRange(r)}` : `est. ${formatRange(r)}`) : "Paste your script to see the price"}</span>
+                <span className="script-look-price">{lines.length ? (mode === "demo" ? `Free in demo · live est. ${formatCreditRange(r)}` : `est. ${formatCreditRange(r)}`) : `1-minute video: est. ${formatCreditRange(r)}`}</span>
                 <span className="muted small">{l.hint}</span>
               </button>
             );
           })}
         </div>
+        {!lines.length && <p className="muted small g-hint">These are example prices. Paste your script and they change to match it.</p>}
         {!stockOn && (
           <p className="muted small g-hint">
             {stockKeys.on ? "Stock video is only for wide 16:9 videos for now" : "Stock video isn't switched on yet"}, so lines that would use stock get an AI still with a slow move instead.
@@ -401,7 +409,7 @@ export default function ScriptToVideo({
           <div className="generate-bar">
             <button className="generate" onClick={plan} disabled={!!busy || mode === "locked" || !lines.length}>
               <span className="generate-label"><InlineIcon name="script" /> Plan my shots</span>
-              <span className="generate-cost">{mode === "demo" ? "Free" : "under 1 cent"}</span>
+              <span className="generate-cost">{mode === "demo" ? "Free" : "under 1 credit"}</span>
             </button>
             <p className="muted small g-hint">Nothing is made yet. Next you see every line with its shot and the price. Your own clips, voice, captions and music are further down, and you can change them any time before you make the video.</p>
           </div>
@@ -419,19 +427,25 @@ export default function ScriptToVideo({
                 .join(" · ")}
             </span>
           </div>
-          <p className="muted small">Change what we see, or swap any shot between AI video, stock, an AI still and your own clip. The words on the left are yours and are never changed.</p>
+          <p className="muted small">Press Edit on any line to change what we see, or to swap between AI video, stock, an AI still and your own clip. Your words are never changed.</p>
           <label className="sub-label" htmlFor="script-look">
             Kept the same in every AI shot
           </label>
           <input id="script-look" className="text-input" maxLength={400} value={d.plan.look} onChange={(e) => set({ plan: { ...d.plan!, look: e.target.value } })} />
           <div className="script-rows">
             {shown.map((b, i) => (
-              <div key={i} className="script-row">
-                <div className="script-line">
+              <details key={i} className="script-row">
+                <summary>
                   <span className="script-num">{i + 1}</span>
-                  <p>{b.text}</p>
-                  <span className="muted small">{beatSeconds(b.text).toFixed(1)}s</span>
-                </div>
+                  <span className="script-sum">
+                    <span className="script-words">{b.text}</span>
+                    <span className="muted small script-plan">{b.source === "mine" ? (d.clips[b.clip ?? 0]?.name ?? "Pick a clip") : b.visual}</span>
+                    <span className="small script-meta">
+                      {SOURCE_LABEL[b.source]} · {beatSeconds(b.text).toFixed(1)}s · {linePrice(b)}
+                    </span>
+                  </span>
+                  <span className="fold-cta" aria-hidden />
+                </summary>
                 <div className="script-shot">
                   <div className="pills script-sources" role="radiogroup" aria-label={`Shot for line ${i + 1}`}>
                     {(["ai", "stock", "still", "mine"] as ShotSource[]).map((s) => (
@@ -447,7 +461,6 @@ export default function ScriptToVideo({
                         {SOURCE_LABEL[s]}
                       </button>
                     ))}
-                    <span className="muted small script-cost">{mode === "demo" ? "Free" : shotCost(b.source === "stock" && !b.stock ? "still" : b.source, beatSeconds(b.text)) === 0 ? "free" : `est. ${formatRange(range(shotCost(b.source === "stock" && !b.stock ? "still" : b.source, beatSeconds(b.text))))}`}</span>
                   </div>
                   {b.source === "mine" ? (
                     <div className="script-mine">
@@ -497,7 +510,7 @@ export default function ScriptToVideo({
                     />
                   )}
                 </div>
-              </div>
+              </details>
             ))}
           </div>
           {beats.length > SHOWN && (
@@ -601,7 +614,7 @@ export default function ScriptToVideo({
             </button>
           </div>
           <p className="muted small g-hint">
-            {mode === "demo" ? `Free in demo mode (live estimate ${formatRange(range(cost))}). ` : ""}
+            {mode === "demo" ? `Free in demo mode (live estimate ${formatCreditRange(range(cost))}). ` : ""}
             About {formatLength(seconds)} long. Takes about {buildMinutes(beats)} minutes; you can close the page and come back. Failed shots never use your credits. {COST_NOTE}
           </p>
         </>

@@ -94,6 +94,32 @@ export function creditsFor(usd: number): number {
   return Math.ceil(raw / 10) * 10;
 }
 
+/** What an estimated range of costs takes from a balance, in credits: never one exact figure. */
+function creditSpan(lowUsd: number, highUsd: number): string {
+  const rate = COST_MARGIN / CREDIT_COST_USD;
+  if (highUsd * rate < 1) return "under 1 credit";
+  const raw = lowUsd * rate;
+  const step = raw <= 10 ? 1 : raw <= 50 ? 5 : 10; // the same tidy steps as creditsFor, rounded down
+  const low = Math.max(1, Math.floor(raw / step) * step);
+  const high = Math.max(low + 1, creditsFor(highUsd));
+  const n = (v: number) => v.toLocaleString("en-US");
+  return `${n(low)}–${n(high)} credits`;
+}
+
+/**
+ * A job's price as people see it: an estimated range in credits, the same unit
+ * as their balance (Rob, 2026-12-27). Never dollars: our dollar figures are what
+ * a job costs us, not what the person pays. The top is the figure on the price list.
+ */
+export function formatCredits(usd: number): string {
+  return creditSpan(usd * 0.9, usd);
+}
+
+/** The same, for jobs that already come with a low and a high cost. */
+export function formatCreditRange([low, high]: [number, number]): string {
+  return creditSpan(low, high);
+}
+
 /** Example jobs and their credits, worked out from today's model prices. */
 export function creditExamples(): { what: string; usd: number; credits: number }[] {
   const m = (id: string) => getModel(id)!;

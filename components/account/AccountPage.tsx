@@ -201,7 +201,7 @@ export default function AccountPage() {
         {me.voice ? (
           <>
             <p>
-              You set up a copy of your voice for You, talking on {new Date(me.voice.at).toLocaleDateString()}. Only you can use it, and only in your own videos.
+              You set up a copy of your voice for My Avatar on {new Date(me.voice.at).toLocaleDateString()}. Only you can use it, and only in your own videos.
             </p>
             {!confirmVoice ? (
               <button className="btn btn-danger" onClick={() => setConfirmVoice(true)}>
@@ -209,7 +209,7 @@ export default function AccountPage() {
               </button>
             ) : (
               <div className="account-confirm">
-                <p>Delete it for good? Videos you already made stay in your gallery. To use You, talking again you would record your voice again (about 130 to 150 credits).</p>
+                <p>Delete it for good? Videos you already made stay in your gallery. To use My Avatar again you would record your voice again (about 130 to 150 credits).</p>
                 <button className="btn btn-danger" onClick={deleteVoice}>
                   Yes, delete my voice copy
                 </button>{" "}

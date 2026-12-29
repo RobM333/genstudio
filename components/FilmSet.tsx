@@ -3,7 +3,8 @@
 import { useState } from "react";
 import type { AppMode } from "@/lib/config";
 import { FILM_NAME } from "@/lib/appBrand";
-import { COST_NOTE, formatCost, type AspectRatio } from "@/lib/models";
+import { COST_NOTE, type AspectRatio } from "@/lib/models";
+import { formatCredits } from "@/lib/pricing";
 import {
   ANGLES,
   choiceById,
@@ -54,6 +55,13 @@ function saveDraft(d: Draft) {
   }
 }
 
+/** A simple film to start from: one place, two plain sentences, every camera choice left on Auto. */
+const EXAMPLE = {
+  setting: "a small bakery at sunrise, warm light through the window",
+  shots: ["A baker takes a tray of fresh bread out of the oven, steam rising", "Hands tie string around a loaf wrapped in paper"],
+  frame: "A baker holding a tray of fresh bread, steam rising",
+};
+
 const STARTER: Draft = {
   still: false,
   scene: { setting: "", light: "auto", look: "auto" },
@@ -92,7 +100,8 @@ export default function FilmSet({
 }) {
   const [d, setD] = useState<Draft>(() => initial ?? loadDraft() ?? STARTER);
   const [error, setError] = useState<string | null>(null);
-  const [openShot, setOpenShot] = useState(0);
+  const [openShot, setOpenShot] = useState(-1); // which shot shows its camera choices; none until asked
+  const [showStyle, setShowStyle] = useState(false);
   const set = (patch: Partial<Draft>) =>
     setD((prev) => {
       const next = { ...prev, ...patch };
@@ -106,7 +115,12 @@ export default function FilmSet({
   const shape = shapes.includes(d.aspectRatio) ? d.aspectRatio : shapes[0];
   const secs = shotSecondsFor(d.videoModelId, d.seconds);
   const cost = filmCost({ still: d.still, shots: shots.length, videoModelId: d.videoModelId, seconds: d.seconds, sound: d.sound, cast: cast.length, newLooks: cast.filter((c) => !c.sheetUrl).length });
-  const price = mode === "demo" ? "Free" : `est. ${formatCost(cost)}`;
+  const price = mode === "demo" ? "Free" : `est. ${formatCredits(cost)}`;
+
+  const styleNow = [choiceById(LIGHTS, d.scene.light), choiceById(LOOKS, d.scene.look)].filter((c) => c.id !== "auto").map((c) => c.label).join(" · ");
+  const blank = !d.scene.setting.trim() && shots.every((s) => !s.action.trim());
+  const useExample = () =>
+    set({ scene: { ...d.scene, setting: EXAMPLE.setting }, shots: d.still ? d.shots.map((s, i) => (i === 0 ? { ...s, action: EXAMPLE.frame } : s)) : d.shots.map((s, i) => ({ ...s, action: EXAMPLE.shots[i] ?? s.action })) });
 
   const setShot = (i: number, patch: Partial<FilmShot>) => set({ shots: d.shots.map((s, j) => (j === i ? { ...s, ...patch } : s)) });
   const pick = (c: Character) => {
@@ -203,6 +217,11 @@ export default function FilmSet({
           <h2>The scene</h2>
           <span className="step-opt">the same in every shot</span>
         </div>
+        {blank && (
+          <button className="link-btn film-example" onClick={useExample}>
+            <InlineIcon name="bulb" /> New to this? Fill in a simple example
+          </button>
+        )}
         <label className="sub-label" htmlFor="film-setting">
           Where and when
         </label>
@@ -214,8 +233,19 @@ export default function FilmSet({
           value={d.scene.setting}
           onChange={(e) => set({ scene: { ...d.scene, setting: e.target.value } })}
         />
-        <Picker label="Light" list={LIGHTS} value={d.scene.light} onPick={(light) => set({ scene: { ...d.scene, light } })} group="light" />
-        <Picker label="Look" list={LOOKS} value={d.scene.look} onPick={(look) => set({ scene: { ...d.scene, look } })} group="look" />
+        <button className="film-more" onClick={() => setShowStyle(!showStyle)} aria-expanded={showStyle}>
+          <span>
+            <strong>Light and look</strong>
+            <span className="muted small">{styleNow || "On Auto. We pick what suits the scene."}</span>
+          </span>
+          <span className="film-more-cta">{showStyle ? "Hide" : "Change"}</span>
+        </button>
+        {showStyle && (
+          <>
+            <Picker label="Light" list={LIGHTS} value={d.scene.light} onPick={(light) => set({ scene: { ...d.scene, light } })} group="light" />
+            <Picker label="Look" list={LOOKS} value={d.scene.look} onPick={(look) => set({ scene: { ...d.scene, look } })} group="look" />
+          </>
+        )}
       </section>
 
       <section className="g-step">
@@ -226,7 +256,7 @@ export default function FilmSet({
         </div>
         <div className="film-shots">
           {shots.map((s, i) => {
-            const open = openShot === i || shots.length === 1;
+            const open = openShot === i;
             const summary = [
               choiceById(SHOT_SIZES, s.size),
               choiceById(ANGLES, s.angle),
@@ -252,21 +282,18 @@ export default function FilmSet({
                           : "e.g. she sits down and takes the first sip, smiling"
                     }
                     value={s.action}
-                    onFocus={() => setOpenShot(i)}
                     onChange={(e) => setShot(i, { action: e.target.value })}
                   />
-                  {!open && (
-                    <button className="link-btn film-shot-edit" onClick={() => setOpenShot(i)}>
-                      {summary || "All on Auto"} · Change
-                    </button>
-                  )}
+                  <button className="link-btn film-shot-edit" onClick={() => setOpenShot(open ? -1 : i)} aria-expanded={open}>
+                    {open ? "Hide camera choices" : `Camera: ${summary || "Auto"} · Change`}
+                  </button>
                   {!d.still && shots.length > 1 && (
                     <button
                       className="link-btn"
                       aria-label={`Remove shot ${i + 1}`}
                       onClick={() => {
                         set({ shots: d.shots.filter((_, j) => j !== i) });
-                        setOpenShot(Math.max(0, i - 1));
+                        setOpenShot(-1);
                       }}
                     >
                       ✕
@@ -290,7 +317,6 @@ export default function FilmSet({
             className="pill film-add"
             onClick={() => {
               set({ shots: [...d.shots, emptyShot()] });
-              setOpenShot(d.shots.length);
             }}
           >
             ＋ Add a shot
@@ -351,7 +377,7 @@ export default function FilmSet({
       </div>
       {error && <p className="notice warn">{error}</p>}
       <p className="muted small g-hint">
-        {mode === "demo" ? `Free in demo mode (live estimate ${formatCost(cost)}). ` : ""}
+        {mode === "demo" ? `Free in demo mode (live estimate ${formatCredits(cost)}). ` : ""}
         {d.still ? "Takes about half a minute." : `Takes about ${Math.round(3 + shots.length * 0.6)} to ${Math.round(5 + shots.length)} minutes; all shots are filmed at the same time.`} {COST_NOTE}
       </p>
       <details className="film-how">
