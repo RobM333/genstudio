@@ -1,9 +1,10 @@
 "use client";
 
-// "You, talking": set up your voice and photo once, then type what to say and
-// get a video of yourself saying it in your own voice.
-// The voice copy and the photo are kept in this browser, and in the person's
-// account when they are signed in (accounts on).
+// My Avatar (was "You, talking"): set up your voice and photo once, add a few
+// looks of yourself, then type a script and get a video of you saying it in
+// your own voice, across a few scenes.
+// The voice copy, the photo and the looks are kept in this browser, and in the
+// person's account when they are signed in (accounts on).
 
 import { useEffect, useRef, useState } from "react";
 import type { AppMode } from "@/lib/config";
@@ -19,7 +20,6 @@ import {
   READING_SCRIPT,
   SAMPLE_LINE,
   setupCost,
-  talkCost,
   talkSeconds,
   TALK_SPEECH_MODEL_ID,
 } from "@/lib/talk";
@@ -27,10 +27,31 @@ import { finishReference, shrink } from "./ReferencesBox";
 import { post, waitForResult } from "./storyRunner";
 import { useAccount } from "./account/Account";
 import { InlineIcon } from "./GlassIcon";
+import PhotoPicker from "./PhotoPicker";
+import ClipSetup, { type TalkClip } from "./ClipSetup";
+import {
+  AI_LABEL_NOTE,
+  AVATAR_ENGINES,
+  avatarCost,
+  checkAvatarScript,
+  engineFor,
+  ENGINE_TEST_ORDER,
+  CLIP_TEST_ORDER,
+  LOOK_PLACES,
+  LOOK_USD,
+  lookLabel,
+  MAX_LOOKS,
+  cleanSayAs,
+  MAX_SAY_AS,
+  splitScenes,
+  type AvatarQuality,
+  type SayAs,
+} from "@/lib/avatar";
 
 export type TalkVoice = { id: string; token: string; sampleUrl?: string; at: number };
 export type TalkPhoto = { url: string; token: string; shape?: "1:1" | "16:9" | "9:16" }; // the video keeps the photo's shape
-export type TalkSetup = { voice?: TalkVoice; photo?: TalkPhoto };
+export type TalkLook = TalkPhoto & { label: string; at: number };
+export type TalkSetup = { voice?: TalkVoice; photo?: TalkPhoto; looks?: TalkLook[]; quality?: AvatarQuality; sayAs?: SayAs[]; clip?: TalkClip };
 
 const STORE = "genstudio.talk.v1";
 
@@ -42,6 +63,10 @@ export function loadTalk(): TalkSetup {
       return {
         voice: t.voice && t.voice.id && t.voice.token ? t.voice : undefined,
         photo: t.photo && t.photo.url && t.photo.token ? t.photo : undefined,
+        looks: Array.isArray(t.looks) ? t.looks.filter((l) => l && l.url && l.token).slice(0, MAX_LOOKS) : undefined,
+        quality: t.quality === "best" ? "best" : "standard",
+        sayAs: cleanSayAs(t.sayAs),
+        clip: t.clip && t.clip.url && t.clip.token ? t.clip : undefined,
       };
   } catch {
     // nothing saved, or storage blocked
@@ -148,13 +173,20 @@ export function VoiceSetup({ mode, onDone, onCancel }: { mode: AppMode; onDone: 
     timer.current = null;
     setRecording(false);
     if (rec.current?.state === "recording") rec.current.stop();
+    // Stopped after the first line only: say so straight away, before anything is sent.
+    setSeconds((s) => {
+      if (s < MIN_RECORD_SECONDS)
+        setError(`That was only ${s} seconds. Please record again and read everything in the box in one go, from the consent line at the start right to the end.`);
+      return s;
+    });
   }
 
   async function send() {
     if (!clip || !code) return;
     setError(null);
     if (!consent) return setError("Please tick the box first.");
-    if (seconds < MIN_RECORD_SECONDS) return setError(`Please record at least ${MIN_RECORD_SECONDS} seconds, so the copy sounds like you.`);
+    if (seconds < MIN_RECORD_SECONDS)
+      return setError(`That was only ${seconds} seconds. Please record again and read everything in the box in one go, from the consent line at the start right to the end.`);
     try {
       setBusy("Getting the recording ready...");
       const wav = await toWav(clip);
@@ -210,12 +242,13 @@ export function VoiceSetup({ mode, onDone, onCancel }: { mode: AppMode; onDone: 
 
   return (
     <div className="talk-setup">
-      <p className="muted small">
-        Read this out loud in a quiet room, in your normal voice. It takes about a minute. Start with the first sentence exactly as written: it shows this is
-        your own voice and that you agree to the copy.
+      <p className="talk-intro">
+        Press <strong>Start recording</strong> and read everything in the box below out loud, in one go, in your normal voice. It starts with a consent line
+        that has your code in it. Keep reading straight on to the end, then press <strong>Stop</strong>. It takes about a minute. A quiet room helps.
       </p>
-      <blockquote className="talk-consent">{code ? consentSentence(code.code) : "Getting your code..."}</blockquote>
-      <blockquote className="talk-script">{READING_SCRIPT}</blockquote>
+      <blockquote className="talk-script talk-read">
+        {code ? `${consentSentence(code.code)} ${READING_SCRIPT}` : "Getting your code..."}
+      </blockquote>
       <div className="talk-rec">
         {recording ? (
           <button className="btn btn-light" onClick={stop}>
@@ -226,14 +259,18 @@ export function VoiceSetup({ mode, onDone, onCancel }: { mode: AppMode; onDone: 
             <InlineIcon name="talk" /> {clip ? "Record again" : "Start recording"}
           </button>
         )}
-        {recording && <span className={seconds >= MIN_RECORD_SECONDS ? "small" : "muted small"}>{seconds < MIN_RECORD_SECONDS ? `Keep going, at least ${MIN_RECORD_SECONDS}s` : "Great, stop when you finish reading"}</span>}
+        {recording && (
+          <span className={seconds >= MIN_RECORD_SECONDS ? "small" : "muted small"}>
+            {seconds < 8 ? "Reading the consent line, with your code..." : seconds < MIN_RECORD_SECONDS ? "Keep going, read right to the end of the box" : "Great, press Stop when you reach the end"}
+          </span>
+        )}
         {onCancel && !recording && (
           <button className="link-btn" onClick={onCancel}>
             Cancel
           </button>
         )}
       </div>
-      {clip && !recording && (
+      {clip && !recording && seconds >= MIN_RECORD_SECONDS && (
         <>
           <audio src={clipUrl} controls className="talk-audio" />
           <label className="refs-consent">
@@ -251,16 +288,14 @@ export function VoiceSetup({ mode, onDone, onCancel }: { mode: AppMode; onDone: 
   );
 }
 
-/** The user's own photo, checked like every person picture, plus a "this is me" tick. */
+/** The user's own photo, checked like every person picture, plus a "this is me" tick. Drop, pick or take it with the camera. */
 export function PhotoSetup({ mode, onDone }: { mode: AppMode; onDone: (p: TalkPhoto) => void }) {
   const [consent, setConsent] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const input = useRef<HTMLInputElement>(null);
 
   async function upload(file: File) {
     setError(null);
-    if (!/^image\/(png|jpeg|webp)$/.test(file.type)) return setError("Please use a PNG, JPG or WebP photo.");
     try {
       setBusy("Uploading...");
       const form = new FormData();
@@ -278,7 +313,6 @@ export function PhotoSetup({ mode, onDone }: { mode: AppMode; onDone: (p: TalkPh
       setError((e as Error).message || "Upload failed.");
     } finally {
       setBusy(null);
-      if (input.current) input.current.value = "";
     }
   }
 
@@ -289,25 +323,87 @@ export function PhotoSetup({ mode, onDone }: { mode: AppMode; onDone: (p: TalkPh
         <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
         <span>This is a photo of me, the same person whose voice I recorded. I&apos;m an adult.</span>
       </label>
-      <input
-        ref={input}
-        type="file"
-        accept="image/png,image/jpeg,image/webp"
-        hidden
-        onChange={(e) => {
-          const f = e.target.files?.[0];
-          if (f) upload(f);
-        }}
+      <PhotoPicker
+        onFile={upload}
+        check={() => (consent ? null : "Please tick the box first.")}
+        disabled={mode === "locked"}
+        busy={busy}
       />
-      <button className="btn" disabled={!!busy || mode === "locked"} onClick={() => (consent ? input.current?.click() : setError("Please tick the box first."))}>
-        {busy ?? "＋ Add my photo"}
-      </button>
       {error && <p className="notice warn small-notice">{error}</p>}
     </div>
   );
 }
 
-/** The Create form for a talking video: your voice and face, what to say, then make it. */
+/** Makes a new look of you: the same face in another place or outfit, from your own checked photo. */
+function LookMaker({ mode, photo, onDone, onCancel }: { mode: AppMode; photo: TalkPhoto; onDone: (l: TalkLook) => void; onCancel: () => void }) {
+  const [place, setPlace] = useState(LOOK_PLACES[0].id);
+  const [ownPlace, setOwnPlace] = useState("");
+  const [outfit, setOutfit] = useState("");
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  async function make() {
+    setError(null);
+    try {
+      setBusy("Making your new look...");
+      const shape = photo.shape ?? "9:16";
+      let d = await post("/api/talk", { action: "look", photoUrl: photo.url, photoToken: photo.token, place, ownPlace, outfit, shape });
+      if (d.status !== "COMPLETED") {
+        const q = new URLSearchParams({ step: "look", requestId: String(d.requestId ?? ""), lookToken: String((d as { lookToken?: string }).lookToken ?? "") });
+        for (let i = 0; ; i++) {
+          if (i > 60) throw new Error("The new look took too long. Please try again.");
+          await sleep(3000);
+          const r = await fetch(`/api/talk?${q}`);
+          d = await r.json().catch(() => ({}));
+          if (!r.ok || d.status === "FAILED") throw new Error(d.error ?? "The new look didn't work.");
+          if (d.status === "COMPLETED") break;
+        }
+      }
+      const out = d as { url?: string; token?: string };
+      if (!out.url || !out.token) throw new Error("The new look didn't work.");
+      onDone({ url: out.url, token: out.token, shape, label: lookLabel(place, ownPlace, outfit), at: Date.now() });
+    } catch (e) {
+      setError((e as Error).message || "Something went wrong.");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  return (
+    <div className="talk-setup avatar-look-maker">
+      <p className="muted small">Same you, somewhere new. Pick a place, and an outfit if you like.</p>
+      <div className="chip-row">
+        {LOOK_PLACES.map((p) => (
+          <button key={p.id} className={place === p.id && !ownPlace.trim() ? "chip active" : "chip"} onClick={() => { setPlace(p.id); setOwnPlace(""); }}>
+            {p.label}
+          </button>
+        ))}
+      </div>
+      <input className="text-input" maxLength={200} placeholder="Or describe your own place, e.g. my candle workshop" value={ownPlace} onChange={(e) => setOwnPlace(e.target.value)} />
+      <input className="text-input" maxLength={150} placeholder="Outfit (optional), e.g. a navy blazer" value={outfit} onChange={(e) => setOutfit(e.target.value)} />
+      <div className="talk-rec">
+        <button className="btn btn-light" onClick={make} disabled={!!busy || mode === "locked"}>
+          {busy ?? `Make this look · ${mode === "demo" ? "free in demo" : `est. ${formatCredits(LOOK_USD)}`}`}
+        </button>
+        {!busy && (
+          <button className="link-btn" onClick={onCancel}>
+            Cancel
+          </button>
+        )}
+      </div>
+      {mode !== "demo" && !busy && <p className="muted small">About {creditsFor(LOOK_USD)} credits. If it fails, it uses none.</p>}
+      {error && <p className="notice warn small-notice">{error}</p>}
+    </div>
+  );
+}
+
+/** Your photo and looks, as one list: your own photo is always the first look. */
+export function avatarLooks(setup: TalkSetup): TalkLook[] {
+  if (!setup.photo) return [];
+  return [{ ...setup.photo, label: "My photo", at: 0 }, ...(setup.looks ?? [])];
+}
+
+/** The Create form for My Avatar: your voice, face and looks, the script in scenes, quality, then make it. */
 export function TalkForm({
   mode,
   setup,
@@ -317,6 +413,7 @@ export function TalkForm({
   language,
   onLanguage,
   onGenerate,
+  onEngineTest,
   error,
 }: {
   mode: AppMode;
@@ -326,22 +423,52 @@ export function TalkForm({
   onText: (t: string) => void;
   language: string;
   onLanguage: (l: string) => void;
-  onGenerate: () => void;
+  /** Starts the video; sceneLooks holds the look picture for each scene, in order. */
+  onGenerate: (sceneLooks: string[]) => void;
+  /** Owner only: the same words and photo through all five engines, side by side (or the clip through the lip-sync ones). */
+  onEngineTest?: (clip?: boolean) => void;
   error?: string | null;
 }) {
+  const owner = Boolean(useAccount()?.me.admin);
+  // The voice copy, photo check and looks finish after a wait, so they read the
+  // setup as it is then (not as it was when they started) and never undo each other.
+  const latest = useRef(setup);
+  latest.current = setup;
   const [redoVoice, setRedoVoice] = useState(false);
+  const [filming, setFilming] = useState(false);
   const [redoPhoto, setRedoPhoto] = useState(false);
+  const [makingLook, setMakingLook] = useState(false);
+  const [picked, setPicked] = useState<string[]>([]); // the look chosen for each scene, by picture
   const ready = Boolean(setup.voice && setup.photo);
+  const looks = avatarLooks(setup);
+  const quality: AvatarQuality = setup.quality ?? "standard";
   const secs = talkSeconds(text, language);
   const tooLong = secs > MAX_TALK_SECONDS;
-  const cost = talkCost(Math.max(secs, 5), text.length);
+  const scenes = splitScenes(text, language);
+  // A scene without a choice uses the looks in turn, so a longer script changes scene by itself.
+  const sceneLooks = scenes.map((_, i) => {
+    const want = picked[i];
+    return want && looks.some((l) => l.url === want) ? want : (looks[i % Math.max(1, looks.length)]?.url ?? "");
+  });
+  const script = text.trim() ? checkAvatarScript(text) : ({ ok: true } as const);
+  const waitReason = !setup.voice
+    ? "First copy your voice in step 2, Your avatar."
+    : !setup.photo
+      ? "Next add your photo in step 2, Your avatar."
+      : !text.trim()
+        ? "Type what you want to say in step 3, then press the button."
+        : tooLong
+          ? `Your script is too long. Keep it under ${MAX_TALK_SECONDS} seconds of talking.`
+          : null;
+  const cost = avatarCost(scenes.length ? scenes : ["a few words"], quality, language);
+  const pick = (i: number, url: string) => setPicked((p) => { const next = [...p]; next[i] = url; return next; });
 
   return (
     <>
       <section className="g-step">
         <div className="g-head">
           <span className="g-num">2</span>
-          <h2>Your voice and face</h2>
+          <h2>Your avatar</h2>
           <span className="step-opt">set up once</span>
         </div>
         <TalkPrivacy />
@@ -354,7 +481,7 @@ export function TalkForm({
               <button className="link-btn" onClick={() => setRedoVoice(true)}>
                 Record again
               </button>
-              <DeleteVoice onDeleted={() => onSetup({ ...setup, voice: undefined })} />
+              <DeleteVoice onDeleted={() => onSetup({ ...latest.current, voice: undefined })} />
             </div>
           ) : (
             <VoiceSetup
@@ -362,34 +489,94 @@ export function TalkForm({
               onCancel={setup.voice ? () => setRedoVoice(false) : undefined}
               onDone={(voice) => {
                 setRedoVoice(false);
-                onSetup({ ...setup, voice });
+                onSetup({ ...latest.current, voice });
               }}
             />
           )}
         </div>
         <div className="talk-part">
-          <strong><InlineIcon name="person" /> Your photo</strong>
+          <strong><InlineIcon name="person" /> Your photo and looks</strong>
           {setup.photo && !redoPhoto ? (
-            <div className="talk-ready">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={setup.photo.url} alt="Your photo" className="talk-photo" />
-              <span>✓ Ready</span>
-              <button className="link-btn" onClick={() => setRedoPhoto(true)}>
-                Change photo
-              </button>
-            </div>
+            <>
+              <div className="avatar-looks">
+                {looks.map((l, i) => (
+                  <figure key={l.url} className="avatar-look">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={l.url} alt={l.label} className="talk-photo" />
+                    <figcaption className="small">{l.label}</figcaption>
+                    {i === 0 ? (
+                      <button className="link-btn small" onClick={() => setRedoPhoto(true)}>
+                        Change photo
+                      </button>
+                    ) : (
+                      <button className="link-btn small" onClick={() => onSetup({ ...setup, looks: (setup.looks ?? []).filter((x) => x.url !== l.url) })}>
+                        Remove
+                      </button>
+                    )}
+                  </figure>
+                ))}
+              </div>
+              {makingLook ? (
+                <LookMaker
+                  mode={mode}
+                  photo={setup.photo}
+                  onCancel={() => setMakingLook(false)}
+                  onDone={(look) => {
+                    setMakingLook(false);
+                    onSetup({ ...latest.current, looks: [...(latest.current.looks ?? []), look].slice(-MAX_LOOKS) });
+                  }}
+                />
+              ) : (
+                (setup.looks?.length ?? 0) < MAX_LOOKS && (
+                  <button className="btn btn-light" onClick={() => setMakingLook(true)} disabled={mode === "locked"}>
+                    ＋ New look <span className="muted small">(another place or outfit, up to {MAX_LOOKS})</span>
+                  </button>
+                )
+              )}
+            </>
           ) : (
             <PhotoSetup
               mode={mode}
               onDone={(photo) => {
                 setRedoPhoto(false);
-                onSetup({ ...setup, photo });
+                // Looks were made from the old photo, so they go with it.
+                onSetup({ ...latest.current, photo, looks: [] });
               }}
             />
           )}
         </div>
+        {owner && (
+          <div className="talk-part">
+            <strong><InlineIcon name="talk" /> Your talking clip <span className="muted small">(for the truest mouth, owner test for now)</span></strong>
+            {setup.clip && !filming ? (
+              <div className="talk-ready">
+                <span>✓ Ready</span>
+                <video src={setup.clip.url} controls playsInline className="clip-thumb" />
+                <button className="link-btn" onClick={() => setFilming(true)}>
+                  Film again
+                </button>
+              </div>
+            ) : filming || !setup.clip ? (
+              filming ? (
+                <ClipSetup
+                  mode={mode}
+                  onCancel={() => setFilming(false)}
+                  onDone={(clip) => {
+                    setFilming(false);
+                    onSetup({ ...latest.current, clip });
+                  }}
+                />
+              ) : (
+                <button className="btn btn-light" onClick={() => setFilming(true)} disabled={mode === "locked"}>
+                  Film my talking clip <span className="muted small">(20 to 30 seconds of you talking)</span>
+                </button>
+              )
+            ) : null}
+          </div>
+        )}
         <p className="muted small g-hint">
-          Only your own voice and face. Your voice copy and photo are kept in this browser, so on another device you set them up again.
+          Only your own voice and face. Your avatar is kept with your account and only you can use it.{" "}
+          {(setup.voice || setup.photo) && <DeleteAvatar onDeleted={() => onSetup({ quality })} />}
         </p>
       </section>
 
@@ -418,11 +605,35 @@ export function TalkForm({
           </select>
           {text.trim() && (
             <span className={tooLong ? "notice warn small-notice" : "muted small"}>
-              {tooLong ? `That's about ${secs} seconds. Please keep it under ${MAX_TALK_SECONDS}.` : `About ${secs} seconds of talking.`}
+              {tooLong
+                ? `That's about ${secs} seconds. Please keep it under ${MAX_TALK_SECONDS}.`
+                : `About ${secs} seconds of talking${scenes.length > 1 ? `, in ${scenes.length} scenes` : ""}.`}
             </span>
           )}
         </div>
-        <p className="muted small g-hint">Write it in the language you pick. Your voice speaks it, even if you recorded in English.</p>
+        {!script.ok && <p className="notice warn small-notice">{script.reason}</p>}
+        {ready && scenes.length > 1 && !tooLong && (
+          <ol className="avatar-scenes">
+            {scenes.map((sc, i) => (
+              <li key={i} className="avatar-scene">
+                <p className="small">{sc}</p>
+                <div className="avatar-scene-looks">
+                  {looks.map((l) => (
+                    <button key={l.url} className={sceneLooks[i] === l.url ? "avatar-pick active" : "avatar-pick"} onClick={() => pick(i, l.url)} title={l.label}>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={l.url} alt={l.label} />
+                    </button>
+                  ))}
+                </div>
+              </li>
+            ))}
+          </ol>
+        )}
+        <SayAsBox list={setup.sayAs ?? []} onChange={(sayAs) => onSetup({ ...latest.current, sayAs })} />
+        <p className="muted small g-hint">
+          Write it in the language you pick. Your voice speaks it, even if you recorded in English. Longer scripts are split into scenes at sentence ends; pick a look
+          for each.
+        </p>
       </section>
 
       <section className="g-step g-go">
@@ -430,14 +641,142 @@ export function TalkForm({
           <span className="g-num">4</span>
           <h2>Generate</h2>
         </div>
-        <button className="generate" onClick={onGenerate} disabled={mode === "locked" || !ready || !text.trim() || tooLong}>
-          <span>{ready ? "Make my talking video" : "Set up your voice and photo first"}</span>
+        <div className="chip-row avatar-quality">
+          {(Object.keys(AVATAR_ENGINES) as AvatarQuality[]).map((q) => (
+            <button key={q} className={quality === q ? "chip active" : "chip"} onClick={() => onSetup({ ...setup, quality: q })} title={AVATAR_ENGINES[q].plain}>
+              {AVATAR_ENGINES[q].label}
+            </button>
+          ))}
+          <span className="muted small">{AVATAR_ENGINES[quality].plain}</span>
+        </div>
+        <button
+          className="generate"
+          onClick={() => onGenerate(sceneLooks)}
+          disabled={mode === "locked" || !ready || !text.trim() || tooLong || !script.ok}
+        >
+          <span>{ready ? "Make my avatar video" : !setup.voice ? "Copy your voice first (step 2)" : "Add your photo first (step 2)"}</span>
           <span className="generate-cost">{mode === "demo" ? "Free" : `est. ${formatCredits(cost)}`}</span>
         </button>
+        {waitReason && <p className="muted small avatar-wait">{waitReason}</p>}
         {error && <p className="error">{error}</p>}
-        <p className="muted small">It can take several minutes. If it fails, it uses no credits.</p>
+        <p className="muted small">
+          After you press it, a card with the toaster shows up on this page. It reads your words in your voice first, then makes your photo say them, scene by scene.
+          It can take several minutes, so you can leave the page open and come back. If it fails, it uses no credits. {AI_LABEL_NOTE}
+        </p>
+        {owner && onEngineTest && (
+          <div className="avatar-engine-test">
+            <button className="btn btn-light" onClick={() => onEngineTest()} disabled={mode === "locked" || !ready || !text.trim() || tooLong || !script.ok || secs > 20}>
+              Owner test: make it with all 5 engines · est. {formatCredits(ENGINE_TEST_ORDER.reduce((sum, k) => sum + avatarCost([text || "a few words"], k, language), 0))}
+            </button>
+            {secs > 20 && <p className="muted small avatar-wait">This test needs a shorter script: up to 20 seconds of talking (yours is about {secs} seconds). Cut it to one or two sentences.</p>}
+            <p className="muted small">
+              Only you see this. It makes 5 separate videos, one per engine, so you can compare them side by side. Your words are read once in your voice, then your photo says them through {ENGINE_TEST_ORDER.map((k) => engineFor(k).label).join(", ")}.
+              Keep it to one short line (up to 20 seconds).
+            </p>
+            {setup.clip && (
+              <>
+                <button className="btn btn-light" onClick={() => onEngineTest(true)} disabled={mode === "locked" || !setup.voice || !text.trim() || tooLong || !script.ok || secs > 20}>
+                  Owner test: lip-sync over my clip with 3 engines · est. {formatCredits(CLIP_TEST_ORDER.reduce((sum, k) => sum + avatarCost([text || "a few words"], k, language), 0))}
+                </button>
+                <p className="muted small">
+                  Your words in your voice, put on your own talking clip by {CLIP_TEST_ORDER.map((k) => engineFor(k).label).join(", ")}. Only your mouth is changed.
+                </p>
+              </>
+            )}
+          </div>
+        )}
       </section>
     </>
+  );
+}
+
+/** Names said right: the user writes how a name sounds, used only while speaking. */
+function SayAsBox({ list, onChange }: { list: SayAs[]; onChange: (l: SayAs[]) => void }) {
+  const [rows, setRows] = useState<SayAs[]>(() => (list.length ? list : [{ word: "", say: "" }]));
+  const set = (next: SayAs[]) => {
+    setRows(next);
+    onChange(cleanSayAs(next));
+  };
+  return (
+    <details className="fold say-as" open={list.length > 0}>
+      <summary>
+        <span className="fold-text">
+          <strong>Say my name right</strong>
+          <span className="muted small">Your name or business name coming out wrong? Write how it sounds, once.</span>
+        </span>
+        <span className="fold-cta" aria-hidden />
+      </summary>
+      <div className="fold-body">
+        <p className="muted small">
+          Type the word as it&apos;s written, then write it the way it sounds, for example <strong>Magnano</strong> → <strong>Man-yah-no</strong>. Your video
+          says it that way every time. Your script stays as you typed it.
+        </p>
+        {rows.map((r, i) => (
+          <div key={i} className="say-as-row">
+            <input
+              className="text-input"
+              placeholder="Written (e.g. Magnano)"
+              maxLength={40}
+              value={r.word}
+              onChange={(e) => set(rows.map((x, j) => (j === i ? { ...x, word: e.target.value } : x)))}
+            />
+            <span aria-hidden>→</span>
+            <input
+              className="text-input"
+              placeholder="Sounds like (e.g. Man-yah-no)"
+              maxLength={60}
+              value={r.say}
+              onChange={(e) => set(rows.map((x, j) => (j === i ? { ...x, say: e.target.value } : x)))}
+            />
+            <button className="link-btn small" onClick={() => set(rows.length > 1 ? rows.filter((_, j) => j !== i) : [{ word: "", say: "" }])}>
+              Remove
+            </button>
+          </div>
+        ))}
+        {rows.length < MAX_SAY_AS && (
+          <button className="link-btn small" onClick={() => setRows([...rows, { word: "", say: "" }])}>
+            ＋ Another word
+          </button>
+        )}
+      </div>
+    </details>
+  );
+}
+
+/** Deletes the whole avatar: the voice copy (for good, from the account), the photo and every look. */
+function DeleteAvatar({ onDeleted }: { onDeleted: () => void }) {
+  const account = useAccount();
+  const [ask, setAsk] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  if (!ask)
+    return (
+      <button className="link-btn" onClick={() => setAsk(true)}>
+        Delete my avatar
+      </button>
+    );
+  return (
+    <span className="talk-delete">
+      Delete your voice copy, photo and looks for good?{" "}
+      <button
+        className="link-btn"
+        onClick={async () => {
+          if (account) {
+            const r = await fetch("/api/me/voice", { method: "DELETE" }).catch(() => null);
+            if (!r?.ok) return setError("Couldn't delete it. Please try again.");
+            account.refresh();
+          }
+          setAsk(false);
+          onDeleted();
+        }}
+      >
+        Yes, delete everything
+      </button>{" "}
+      ·{" "}
+      <button className="link-btn" onClick={() => setAsk(false)}>
+        Keep it
+      </button>
+      {error && <span className="form-error"> {error}</span>}
+    </span>
   );
 }
 

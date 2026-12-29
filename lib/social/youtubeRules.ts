@@ -24,6 +24,8 @@ export type YouTubePostRequest = {
   madeForKids: boolean;
   /** A tall video of up to 3 minutes is posted as a Short. */
   short?: boolean;
+  /** Tells YouTube the video is realistic AI-made ("altered or synthetic") content. On unless the person turns it off. */
+  aiMade?: boolean;
 };
 
 /** YouTube refuses titles with < or >, and titles over 100 characters. */
@@ -52,14 +54,14 @@ export function checkPostRequest(body: unknown): { ok: true; req: YouTubePostReq
   let description = cleanDescription(typeof b.description === "string" ? b.description : "");
   const short = b.short === true;
   if (short && !/#shorts\b/i.test(`${title} ${description}`)) description = `${description}${description ? "\n\n" : ""}#Shorts`.slice(0, YT_DESCRIPTION_MAX);
-  return { ok: true, req: { videoUrl: b.videoUrl, title, description, privacy: b.privacy, madeForKids: b.madeForKids, short } };
+  return { ok: true, req: { videoUrl: b.videoUrl, title, description, privacy: b.privacy, madeForKids: b.madeForKids, short, aiMade: b.aiMade !== false } };
 }
 
 /** The video details YouTube is sent (snippet and status parts). */
 export function videoResource(r: YouTubePostRequest) {
   return {
     snippet: { title: r.title, description: r.description, categoryId: "22" },
-    status: { privacyStatus: r.privacy, selfDeclaredMadeForKids: r.madeForKids, embeddable: true },
+    status: { privacyStatus: r.privacy, selfDeclaredMadeForKids: r.madeForKids, embeddable: true, containsSyntheticMedia: r.aiMade !== false },
   };
 }
 

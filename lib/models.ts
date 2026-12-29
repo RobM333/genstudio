@@ -624,6 +624,37 @@ export const TALK_VIDEO_MODEL: ModelInfo = {
   buildInput: () => ({}),
 };
 
+/** My Avatar's normal engine: the same talking video at standard quality, about half the price. Checked on fal.ai 2026-12-17. */
+export const TALK_VIDEO_STANDARD_MODEL: ModelInfo = {
+  id: "fal-ai/kling-video/ai-avatar/v2/standard",
+  typicalSeconds: 300,
+  name: "Talking video (standard)",
+  kind: "video",
+  tagline: "Makes the photo talk, with the lips matched to the voice.",
+  approxCost: "~$0.056 / second",
+  aspectRatios: ["1:1", "16:9", "9:16"],
+  buildInput: () => ({}),
+};
+
+/** Owner-only engine test (lib/avatar.ts TEST_ENGINES): known here so the status check can follow them. */
+export const TALK_TEST_MODELS: ModelInfo[] = [
+  ["heygen/avatar-6/image-to-video", "HeyGen Avatar 6", "~$0.10 / second"],
+  ["bytedance/omnihuman/v2", "OmniHuman 2", "~$0.105 / second"],
+  ["veed/fabric-2.0", "VEED Fabric 2", "~$0.10 / second"],
+  ["fal-ai/sync-lipsync/v3", "sync-3 lip-sync", "~$0.13 / second"],
+  ["veed/lipsync/v2", "VEED Lipsync 2", "~$0.07 / second"],
+  ["fal-ai/sync-lipsync/v2/pro", "Sync Lipsync 2 Pro", "~$0.08 / second"],
+].map(([id, name, approxCost]) => ({
+  id,
+  typicalSeconds: 300,
+  name,
+  kind: "video" as const,
+  tagline: "Engine test: makes the photo talk, lips matched to the voice.",
+  approxCost,
+  aspectRatios: ["1:1", "16:9", "9:16"],
+  buildInput: () => ({}),
+}));
+
 /**
  * One-step talking scenes: the model makes the voice and the moving mouth together from a quoted line in the
  * prompt, instead of voice first and lip matching after. Checked on fal 2026-11-25. Full ad uses Kling 3 for
@@ -694,7 +725,7 @@ export const BACKUP_ONLY_MODELS: ModelInfo[] = [
   },
 ];
 
-const HIDDEN = [...Object.values(NATIVE_TALK_MODELS), HD_IMAGE_MODEL, HD_VIDEO_MODEL, ADD_SOUND_MODEL, EDIT_IMAGE_MODEL, REFERENCE_IMAGE_MODEL, PRODUCT_IMAGE_MODEL, REFERENCE_IMAGE_PRO_MODEL, LAST_FRAME_MODEL, MERGE_VIDEOS_MODEL, VOICE_MODEL, MUSIC_MODEL, COMPOSE_MODEL, CARD_MOTION_MODEL, MERGE_AUDIO_MODEL, TRIM_MODEL, LOUDNORM_MODEL, TRANSCRIBE_MODEL, CAPTIONS_MODEL, RESIZE_VIDEO_MODEL, FILL_IMAGE_MODEL, TALK_SPEECH_MODEL, TALK_VIDEO_MODEL, ...ANIMATE_MODELS, ...BACKUP_ONLY_MODELS];
+const HIDDEN = [...Object.values(NATIVE_TALK_MODELS), HD_IMAGE_MODEL, HD_VIDEO_MODEL, ADD_SOUND_MODEL, EDIT_IMAGE_MODEL, REFERENCE_IMAGE_MODEL, PRODUCT_IMAGE_MODEL, REFERENCE_IMAGE_PRO_MODEL, LAST_FRAME_MODEL, MERGE_VIDEOS_MODEL, VOICE_MODEL, MUSIC_MODEL, COMPOSE_MODEL, CARD_MOTION_MODEL, MERGE_AUDIO_MODEL, TRIM_MODEL, LOUDNORM_MODEL, TRANSCRIBE_MODEL, CAPTIONS_MODEL, RESIZE_VIDEO_MODEL, FILL_IMAGE_MODEL, TALK_SPEECH_MODEL, TALK_VIDEO_MODEL, TALK_VIDEO_STANDARD_MODEL, ...TALK_TEST_MODELS, ...ANIMATE_MODELS, ...BACKUP_ONLY_MODELS];
 
 /** Every model id in the catalogue, shown or not. */
 export function allModelIds(): string[] {

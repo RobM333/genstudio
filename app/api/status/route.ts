@@ -43,7 +43,8 @@ export async function GET(req: Request) {
     }
     // The signature proves this result was made here, so it can be reused safely (for example an ad's product picture).
     // Talking videos last as long as their words, so their length comes back too.
-    const secs = Number((result.data as { duration?: unknown })?.duration);
+    const rd = result.data as { duration?: unknown; duration_ms?: unknown };
+    const secs = Number(rd?.duration) || Number(rd?.duration_ms) / 1000; // speech (MiniMax) reports milliseconds
     return NextResponse.json({ status: "COMPLETED", url: mediaUrl, resultToken: sign("result", mediaUrl), seconds: secs > 0 && secs < 120 ? secs : undefined });
   } catch (err) {
     console.error("fal status failed", err);

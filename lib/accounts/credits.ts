@@ -4,6 +4,7 @@
 // the rounding up, so what comes off is about the estimate or a little under.
 // Failed steps are given back automatically.
 
+import { engineFor, LOOK_USD } from "../avatar";
 import { CREDIT_COST_USD, COST_MARGIN } from "../pricing";
 import {
   CAPTIONS_MODEL,
@@ -108,10 +109,15 @@ export function talkSpeechUsd(text: string): number {
   return (text.length / 1000) * TALK_PRICES.speechPer1000Chars;
 }
 
-/** "You, talking": the talking video, from how long the words take to say. */
-export function talkVideoUsd(text: string): number {
+/** My Avatar ("You, talking"): the talking video, from how long the words take to say, at the chosen quality. */
+export function talkVideoUsd(text: string, quality?: unknown): number {
   const secs = Math.min(MAX_TALK_SECONDS, talkSeconds(text || "a few words"));
-  return Math.max(3, secs) * TALK_PRICES.videoPerSecond;
+  return Math.max(3, secs) * engineFor(quality).perSecond;
+}
+
+/** My Avatar: one new look of you (a picture in another outfit or place). */
+export function lookUsd(): number {
+  return LOOK_USD;
 }
 
 /** "You, talking": the one-time voice copy (the consent check is on us). */

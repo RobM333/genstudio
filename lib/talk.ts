@@ -4,7 +4,8 @@
 // recording passes a check: the sentence and the code must be in it, spoken by
 // one person. After that they type what to say, and the app reads it in their
 // voice and makes a video of them saying it, with their lips matching.
-// There are no accounts yet, so the voice copy and the photo live in this browser.
+// The voice copy, the photo and the looks are kept in the browser and with the account.
+// My Avatar (lib/avatar.ts) builds on this: looks, scenes and a quality choice.
 
 /** Prices checked on fal.ai 2026-11-24. */
 export const TALK_PRICES = {
@@ -32,6 +33,35 @@ export const SAMPLE_LINE = "Hi! This is my own voice, made with ToastyFly. Prett
 export function consentSentence(code: string): string {
   return `I am recording my own voice for ToastyFly, and I agree to it making a copy of my voice. My code is ${code.split("").join(" ")}.`;
 }
+
+/** The talking clip (truest mouth): said on camera first, then the person just talks. */
+export function clipConsentSentence(code: string): string {
+  return `I am filming myself for ToastyFly, and I agree to it using my own face and voice. My code is ${code.split("").join(" ")}.`;
+}
+export const CLIP_CONSENT_WORDS = ["own", "face", "voice", "agree"];
+/** The clip needs enough natural talking for the lip-sync engines to learn the mouth. */
+export const MIN_CLIP_SECONDS = 15;
+export const MAX_CLIP_SECONDS = 60;
+/** Seconds of actual speech in a transcript: words joined across short pauses (under 0.7s), long silences left out. */
+export function speechSeconds(words: { start?: number; end?: number }[]): number {
+  let total = 0;
+  let from = -1;
+  let to = -1;
+  for (const w of words) {
+    const s = Number(w.start);
+    const e = Number(w.end);
+    if (!Number.isFinite(s) || !Number.isFinite(e) || e < s) continue;
+    if (from < 0) [from, to] = [s, e];
+    else if (s - to < 0.7) to = Math.max(to, e);
+    else {
+      total += to - from;
+      [from, to] = [s, e];
+    }
+  }
+  if (from >= 0) total += to - from;
+  return Math.round(total * 10) / 10;
+}
+export const CLIP_TALK_IDEAS = "After the line, keep talking to the camera like you would to a customer: who you are, what you do, and what you like about it.";
 
 /** Something natural to keep reading after the consent sentence, so the copy has enough of the voice. */
 export const READING_SCRIPT =
@@ -67,13 +97,15 @@ export type ConsentCheck = { ok: true } | { ok: false; reason: string };
  * Checks the transcript of the recording: the consent sentence's key words and
  * the code must be there, and only one person may be speaking.
  */
-export function checkConsent(transcript: string, code: string, speakers = 1): ConsentCheck {
+export function checkConsent(transcript: string, code: string, speakers = 1, required: string[] = ["own", "voice", "agree", "copy"]): ConsentCheck {
   const said = new Set(words(transcript));
-  const missing = ["own", "voice", "agree", "copy"].filter((w) => !said.has(w));
+  const missing = required.filter((w) => !said.has(w));
   if (!transcript.trim()) return { ok: false, reason: "We couldn't hear anything. Check your microphone and try again." };
   if (speakers > 1) return { ok: false, reason: "We heard more than one person. Only the person whose voice it is can record it, on their own." };
-  if (missing.length) return { ok: false, reason: "We couldn't hear the consent sentence. Please start by reading it out exactly as shown." };
-  if (!spokenDigits(transcript).replace(/\s/g, "").includes(code)) return { ok: false, reason: "We couldn't hear your code. Please read the code shown on screen clearly, one number at a time." };
+  if (missing.length)
+    return { ok: false, reason: "We didn't hear the consent line at the start. Please record again and read everything in the box in one go, starting from the very first word." };
+  if (!spokenDigits(transcript).replace(/\s/g, "").includes(code))
+    return { ok: false, reason: "We didn't hear your code. Please record again, say the code one number at a time, and keep reading right to the end of the box." };
   return { ok: true };
 }
 
@@ -93,9 +125,9 @@ export function talkSeconds(text: string, language?: string): number {
   return Math.max(3, Math.ceil(secs));
 }
 
-/** What a talking video costs us: reading the words, then the talking video. */
-export function talkCost(seconds: number, chars = seconds * 15): number {
-  return (chars / 1000) * TALK_PRICES.speechPer1000Chars + Math.max(3, seconds) * TALK_PRICES.videoPerSecond;
+/** What a talking video costs us: reading the words, then the talking video (Best quality unless a per-second price is given). */
+export function talkCost(seconds: number, chars = seconds * 15, perSecond = TALK_PRICES.videoPerSecond): number {
+  return (chars / 1000) * TALK_PRICES.speechPer1000Chars + Math.max(3, seconds) * perSecond;
 }
 
 /** What the one-time voice setup costs us: the check, the copy and the short sample. */

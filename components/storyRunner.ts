@@ -31,6 +31,16 @@ export type Story = {
 
 type Job = { status?: string; url?: string; requestId?: string; modelId?: string; error?: string; resultToken?: string; seconds?: number };
 
+/** The connection dropped (not a failed job): the job may still be running, so it can be picked up again. */
+export const CONNECTION_LOST =
+  "Your connection dropped while this was being made (this can happen if the page reloads, the computer sleeps or the Wi-Fi blips). Press Try again: it picks up where it stopped, and parts that already finished aren't paid for again.";
+export function connectionLost(): Error {
+  const e = new Error(CONNECTION_LOST);
+  e.name = "ConnectionLost";
+  return e;
+}
+export const isConnectionLost = (e: unknown) => (e as Error)?.name === "ConnectionLost" || (e as Error)?.message === "Failed to fetch" || e instanceof TypeError;
+
 export async function waitFor(modelId: string, job: Job): Promise<string> {
   return (await waitForResult(modelId, job)).url;
 }
@@ -40,9 +50,18 @@ export async function waitForResult(modelId: string, job: Job): Promise<{ url: s
   if (job.status === "COMPLETED" && job.url) return { url: job.url, token: job.resultToken ?? "", seconds: job.seconds };
   if (!job.requestId) throw new Error(job.error ?? "Something went wrong.");
   const started = Date.now();
+  let misses = 0;
   while (Date.now() - started < 15 * 60 * 1000) {
     await new Promise((r) => setTimeout(r, 4000));
-    const res = await fetch(`/api/status?modelId=${encodeURIComponent(modelId)}&requestId=${encodeURIComponent(job.requestId)}`);
+    let res: Response;
+    try {
+      res = await fetch(`/api/status?modelId=${encodeURIComponent(modelId)}&requestId=${encodeURIComponent(job.requestId)}`);
+      misses = 0;
+    } catch {
+      // A blip in the connection: the job is still running on the AI service, so keep asking for a while.
+      if (++misses >= 10) throw connectionLost();
+      continue;
+    }
     const data = (await res.json().catch(() => ({}))) as Job;
     if (data.status === "COMPLETED" && data.url) return { url: data.url, token: data.resultToken ?? "", seconds: typeof data.seconds === "number" ? data.seconds : undefined };
     if (data.status === "FAILED" || !res.ok) throw new Error(data.error ?? "Something went wrong.");
@@ -51,7 +70,12 @@ export async function waitForResult(modelId: string, job: Job): Promise<{ url: s
 }
 
 export async function post(path: string, body: unknown): Promise<Job> {
-  const res = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  let res: Response;
+  try {
+    res = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  } catch {
+    throw connectionLost();
+  }
   const data = (await res.json().catch(() => ({}))) as Job;
   if (!res.ok) throw new Error(data.error ?? "Something went wrong.");
   return data;

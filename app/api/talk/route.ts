@@ -7,20 +7,24 @@ import { isFalMediaUrl } from "@/lib/models";
 import { sign, verify } from "@/lib/references";
 import {
   checkConsent,
+  CLIP_CONSENT_WORDS,
   CODE_MINUTES,
+  MIN_CLIP_SECONDS,
+  speechSeconds,
   MAX_TALK_CHARS,
   newCode,
   speechLanguage,
   TALK_MOTION,
   TALK_SPEECH_MODEL_ID,
-  TALK_VIDEO_MODEL_ID,
   TRANSCRIBE_MODEL_ID,
   VOICE_CLONE_MODEL_ID,
 } from "@/lib/talk";
 import { accountsOn } from "@/lib/accounts/config";
 import { currentUser, payForStep, signInNeeded, stepFailed } from "@/lib/accounts/current";
 import { setVoice } from "@/lib/accounts/store";
-import { talkSpeechUsd, talkVideoUsd, voiceCopyUsd } from "@/lib/accounts/credits";
+import { lookUsd, talkSpeechUsd, talkVideoUsd, voiceCopyUsd } from "@/lib/accounts/credits";
+import { checkAvatarScript, engineFor, engineInput, isClipEngine, isTestEngine, lookPrompt, pronunciationTone } from "@/lib/avatar";
+import { PRODUCT_IMAGE_MODEL } from "@/lib/models";
 
 export const dynamic = "force-dynamic";
 
@@ -32,7 +36,12 @@ export const dynamic = "force-dynamic";
 //   GET ?step=clone                  the finished copy, signed so only copies made here can be used
 // Each video:
 //   POST {action:"speak"}            reads the words in the copied voice (poll /api/status)
-//   POST {action:"video"}            makes the user's own photo say them (poll /api/status)
+//   POST {action:"video"}            makes the user's own photo (or one of their looks) say them, at the chosen quality (poll /api/status)
+// My Avatar looks:
+//   POST {action:"look"}             a new picture of the user, from their own checked photo, in another place or outfit
+//   GET ?step=look                   the finished look, signed as the user's own person picture so it can talk
+//   POST {action:"clip"}             checks the talking clip (uploaded straight to storage) for the consent line + code
+//   GET ?step=clip                   the clip check result, signed as the user's own talking clip (lip-sync engines)
 
 const MAX_VOICE_BYTES = 5 * 1024 * 1024;
 
@@ -63,6 +72,10 @@ export async function POST(req: Request) {
     const voiceId = String(body.voiceId ?? "");
     if (!text || !voiceId) return bad();
     if (!checkPrompt(text).ok) return bad("These words can't be used. Please change them and try again.", 422);
+    const script = checkAvatarScript(text);
+    if (!script.ok) return bad(script.reason, 422);
+    // How to say names: only the words in this text, and only spellings that pass the same check.
+    const tone = pronunciationTone(body.sayAs, text).filter((l) => checkPrompt(l.replace("/", " ")).ok);
     if (mode === "demo") return NextResponse.json({ status: "COMPLETED", demo: true, url: "demo", resultToken: "demo" });
     // Only voices copied here, after the consent check, can be used.
     if (!verify(String(body.voiceToken ?? ""), "voice", voiceId)) return bad("Please set up your voice again.", 403);
@@ -74,23 +87,40 @@ export async function POST(req: Request) {
       if (!user.voice) await setVoice(user.id, voiceId); // a copy made in this browser before accounts existed
       else if (user.voice.id !== voiceId) return bad("Please set up your voice again.", 403);
     }
-    const pay = await payForStep(req, talkSpeechUsd(text), "You, talking: your voice");
+    const pay = await payForStep(req, talkSpeechUsd(text), "My Avatar: your voice");
     if (pay.error) return pay.error;
+    const input = {
+      text,
+      voice_setting: { voice_id: voiceId, speed: 1, vol: 1 },
+      language_boost: speechLanguage(String(body.language ?? "")) as "English",
+      output_format: "url" as const,
+    };
+    const submit = (withNames: boolean) =>
+      fal.queue.submit(TALK_SPEECH_MODEL_ID, { input: withNames && tone.length ? { ...input, pronunciation_dict: { tone_list: tone } } : input });
     try {
-      const { request_id } = await fal.queue.submit(TALK_SPEECH_MODEL_ID, {
-        input: {
-          text,
-          voice_setting: { voice_id: voiceId, speed: 1, vol: 1 },
-          language_boost: speechLanguage(String(body.language ?? "")) as "English",
-          output_format: "url",
-        },
-      });
+      let request_id: string;
+      try {
+        ({ request_id } = await submit(true));
+      } catch (err) {
+        // If the speech service won't take the name spellings, read the words without them rather than fail.
+        if (!tone.length) throw err;
+        console.error("talk speak: name spellings refused, trying without", falDetail(err));
+        ({ request_id } = await submit(false));
+      }
       await pay.done(request_id);
       return NextResponse.json({ status: "IN_QUEUE", requestId: request_id, modelId: TALK_SPEECH_MODEL_ID });
     } catch (err) {
       await pay.undo();
-      console.error("talk speak failed", err);
-      return bad("Couldn't read the words in your voice. Please try again.", 502);
+      const detail = falDetail(err);
+      console.error("talk speak failed", detail, err);
+      const user = accountsOn() ? await currentUser(req).catch(() => null) : null;
+      const status = (err as { status?: number })?.status;
+      const ours = status === 401 || status === 403 || /balance|locked|credit|unauthor/i.test(detail);
+      const reason = ours
+        ? "Our AI service is paused on our side right now. It used none of your credits. Please try again a bit later."
+        : "Couldn't read the words in your voice. It used none of your credits. Please try again.";
+      // The owner sees what the service said, so the cause can be fixed.
+      return bad(user?.admin ? `${reason} (Owner note: ${status ?? "?"} ${detail.slice(0, 200)})` : reason, 502);
     }
   }
 
@@ -102,19 +132,74 @@ export async function POST(req: Request) {
       const text = String(body.text ?? "Your talking video").slice(0, 200);
       return NextResponse.json({ status: "COMPLETED", demo: true, url: makeDemoMedia({ prompt: text, kind: "video", aspectRatio: "9:16", modelName: "Talking video" }) });
     }
-    // The photo must be the user's own checked person picture, and the voice must have been made here.
-    if (!isFalMediaUrl(imageUrl) || !verify(String(body.imageToken ?? ""), "ref", imageUrl, "person")) return bad("Please add your photo again.", 403);
+    // The photo must be the user's own checked person picture (or, for lip-sync, their own checked talking clip),
+    // and the voice must have been made here.
+    const clipUrl = String(body.clipUrl ?? "");
+    if (isClipEngine(body.quality)) {
+      if (!isFalMediaUrl(clipUrl) || !verify(String(body.clipToken ?? ""), "talk-clip", clipUrl)) return bad("Please film your talking clip again.", 403);
+    } else if (!isFalMediaUrl(imageUrl) || !verify(String(body.imageToken ?? ""), "ref", imageUrl, "person")) return bad("Please add your photo again.", 403);
     if (!isFalMediaUrl(audioUrl) || !verify(String(body.audioToken ?? ""), "result", audioUrl)) return bad();
-    const pay = await payForStep(req, talkVideoUsd(String(body.text ?? "")), "You, talking: video");
+    // Older saved jobs have no quality: they were made with the Best engine.
+    const engine = engineFor(body.quality ?? "best");
+    // The extra engines are only for the owner's engine test.
+    if (isTestEngine(body.quality)) {
+      const user = accountsOn() ? await currentUser(req) : null;
+      if (!user?.admin) return bad("That engine isn't available.", 403);
+    }
+    const pay = await payForStep(req, talkVideoUsd(String(body.text ?? ""), body.quality ?? "best"), `My Avatar: video (${engine.label})`);
     if (pay.error) return pay.error;
     try {
-      const { request_id } = await fal.queue.submit(TALK_VIDEO_MODEL_ID, { input: { image_url: imageUrl, audio_url: audioUrl, prompt: TALK_MOTION } });
+      const { request_id } = await fal.queue.submit(engine.id, { input: engineInput(body.quality ?? "best", imageUrl, audioUrl, TALK_MOTION, clipUrl) });
       await pay.done(request_id);
-      return NextResponse.json({ status: "IN_QUEUE", requestId: request_id, modelId: TALK_VIDEO_MODEL_ID });
+      return NextResponse.json({ status: "IN_QUEUE", requestId: request_id, modelId: engine.id });
     } catch (err) {
       await pay.undo();
       console.error("talk video failed", err);
       return bad("Couldn't start the talking video. Please try again.", 502);
+    }
+  }
+
+  // The talking clip: the browser uploaded it straight to fal storage; here the consent line and code are checked.
+  if (body.action === "clip") {
+    const fileUrl = String(body.fileUrl ?? "");
+    const code = String(body.code ?? "");
+    const ts = String(body.ts ?? "");
+    if (body.consent !== "yes") return bad("Please confirm this is you and you agree to us using your face and voice.");
+    if (!/^\d{4}$/.test(code) || !verify(String(body.codeToken ?? ""), "talk-code", code, ts)) return bad("Please start the clip again.");
+    if (Date.now() - Number(ts) > CODE_MINUTES * 60 * 1000) return bad("Your code ran out. Please start again for a new one.");
+    if (mode === "demo") return NextResponse.json({ status: "COMPLETED", demo: true, url: fileUrl || "demo", token: "demo" });
+    if (!isFalMediaUrl(fileUrl)) return bad("We couldn't find your clip. Please upload it again.");
+    if (accountsOn() && !(await currentUser(req))) return signInNeeded();
+    try {
+      const { request_id } = await fal.queue.submit(TRANSCRIBE_MODEL_ID, { input: { audio_url: fileUrl, diarize: true, tag_audio_events: false } });
+      return NextResponse.json({ status: "CHECKING", requestId: request_id, checkToken: sign("clip-check", request_id, fileUrl, code) });
+    } catch (err) {
+      console.error("talk clip check failed", falDetail(err));
+      return bad("We couldn't check your clip. Please try again.", 502);
+    }
+  }
+
+  if (body.action === "look") {
+    const photoUrl = String(body.photoUrl ?? "");
+    const place = String(body.ownPlace ?? "").slice(0, 200);
+    const outfit = String(body.outfit ?? "").slice(0, 150);
+    const shape = body.shape === "16:9" || body.shape === "1:1" ? body.shape : "9:16";
+    if (!checkPrompt(`${place} ${outfit}`).ok) return bad("That place or outfit can't be used. Please change it.", 422);
+    if (mode === "demo") return NextResponse.json({ status: "COMPLETED", demo: true, url: photoUrl || "demo", token: "demo" });
+    // A look is only ever made from the user's own checked person photo.
+    if (!isFalMediaUrl(photoUrl) || !verify(String(body.photoToken ?? ""), "ref", photoUrl, "person")) return bad("Please add your photo again.", 403);
+    const pay = await payForStep(req, lookUsd(), "My Avatar: new look");
+    if (pay.error) return pay.error;
+    try {
+      const { request_id } = await fal.queue.submit(PRODUCT_IMAGE_MODEL.id, {
+        input: { prompt: lookPrompt(String(body.place ?? ""), place, outfit), image_urls: [photoUrl], aspect_ratio: shape, resolution: "1K", num_images: 1 },
+      });
+      await pay.done(request_id);
+      return NextResponse.json({ status: "MAKING", requestId: request_id, lookToken: sign("avatar-look", request_id) });
+    } catch (err) {
+      await pay.undo();
+      console.error("avatar look failed", err);
+      return bad("Couldn't start the new look. Please try again.", 502);
     }
   }
 
@@ -177,7 +262,7 @@ export async function GET(req: Request) {
       const verdict = checkConsent(String(data.text ?? ""), code, speakers);
       if (!verdict.ok) return NextResponse.json({ status: "REJECTED", error: verdict.reason });
       // The same recording that holds the consent sentence is the one copied. The copy is the paid part.
-      const pay = await payForStep(req, voiceCopyUsd(), "You, talking: voice copy (once)");
+      const pay = await payForStep(req, voiceCopyUsd(), "My Avatar: voice copy (once)");
       if (pay.error) return pay.error;
       let clone: { request_id: string };
       try {
@@ -191,6 +276,30 @@ export async function GET(req: Request) {
     } catch (err) {
       console.error("talk consent check failed", err);
       return NextResponse.json({ status: "FAILED", error: "We couldn't check the recording. Please try again. It won't use any of your credits." });
+    }
+  }
+
+  if (step === "clip") {
+    const fileUrl = u.searchParams.get("fileUrl") ?? "";
+    const code = u.searchParams.get("code") ?? "";
+    if (!isFalMediaUrl(fileUrl) || !verify(u.searchParams.get("checkToken") ?? "", "clip-check", requestId, fileUrl, code)) return bad();
+    try {
+      const status = await fal.queue.status(TRANSCRIBE_MODEL_ID, { requestId });
+      if (status.status !== "COMPLETED") return NextResponse.json({ status: "CHECKING" });
+      const result = await fal.queue.result(TRANSCRIBE_MODEL_ID, { requestId });
+      const data = result.data as { text?: string; words?: { type?: string; speaker_id?: string | null; start?: number; end?: number }[] };
+      const spoken = (data.words ?? []).filter((w) => w.type === "word");
+      const speakers = new Set(spoken.filter((w) => w.speaker_id).map((w) => w.speaker_id)).size;
+      const verdict = checkConsent(String(data.text ?? ""), code, speakers, CLIP_CONSENT_WORDS);
+      if (!verdict.ok) return NextResponse.json({ status: "REJECTED", error: verdict.reason.replace("the box", "the line on screen") });
+      // Actual talking, not just length: long quiet parts don't count.
+      const seconds = Math.round(speechSeconds(spoken));
+      if (seconds < MIN_CLIP_SECONDS)
+        return NextResponse.json({ status: "REJECTED", error: `We only heard about ${seconds} seconds of talking (quiet parts don't count). Please film again and keep talking the whole time, at least ${MIN_CLIP_SECONDS} seconds of talking, the line included.` });
+      return NextResponse.json({ status: "COMPLETED", url: fileUrl, seconds, token: sign("talk-clip", fileUrl) });
+    } catch (err) {
+      console.error("talk clip check failed", falDetail(err));
+      return NextResponse.json({ status: "FAILED", error: "We couldn't check your clip. Please try again. It won't use any of your credits." });
     }
   }
 
@@ -215,5 +324,32 @@ export async function GET(req: Request) {
     }
   }
 
+  if (step === "look") {
+    if (!verify(u.searchParams.get("lookToken") ?? "", "avatar-look", requestId)) return bad();
+    try {
+      const status = await fal.queue.status(PRODUCT_IMAGE_MODEL.id, { requestId });
+      if (status.status !== "COMPLETED") return NextResponse.json({ status: "MAKING" });
+      const result = await fal.queue.result(PRODUCT_IMAGE_MODEL.id, { requestId });
+      const url = String((result.data as { images?: { url?: string }[] })?.images?.[0]?.url ?? "");
+      if (!isFalMediaUrl(url)) {
+        await stepFailed(req, requestId, "the new look didn't work");
+        return NextResponse.json({ status: "FAILED", error: "The new look didn't work. It won't use any of your credits." });
+      }
+      // Made from the user's own checked photo, so it can stand in for it as their person picture.
+      return NextResponse.json({ status: "COMPLETED", url, token: sign("ref", url, "person") });
+    } catch (err) {
+      console.error("avatar look check failed", err);
+      await stepFailed(req, requestId, "the new look didn't work");
+      return NextResponse.json({ status: "FAILED", error: "The new look didn't work. It won't use any of your credits." });
+    }
+  }
+
   return bad();
+}
+
+/** What fal said about a refused request, as text. */
+function falDetail(err: unknown): string {
+  const e = err as { status?: number; message?: string; body?: { detail?: unknown } };
+  const d = e?.body?.detail;
+  return (typeof d === "string" ? d : d ? JSON.stringify(d) : e?.message ?? String(err)).slice(0, 500);
 }
