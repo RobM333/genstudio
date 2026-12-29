@@ -73,8 +73,10 @@ export function checkConsent(transcript: string, code: string, speakers = 1): Co
   const missing = ["own", "voice", "agree", "copy"].filter((w) => !said.has(w));
   if (!transcript.trim()) return { ok: false, reason: "We couldn't hear anything. Check your microphone and try again." };
   if (speakers > 1) return { ok: false, reason: "We heard more than one person. Only the person whose voice it is can record it, on their own." };
-  if (missing.length) return { ok: false, reason: "We couldn't hear the consent sentence. Please start by reading it out exactly as shown." };
-  if (!spokenDigits(transcript).replace(/\s/g, "").includes(code)) return { ok: false, reason: "We couldn't hear your code. Please read the code shown on screen clearly, one number at a time." };
+  if (missing.length)
+    return { ok: false, reason: "We didn't hear the first line, the one with your code. Please record again: start with that line, then carry straight on with the paragraph, all in one go." };
+  if (!spokenDigits(transcript).replace(/\s/g, "").includes(code))
+    return { ok: false, reason: "We didn't hear your code. Please record again and read the first line clearly, saying the code one number at a time, then the paragraph." };
   return { ok: true };
 }
 

@@ -165,13 +165,20 @@ export function VoiceSetup({ mode, onDone, onCancel }: { mode: AppMode; onDone: 
     timer.current = null;
     setRecording(false);
     if (rec.current?.state === "recording") rec.current.stop();
+    // Stopped after the first line only: say so straight away, before anything is sent.
+    setSeconds((s) => {
+      if (s < MIN_RECORD_SECONDS)
+        setError(`That was only ${s} seconds. Please record again and read the whole script in one go: the first line with your code, then carry straight on with the paragraph.`);
+      return s;
+    });
   }
 
   async function send() {
     if (!clip || !code) return;
     setError(null);
     if (!consent) return setError("Please tick the box first.");
-    if (seconds < MIN_RECORD_SECONDS) return setError(`Please record at least ${MIN_RECORD_SECONDS} seconds, so the copy sounds like you.`);
+    if (seconds < MIN_RECORD_SECONDS)
+      return setError(`That was only ${seconds} seconds. Please record again and read the whole script in one go: the first line with your code, then the paragraph.`);
     try {
       setBusy("Getting the recording ready...");
       const wav = await toWav(clip);
@@ -227,12 +234,25 @@ export function VoiceSetup({ mode, onDone, onCancel }: { mode: AppMode; onDone: 
 
   return (
     <div className="talk-setup">
-      <p className="muted small">
-        Read this out loud in a quiet room, in your normal voice. It takes about a minute. Start with the first sentence exactly as written: it shows this is
-        your own voice and that you agree to the copy.
-      </p>
-      <blockquote className="talk-consent">{code ? consentSentence(code.code) : "Getting your code..."}</blockquote>
-      <blockquote className="talk-script">{READING_SCRIPT}</blockquote>
+      <ol className="talk-steps small">
+        <li>Find a quiet room and press <strong>Start recording</strong>.</li>
+        <li>
+          Read <strong>the whole script below, out loud, in one go</strong>. Start with the first line (it has your code), then carry straight on with the
+          paragraph. Don&apos;t stop in between.
+        </li>
+        <li>Press <strong>Stop</strong> when you reach the end. It takes about a minute.</li>
+      </ol>
+      <div className="talk-read">
+        <span className="talk-read-label">Your script: read all of it, top to bottom</span>
+        <blockquote className="talk-consent">
+          <span className="talk-part-tag">Start here</span>
+          {code ? consentSentence(code.code) : "Getting your code..."}
+        </blockquote>
+        <blockquote className="talk-script">
+          <span className="talk-part-tag">Then keep going</span>
+          {READING_SCRIPT}
+        </blockquote>
+      </div>
       <div className="talk-rec">
         {recording ? (
           <button className="btn btn-light" onClick={stop}>
@@ -243,14 +263,18 @@ export function VoiceSetup({ mode, onDone, onCancel }: { mode: AppMode; onDone: 
             <InlineIcon name="talk" /> {clip ? "Record again" : "Start recording"}
           </button>
         )}
-        {recording && <span className={seconds >= MIN_RECORD_SECONDS ? "small" : "muted small"}>{seconds < MIN_RECORD_SECONDS ? `Keep going, at least ${MIN_RECORD_SECONDS}s` : "Great, stop when you finish reading"}</span>}
+        {recording && (
+          <span className={seconds >= MIN_RECORD_SECONDS ? "small" : "muted small"}>
+            {seconds < 8 ? "Read the first line, with your code..." : seconds < MIN_RECORD_SECONDS ? "Keep going, read the paragraph too" : "Great, press Stop when you finish the last line"}
+          </span>
+        )}
         {onCancel && !recording && (
           <button className="link-btn" onClick={onCancel}>
             Cancel
           </button>
         )}
       </div>
-      {clip && !recording && (
+      {clip && !recording && seconds >= MIN_RECORD_SECONDS && (
         <>
           <audio src={clipUrl} controls className="talk-audio" />
           <label className="refs-consent">
