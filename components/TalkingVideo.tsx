@@ -423,6 +423,10 @@ export function TalkForm({
   error?: string | null;
 }) {
   const owner = Boolean(useAccount()?.me.admin);
+  // The voice copy, photo check and looks finish after a wait, so they read the
+  // setup as it is then (not as it was when they started) and never undo each other.
+  const latest = useRef(setup);
+  latest.current = setup;
   const [redoVoice, setRedoVoice] = useState(false);
   const [redoPhoto, setRedoPhoto] = useState(false);
   const [makingLook, setMakingLook] = useState(false);
@@ -469,7 +473,7 @@ export function TalkForm({
               <button className="link-btn" onClick={() => setRedoVoice(true)}>
                 Record again
               </button>
-              <DeleteVoice onDeleted={() => onSetup({ ...setup, voice: undefined })} />
+              <DeleteVoice onDeleted={() => onSetup({ ...latest.current, voice: undefined })} />
             </div>
           ) : (
             <VoiceSetup
@@ -477,7 +481,7 @@ export function TalkForm({
               onCancel={setup.voice ? () => setRedoVoice(false) : undefined}
               onDone={(voice) => {
                 setRedoVoice(false);
-                onSetup({ ...setup, voice });
+                onSetup({ ...latest.current, voice });
               }}
             />
           )}
@@ -511,7 +515,7 @@ export function TalkForm({
                   onCancel={() => setMakingLook(false)}
                   onDone={(look) => {
                     setMakingLook(false);
-                    onSetup({ ...setup, looks: [...(setup.looks ?? []), look].slice(-MAX_LOOKS) });
+                    onSetup({ ...latest.current, looks: [...(latest.current.looks ?? []), look].slice(-MAX_LOOKS) });
                   }}
                 />
               ) : (
@@ -528,7 +532,7 @@ export function TalkForm({
               onDone={(photo) => {
                 setRedoPhoto(false);
                 // Looks were made from the old photo, so they go with it.
-                onSetup({ ...setup, photo, looks: [] });
+                onSetup({ ...latest.current, photo, looks: [] });
               }}
             />
           )}
@@ -612,7 +616,7 @@ export function TalkForm({
           onClick={() => onGenerate(sceneLooks)}
           disabled={mode === "locked" || !ready || !text.trim() || tooLong || !script.ok}
         >
-          <span>{ready ? "Make my avatar video" : "Set up your voice and photo first"}</span>
+          <span>{ready ? "Make my avatar video" : !setup.voice ? "Copy your voice first (step 2)" : "Add your photo first (step 2)"}</span>
           <span className="generate-cost">{mode === "demo" ? "Free" : `est. ${formatCredits(cost)}`}</span>
         </button>
         {waitReason && <p className="muted small avatar-wait">{waitReason}</p>}
