@@ -226,7 +226,8 @@ export default function ClipSetup({ mode, onDone, onCancel }: { mode: AppMode; o
 
       {camera && (
         <div className="clip-cam">
-          <video ref={videoRef} muted playsInline className="talk-photo clip-video" />
+          <video ref={videoRef} muted playsInline className="clip-video" />
+          <p className="muted small">Make sure your face and shoulders are in the picture, with a little space above your head. Your videos come out this same shape.</p>
           {!recording ? (
             <button className="btn" onClick={startRecording} disabled={!live || !code}>
               <InlineIcon name="talk" /> {live ? "Start filming" : "Starting the camera..."}
@@ -259,7 +260,7 @@ export default function ClipSetup({ mode, onDone, onCancel }: { mode: AppMode; o
 
       {clip && !camera && (
         <div className="clip-review">
-          <video src={clip.preview} controls playsInline className="talk-photo clip-video" />
+          <video src={clip.preview} controls playsInline className="clip-video" />
           <label className="refs-consent">
             <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
             <span>This is me. I agree to ToastyFly using my face and voice from this clip for videos only I make, and I won&apos;t use it to pretend to be anyone else.</span>

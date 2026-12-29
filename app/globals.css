@@ -2752,6 +2752,6 @@ details[open] > summary > .fold-cta::after { content: "Close"; }
 .say-as-row { display: flex; gap: 8px; align-items: center; margin: 6px 0; flex-wrap: wrap; }
 .say-as-row .text-input { flex: 1 1 160px; min-width: 0; }
 .clip-setup { display: grid; gap: 10px; }
-.clip-video { max-width: 360px; width: 100%; border-radius: 12px; background: #000; }
+.clip-video { width: 100%; max-width: 480px; height: auto; max-height: 70vh; aspect-ratio: auto; object-fit: contain; border-radius: 12px; background: #000; display: block; }
 .clip-cam, .clip-review { display: grid; gap: 8px; justify-items: start; }
 .clip-thumb { max-width: 220px; border-radius: 10px; }
