@@ -168,7 +168,7 @@ export function VoiceSetup({ mode, onDone, onCancel }: { mode: AppMode; onDone: 
     // Stopped after the first line only: say so straight away, before anything is sent.
     setSeconds((s) => {
       if (s < MIN_RECORD_SECONDS)
-        setError(`That was only ${s} seconds. Please record again and read the whole script in one go: the first line with your code, then carry straight on with the paragraph.`);
+        setError(`That was only ${s} seconds. Please record again and read everything in the box in one go, from the consent line at the start right to the end.`);
       return s;
     });
   }
@@ -178,7 +178,7 @@ export function VoiceSetup({ mode, onDone, onCancel }: { mode: AppMode; onDone: 
     setError(null);
     if (!consent) return setError("Please tick the box first.");
     if (seconds < MIN_RECORD_SECONDS)
-      return setError(`That was only ${seconds} seconds. Please record again and read the whole script in one go: the first line with your code, then the paragraph.`);
+      return setError(`That was only ${seconds} seconds. Please record again and read everything in the box in one go, from the consent line at the start right to the end.`);
     try {
       setBusy("Getting the recording ready...");
       const wav = await toWav(clip);
@@ -234,25 +234,13 @@ export function VoiceSetup({ mode, onDone, onCancel }: { mode: AppMode; onDone: 
 
   return (
     <div className="talk-setup">
-      <ol className="talk-steps small">
-        <li>Find a quiet room and press <strong>Start recording</strong>.</li>
-        <li>
-          Read <strong>the whole script below, out loud, in one go</strong>. Start with the first line (it has your code), then carry straight on with the
-          paragraph. Don&apos;t stop in between.
-        </li>
-        <li>Press <strong>Stop</strong> when you reach the end. It takes about a minute.</li>
-      </ol>
-      <div className="talk-read">
-        <span className="talk-read-label">Your script: read all of it, top to bottom</span>
-        <blockquote className="talk-consent">
-          <span className="talk-part-tag">Start here</span>
-          {code ? consentSentence(code.code) : "Getting your code..."}
-        </blockquote>
-        <blockquote className="talk-script">
-          <span className="talk-part-tag">Then keep going</span>
-          {READING_SCRIPT}
-        </blockquote>
-      </div>
+      <p className="talk-intro">
+        Press <strong>Start recording</strong> and read everything in the box below out loud, in one go, in your normal voice. It starts with a consent line
+        that has your code in it. Keep reading straight on to the end, then press <strong>Stop</strong>. It takes about a minute. A quiet room helps.
+      </p>
+      <blockquote className="talk-script talk-read">
+        {code ? `${consentSentence(code.code)} ${READING_SCRIPT}` : "Getting your code..."}
+      </blockquote>
       <div className="talk-rec">
         {recording ? (
           <button className="btn btn-light" onClick={stop}>
@@ -265,7 +253,7 @@ export function VoiceSetup({ mode, onDone, onCancel }: { mode: AppMode; onDone: 
         )}
         {recording && (
           <span className={seconds >= MIN_RECORD_SECONDS ? "small" : "muted small"}>
-            {seconds < 8 ? "Read the first line, with your code..." : seconds < MIN_RECORD_SECONDS ? "Keep going, read the paragraph too" : "Great, press Stop when you finish the last line"}
+            {seconds < 8 ? "Reading the consent line, with your code..." : seconds < MIN_RECORD_SECONDS ? "Keep going, read right to the end of the box" : "Great, press Stop when you reach the end"}
           </span>
         )}
         {onCancel && !recording && (

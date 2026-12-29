@@ -74,9 +74,9 @@ export function checkConsent(transcript: string, code: string, speakers = 1): Co
   if (!transcript.trim()) return { ok: false, reason: "We couldn't hear anything. Check your microphone and try again." };
   if (speakers > 1) return { ok: false, reason: "We heard more than one person. Only the person whose voice it is can record it, on their own." };
   if (missing.length)
-    return { ok: false, reason: "We didn't hear the first line, the one with your code. Please record again: start with that line, then carry straight on with the paragraph, all in one go." };
+    return { ok: false, reason: "We didn't hear the consent line at the start. Please record again and read everything in the box in one go, starting from the very first word." };
   if (!spokenDigits(transcript).replace(/\s/g, "").includes(code))
-    return { ok: false, reason: "We didn't hear your code. Please record again and read the first line clearly, saying the code one number at a time, then the paragraph." };
+    return { ok: false, reason: "We didn't hear your code. Please record again, say the code one number at a time, and keep reading right to the end of the box." };
   return { ok: true };
 }
 
