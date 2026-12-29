@@ -217,7 +217,7 @@ export default function ClipSetup({ mode, onDone, onCancel }: { mode: AppMode; o
   return (
     <div className="clip-setup">
       <p className="muted small talk-intro">
-        Film yourself talking for 20 to 30 seconds, looking at the camera, in good light. Start by saying the line in the box out loud, then just keep talking.
+        Film yourself talking, looking at the camera, in good light. The whole clip needs at least {MIN_CLIP_SECONDS} seconds of talking, the line in the box included; 20 to 30 seconds is best. Start by saying the line out loud, then just keep talking until the timer passes {MIN_CLIP_SECONDS}.
         Your videos keep your real head movement and expressions, and only your mouth is changed to say your new words. They also keep this clip&apos;s
         background and outfit.
       </p>
@@ -273,7 +273,8 @@ export default function ClipSetup({ mode, onDone, onCancel }: { mode: AppMode; o
               Film or pick again
             </button>
           </div>
-          <p className="muted small">Checking the clip is free.</p>
+          {!consent && !busy && <p className="muted small avatar-wait">Tick the box above first, then press &quot;Use this clip&quot;.</p>}
+          <p className="muted small">Checking the clip is free. We check that we hear the line, your code and at least {MIN_CLIP_SECONDS} seconds of talking.</p>
         </div>
       )}
 
