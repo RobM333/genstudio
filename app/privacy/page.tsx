@@ -5,7 +5,7 @@ import { BRAND_NAME } from "@/lib/appBrand";
 
 export const metadata: Metadata = { title: `Privacy Policy · ${BRAND_NAME}` };
 
-// DRAFT for lawyer review. Accounts are covered; update when payments or analytics are added.
+// Accounts are covered; update when payments or analytics are added.
 export default function Privacy() {
   return (
     <LegalPage title="Privacy Policy">
@@ -67,7 +67,9 @@ export default function Privacy() {
         it to train AI models. The link to your voice copy and your photo are kept with your account (and in your
         browser), and your voice copy can only be used by your own account. You can delete your voice copy at any time
         on your account page or in &quot;You, talking&quot;. After that it can never be used through ToastyFly again.
-        [Lawyer to confirm: how long the voice service keeps the copy it holds, and how we ask it to delete it.]
+        The voice service that holds the copy may keep it for a limited time under its own privacy policy. If you want
+        it removed there too, write to <a href="mailto:hello@toastyfly.com">hello@toastyfly.com</a> and we will ask
+        the service to delete it.
       </p>
       <p>
         Apart from that optional feature, we don&apos;t collect face scans, voiceprints or other biometric
