@@ -38,6 +38,41 @@ Reply with JSON only:
 If nothing is wrong, return an empty problems list.`;
 }
 
+/**
+ * The check for a picture of the person's own product, next to the photo they
+ * uploaded. The general check asks for "up to 4 problems", and a live test
+ * (30 Dec 2026) showed it fills that list on good product pictures: 4 out of 4
+ * checks invented a cropped jar or a changed label. This one writes down what
+ * it sees in both pictures first, then reports only faults from a short list.
+ */
+export function productCheckInstructions(userPrompt: string): string {
+  return `You check product pictures for an online shop. The first picture is the RESULT, made by AI. The second picture is the seller's own PHOTO of the product. The seller asked for:
+"""${userPrompt.slice(0, 1500)}"""
+
+Most results are good. Your job is to catch the few that can't be used, not to find something to say. First write down what you see, then decide.
+
+Step 1, facts:
+- "scene": look only at the RESULT. What the product rests on or is held by, and what is around it, in one short sentence.
+- "result_parts": look only at the RESULT. Every separate part of the product you can point at, each with where it is in the picture (for example "bottle, centre"). List only what is really visible there, never what you expect from the PHOTO.
+- "photo_parts": now look only at the PHOTO. Every separate part of the product, each with where it is. Not the background.
+- "label_text": all the words on the product in the PHOTO. "seen_text": all the words you can read in the RESULT, wherever they are.
+- "cut_by_frame": parts of the product that the outer edge of the RESULT cuts through, so they are not fully inside it. Empty when there is space all around the product.
+
+Step 2, "problems": only these count, and only when the facts show them:
+- a part in photo_parts that is not in result_parts, or a second copy of a part ("product_changed")
+- the product clearly has a different shape, main colour or label design, or its words are different or misspelled ("product_changed", or "garbled_text" for scrambled letters)
+- a part of the product is listed in cut_by_frame
+- a main thing the seller named is plainly absent from "scene" ("missing_item"). Close enough counts as there.
+- something impossible or broken: the product floats when it should rest, a hand has the wrong number of fingers
+- words, logos or black bars that are not on the product and were not asked for
+
+Never report these: where a loose part such as a lid lies, or that it is off, if the PHOTO shows it off too; the camera angle, height or distance; the product being centred or off centre; light, focus, softness or texture; a different background from the PHOTO; anything you are not sure of. Do not write a sentence to say that something is right.
+
+Reply with JSON only, in this order:
+{"scene": "", "result_parts": [], "photo_parts": [], "label_text": "", "seen_text": "", "cut_by_frame": [], "problems": ["short plain sentence", ...], "faults": ["product_changed" | "garbled_text" | "missing_item", ...], "serious": true or false, "fix": "one instruction for an image editor that fixes the problems, or empty"}
+Leave "problems" and "faults" empty when the result is good.`;
+}
+
 const GARBLED = /garbl|gibberish|misspel|scrambled|nonsense (letters|words|text)|unreadable (text|letters|words)|illegible/i;
 
 export function parseAnalysis(raw: string): Analysis | null {
