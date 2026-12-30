@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { checkedNote, lengthProblem, quotedWords, remakePrompt, shapeProblem, shouldRemake, trustProduct, trustText, withTechnical } from "../lib/finalcheck";
 import { checksPicture, extraCost, jobCost } from "../lib/quality";
 import { estimateCost, getModel } from "../lib/models";
-import { analysisInstructions, parseAnalysis, type Analysis } from "../lib/analyze";
+import { analysisInstructions, parseAnalysis, productCheckInstructions, type Analysis } from "../lib/analyze";
 
 const m = (id: string) => getModel(id)!;
 
@@ -117,6 +117,19 @@ assert.match(analysisInstructions("image", candleAsked, true), /any lid, cap[\s\
 assert.doesNotMatch(analysisInstructions("image", "a dog"), /label_text|lid, cap/);
 assert.doesNotMatch(analysisInstructions("video", "a dog"), /eye level/);
 assert.equal(parseAnalysis('{"problems": ["The lid is missing."], "seen_text": "DEWY MOSS", "label_text": "DEWY MOSS", "faults": ["product_changed"], "serious": true, "fix": "Add the lid.", "prompt": "p"}')?.label, "DEWY MOSS");
+
+// The product check looks at the result before the photo, and a good answer from the live test (30 Dec 2026) reads as clean.
+const pc = productCheckInstructions(candleAsked);
+assert.ok(pc.includes(candleAsked) && pc.indexOf('- "result_parts"') < pc.indexOf('- "photo_parts"'));
+const cleanLive = parseAnalysis('{"scene": "on moss in a forest", "result_parts": ["jar, centre", "lid, right"], "photo_parts": ["jar, centre", "lid, right"], "label_text": "DEWY MOSS soy candle", "seen_text": "DEWY MOSS soy candle", "cut_by_frame": [], "problems": [], "faults": [], "serious": false, "fix": ""}');
+assert.ok(cleanLive && !shouldRemake(cleanLive, "image"));
+assert.equal(checkedNote({ state: "done", result: trustProduct(cleanLive, candleAsked) }), "Checked by our AI before you saw it.");
+// Its real answers for the look with no lid lead to a remake with the lid put back.
+for (const [problem, fault] of [["lid missing in result", "missing_item"], ["lid present in photo but missing in result", "product_changed"]]) {
+  const lost = trustProduct(parseAnalysis(JSON.stringify({ label_text: "DEWY MOSS soy candle", seen_text: "DEWY MOSS soy candle", problems: [problem], faults: [fault], serious: true, fix: "Add the black lid next to the jar as shown in the photo." })), candleAsked);
+  assert.ok(shouldRemake(lost, "image"), problem);
+  assert.match(remakePrompt("x", lost!, "image"), /Add the black lid/);
+}
 
 // The remake's words.
 assert.equal(remakePrompt("a sale sign", garbled, "video"), "Better prompt");

@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getMode } from "@/lib/config";
 import { isFalMediaUrl } from "@/lib/models";
 import { checkPrompt } from "@/lib/safety";
-import { analysisInstructions, IMAGE_ANALYZER, parseAnalysis, SPEECH_CHECKER, VIDEO_ANALYZER } from "@/lib/analyze";
+import { analysisInstructions, IMAGE_ANALYZER, parseAnalysis, productCheckInstructions, SPEECH_CHECKER, VIDEO_ANALYZER } from "@/lib/analyze";
 import { isRealSpeech } from "@/lib/promise";
 import { fal, submitCheck } from "@/lib/fal";
 import { WRITER_MODEL } from "@/lib/backups";
@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
 // POST starts an analysis and returns a job id; GET checks on it. Split like
 // this so slow video analysis never hits the hosting time limit.
 export async function POST(req: Request) {
-  let body: { kind?: string; url?: string; prompt?: string; productUrl?: string; productNote?: string; auto?: boolean };
+  let body: { kind?: string; url?: string; prompt?: string; productUrl?: string; productNote?: string; productShot?: boolean; auto?: boolean };
   try {
     body = await req.json();
   } catch {
@@ -53,11 +53,13 @@ export async function POST(req: Request) {
 
   try {
     const productNote = String(body.productNote ?? "").replace(/\s+/g, " ").trim().slice(0, 300);
-    const instructions = analysisInstructions(kind, prompt, Boolean(productUrl), productNote);
+    // A picture of the person's own product gets its own, stricter instructions. Ad scenes, with people and action, keep the general ones.
+    const productShot = Boolean(productUrl && body.productShot === true);
+    const instructions = productShot ? productCheckInstructions(prompt) : analysisInstructions(kind, prompt, Boolean(productUrl), productNote);
     const { request_id } =
       kind === "video"
         ? await fal.queue.submit(VIDEO_ANALYZER, { input: { video_url: url, prompt: instructions } })
-        : await submitCheck(IMAGE_ANALYZER, { model: WRITER_MODEL(), prompt: instructions, image_urls: productUrl ? [url, productUrl] : [url] });
+        : await submitCheck(IMAGE_ANALYZER, { model: WRITER_MODEL(), prompt: instructions, image_urls: productUrl ? [url, productUrl] : [url], ...(productShot ? { temperature: 0 } : {}) });
     return NextResponse.json({ status: "IN_QUEUE", requestId: request_id, kind });
   } catch (err) {
     console.error("analyze submit failed", err);

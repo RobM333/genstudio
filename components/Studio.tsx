@@ -833,7 +833,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
     const words = askedWords(it);
     const listen = video && it.hasAudio && !asksForSpeech(words);
     const [a, speech, tech] = await Promise.all([
-      checkPart(it.kind, url, words, productPhoto(it)),
+      checkPart(it.kind, url, words, productPhoto(it), undefined, true),
       listen ? speechCheck(url) : Promise.resolve(false),
       freeChecks(it, url),
     ]);
@@ -5873,7 +5873,7 @@ async function analyzeItem(item: Item): Promise<Analysis> {
   const res = await fetch("/api/analyze", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ kind: item.kind, url: item.url, prompt: askedWords(item), productUrl: productPhoto(item) }),
+    body: JSON.stringify({ kind: item.kind, url: item.url, prompt: askedWords(item), productUrl: productPhoto(item), productShot: true }),
   });
   let data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error ?? "Couldn't check this.");

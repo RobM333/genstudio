@@ -225,12 +225,12 @@ export function sceneLengths(job: AdJob): number[] {
  * Asks the checking AI to look at a frame or a scene. Returns null if the check
  * itself fails, because a failed check should never stop the ad.
  */
-export async function checkPart(kind: "image" | "video", url: string, prompt: string, productUrl?: string, productNote?: string): Promise<Analysis | null> {
+export async function checkPart(kind: "image" | "video", url: string, prompt: string, productUrl?: string, productNote?: string, productShot?: boolean): Promise<Analysis | null> {
   try {
     const res = await fetch("/api/analyze", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ kind, url, prompt, productUrl, productNote, auto: true }),
+      body: JSON.stringify({ kind, url, prompt, productUrl, productNote, productShot, auto: true }),
     });
     let data = await res.json().catch(() => ({}));
     if (!res.ok) return null;
