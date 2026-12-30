@@ -5,7 +5,6 @@ import { BRAND_NAME } from "@/lib/appBrand";
 
 export const metadata: Metadata = { title: `Terms of Use · ${BRAND_NAME}` };
 
-// DRAFT for lawyer review. Placeholders in [brackets] must be filled in before launch.
 export default function Terms() {
   return (
     <LegalPage title="Terms of Use">
@@ -102,8 +101,9 @@ export default function Terms() {
           writing to <a href="mailto:hello@toastyfly.com">hello@toastyfly.com</a>. We aim to remove non-consensual intimate imagery within 48 hours of a valid report.
         </li>
         <li>
-          If you believe content infringes your copyright, send a notice to our designated agent at [DMCA agent name,
-          address and email]. Include: your signature, the work you claim is infringed, where the content is, your
+          If you believe content infringes your copyright, send a notice to our copyright agent, ToastyFly Copyright Agent,
+          at <a href="mailto:hello@toastyfly.com">hello@toastyfly.com</a> with &quot;Copyright notice&quot; in the
+          subject line. Include: your signature, the work you claim is infringed, where the content is, your
           contact details, a statement of good-faith belief, and a statement under penalty of perjury that your notice
           is accurate and that you are the owner or authorised to act for them. Users can send a counter-notice. We
           close the accounts of repeat infringers.
@@ -131,9 +131,10 @@ export default function Terms() {
         time without affecting bonuses already fairly earned. Bonus credits follow the same rules as other credits.
       </p>
       <p>
-        [To be completed when paid plans launch: prices, credits and whether they expire, billing and renewals, taxes,
-        cancellation, and refunds. Payments will be handled by our payment processor, and we will not store your card
-        details.]
+        <strong>Paid plans.</strong> Paid plans are not on sale yet. Before they are, we will add their prices, credit
+        rules, billing, renewals, taxes, cancellation and refunds to these Terms and tell you at least 30 days before
+        those terms apply to you. Payments will be handled by our payment processor, and we will not store your card
+        details.
       </p>
 
       <h2>8. No warranty</h2>
@@ -148,7 +149,7 @@ export default function Terms() {
         To the fullest extent the law allows, we are not liable for any indirect, incidental, special, consequential or
         punitive damages, or for lost profits, revenue, data or goodwill, arising from your use of the Service or any
         Output. Our total liability for any claim is limited to the greater of what you paid us in the 12 months before
-        the claim and [US$100]. Some places don&apos;t allow these limits, so they may not all apply to you.
+        the claim and US$100. Some places don&apos;t allow these limits, so they may not all apply to you.
       </p>
 
       <h2>10. Indemnity</h2>
@@ -172,8 +173,12 @@ export default function Terms() {
 
       <h2>13. Disputes and governing law</h2>
       <p>
-        These Terms are governed by the laws of [jurisdiction]. [Lawyer to decide: courts of [venue], or individual
-        arbitration with an opt-out period and a class-action waiver.]
+        These Terms are governed by the laws of the State of California, USA, without regard to its conflict of laws
+        rules. Before starting any legal claim, please write to us at{" "}
+        <a href="mailto:hello@toastyfly.com">hello@toastyfly.com</a> so we can try to sort it out informally within 30
+        days. If we can&apos;t, any dispute will be decided by the state or federal courts located in California, and
+        you and we agree to their jurisdiction. Nothing here takes away rights you have under the consumer protection
+        laws of the place where you live.
       </p>
 
       <h2>14. Contact</h2>
