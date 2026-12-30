@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
-import { checkedNote, lengthProblem, quotedWords, remakePrompt, shapeProblem, shouldRemake, trustText, withTechnical } from "../lib/finalcheck";
+import { checkedNote, lengthProblem, quotedWords, remakePrompt, shapeProblem, shouldRemake, trustProduct, trustText, withTechnical } from "../lib/finalcheck";
 import { checksPicture, extraCost, jobCost } from "../lib/quality";
 import { estimateCost, getModel } from "../lib/models";
-import { parseAnalysis, type Analysis } from "../lib/analyze";
+import { analysisInstructions, parseAnalysis, type Analysis } from "../lib/analyze";
 
 const m = (id: string) => getModel(id)!;
 
@@ -64,6 +64,59 @@ assert.equal(trustText(banner, 'A banner that says "GRAND OPENING SATURDAY"', "v
 const unread = { ...banner, seen: undefined };
 assert.equal(trustText(unread, 'A banner that says "X"'), unread, "nothing read, nothing changed");
 assert.equal(trustText(croissant, "no quotes here"), croissant);
+
+// A person's own product, from the real false alarm (29 Dec 2026): a good candle picture with four "problems".
+const candleAsked = "Advertising photo: the product on soft green moss in a quiet forest. The product is sharp, the hero of the frame, shown whole with its label facing the camera. Premium product photography. Soft natural daylight, bright and fresh.";
+const candle: Analysis = {
+  problems: [
+    "The product is centered, not slightly right of center.",
+    "The label text is not fully visible facing the camera; only the upper part of the label is clearly readable, but the lower part is cropped.",
+    "The candle lid is placed on the moss next to the product but is not described in the user request (they only mentioned the product, not an open lid).",
+    "The camera angle is slightly above eye level rather than exactly at eye level as requested.",
+  ],
+  fix: "Move the product right and remove the lid.",
+  prompt: "",
+  serious: true,
+  faults: ["product_changed"],
+  seen: "DEWY MOSS soy candle",
+  label: "DEWY MOSS\nsoy candle",
+};
+assert.ok(shouldRemake(candle, "image"), "before: a good picture was remade and flagged");
+const calm = trustProduct(candle, candleAsked)!;
+assert.deepEqual(calm.problems, []);
+assert.ok(!shouldRemake(calm, "image"));
+assert.equal(checkedNote({ state: "done", result: calm }), "Checked by our AI before you saw it.");
+// Without proof that the whole label was read, a cropped label is still reported.
+assert.equal(trustProduct({ ...candle, label: undefined }, candleAsked)!.problems.length, 1);
+assert.equal(trustProduct({ ...candle, seen: "DEWY MOSS" }, candleAsked)!.problems.length, 1);
+// Real faults always stay, alone or among small stuff, and the remake is only about them.
+for (const real of [
+  "The black lid from the reference picture is missing.",
+  "The lid is missing, though it was not mentioned in the request.",
+  "The product has no lid next to it, unlike the reference.",
+  "The label is a different colour from the reference photo.",
+  "The label text is cropped and in a different font.",
+  "The label at the center of the jar is blank.",
+  "The jar is a different shape.",
+  "The product is centered but the wax is white instead of amber.",
+  "A second lid lies on the moss, which was not requested.",
+  "The band around the center of the jar is thinner.",
+  "The candle floats above the moss.",
+]) {
+  const r = trustProduct({ ...candle, problems: [...candle.problems, real] }, candleAsked)!;
+  assert.deepEqual(r.problems, [real], real);
+  assert.ok(shouldRemake(r, "image"), real);
+  assert.doesNotMatch(remakePrompt("x", r, "image"), /remove the lid/);
+}
+// Placement counts when the person asked for it themselves.
+assert.equal(trustProduct({ ...candle, problems: ["The product is off-center."] }, "The product centered on a table")!.problems.length, 1);
+assert.equal(trustProduct(null, candleAsked), null);
+
+// The checker is told to compare parts with the photo and to read the photo's label; other checks aren't asked for a label.
+assert.match(analysisInstructions("image", candleAsked, true), /any lid, cap[\s\S]*"label_text"/);
+assert.doesNotMatch(analysisInstructions("image", "a dog"), /label_text|lid, cap/);
+assert.doesNotMatch(analysisInstructions("video", "a dog"), /eye level/);
+assert.equal(parseAnalysis('{"problems": ["The lid is missing."], "seen_text": "DEWY MOSS", "label_text": "DEWY MOSS", "faults": ["product_changed"], "serious": true, "fix": "Add the lid.", "prompt": "p"}')?.label, "DEWY MOSS");
 
 // The remake's words.
 assert.equal(remakePrompt("a sale sign", garbled, "video"), "Better prompt");

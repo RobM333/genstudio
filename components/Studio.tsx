@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ADD_SOUND_MODEL, animateModelFor, EDIT_IMAGE_MODEL, estimateCost, HD_IMAGE_MODEL, HD_VIDEO_MODEL, hdScaleFor, KEYFRAME_MODEL_ID, pictureUsd, PRODUCT_IMAGE_MODEL, type PictureSize, REFERENCE_IMAGE_MODEL, referenceModelFor, COST_NOTE, getModel, MODELS, type AspectRatio, type MediaKind } from "@/lib/models";
 import { allClearlyWrong, CHECK_PICTURE_USD, checksPicture, extraCost, isNewImage, isTextToVideo, jobCost, pickBest, takesFor } from "@/lib/quality";
-import { checkedNote, lengthProblem, remakePrompt, shapeProblem, shouldRemake, trustText, withTechnical, type FinalCheck } from "@/lib/finalcheck";
+import { checkedNote, lengthProblem, remakePrompt, shapeProblem, shouldRemake, trustProduct, trustText, withTechnical, type FinalCheck } from "@/lib/finalcheck";
 import { probeVideo } from "./scriptCheck";
 import { autoAspectRatios, pickModel, type Quality } from "@/lib/router";
 import { brandValues, coverCrop, fillTemplate, sizeLabel, TEMPLATE_CATEGORIES, templateByName, templatesIn, TEMPLATES, type Template, type TemplateCategory, type TemplateSize } from "@/lib/templates";
@@ -130,6 +130,7 @@ type Item = {
   size?: PictureSize; // My Product Studio: a small preview (4 looks) or the big finished picture
   resultToken?: string; // a look's signed result, so the chosen one can be made big from it
   lockFrom?: { url: string; token: string }; // the look this big picture was made from, kept exactly
+  asked?: string; // what the person asked for, when prompt holds our rewritten words (checks go by this)
   unsaved?: boolean; // My Product Studio: not in the gallery until the person presses Add to gallery
   visit?: string; // the browser tab visit it was made in, so this visit's results still show before they're added
 };
@@ -243,6 +244,7 @@ type JobSpec = {
   looks?: { group: string; style: string };
   size?: PictureSize;
   lockFrom?: { url: string; token: string };
+  asked?: string;
 };
 
 /** The name My Product Studio's results carry. */
@@ -825,22 +827,17 @@ export default function Studio({ mode }: { mode: AppMode }) {
     return !it.scale;
   }
 
-  /** The person's own product photo, so the checker can compare the result with it. People are never compared. */
-  function productPhoto(it: Item): string | undefined {
-    return it.kind === "image" ? it.refs?.find((r) => r.kind === "product")?.url : undefined;
-  }
-
   /** One look at a result: the checking AI, a listen for unwanted speech, and the free shape and length checks. */
   async function lookOver(it: Item, url: string): Promise<Analysis | null> {
     const video = it.kind === "video";
-    const words = basePrompt(it);
+    const words = askedWords(it);
     const listen = video && it.hasAudio && !asksForSpeech(words);
     const [a, speech, tech] = await Promise.all([
       checkPart(it.kind, url, words, productPhoto(it)),
       listen ? speechCheck(url) : Promise.resolve(false),
       freeChecks(it, url),
     ]);
-    return withSpeech(withTechnical(trustText(a, words, it.kind), tech, it.kind), speech);
+    return withSpeech(withTechnical(sureOnly(it, a), tech, it.kind), speech);
   }
 
   /** The model that made the picture or video itself (not the sound added afterwards). */
@@ -3038,6 +3035,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
       modelId: PRODUCT_IMAGE_MODEL.id,
       refs: look.refs,
       prompt: look.enhancedPrompt || look.prompt,
+      asked: basePrompt(look),
       aspectRatio: look.aspectRatio,
       enhance: false,
       size: "large",
@@ -5875,7 +5873,7 @@ async function analyzeItem(item: Item): Promise<Analysis> {
   const res = await fetch("/api/analyze", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ kind: item.kind, url: item.url, prompt: basePrompt(item) }),
+    body: JSON.stringify({ kind: item.kind, url: item.url, prompt: askedWords(item), productUrl: productPhoto(item) }),
   });
   let data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error ?? "Couldn't check this.");
@@ -5888,7 +5886,7 @@ async function analyzeItem(item: Item): Promise<Analysis> {
     const next = await r.json().catch(() => ({}));
     data = { ...next, requestId: data.requestId };
   }
-  return data.analysis as Analysis;
+  return item.kind === "image" ? sureOnly(item, data.analysis as Analysis)! : (data.analysis as Analysis);
 }
 
 // Only shown when something is off (demo or locked). Rob asked for no "Live" badge (2026-11-25).
@@ -6043,6 +6041,27 @@ function shownPrompt(it: Item): string {
 function basePrompt(it: Item): string {
   const i = it.prompt.indexOf(". Fix: ");
   return i === -1 ? it.prompt : it.prompt.slice(0, i);
+}
+
+/**
+ * What a check should compare a result with: what the person asked for, never
+ * our own rewritten prompt. The camera and placement details we add there are
+ * hints for the picture model, not something the person is waiting for.
+ */
+function askedWords(it: Item): string {
+  return it.asked ?? basePrompt(it);
+}
+
+/** The person's own product photo, so the checker can compare the result with it. People are never compared. */
+function productPhoto(it: Item): string | undefined {
+  return it.kind === "image" ? it.refs?.find((r) => r.kind === "product")?.url : undefined;
+}
+
+/** A check's result without the findings we know not to trust (lib/finalcheck.ts). */
+function sureOnly(it: Item, a: Analysis | null): Analysis | null {
+  const words = askedWords(it);
+  const read = trustText(a, words, it.kind);
+  return productPhoto(it) ? trustProduct(read, words) : read;
 }
 
 /** The shortest length a model offers that is at least the wanted length. */

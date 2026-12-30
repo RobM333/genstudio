@@ -84,6 +84,48 @@ export function trustText(a: Analysis | null, prompt: string, kind: "image" | "v
   return { ...a, problems, faults, serious: problems.length > 0 && (Boolean(a.serious) || faults.length > 0), fix: problems.length ? a.fix : "" };
 }
 
+// Where the product sits and how high the camera is: a matter of taste unless the person asked for it.
+const PLACEMENT = /\b(off-?)?\s?cent(er|re)(ed|d)?\b|\beye[- ]level\b|\bcamera (angle|height|position)\b/i;
+// Words that mean a complaint is about the product itself, so it's never dropped as a matter of placement.
+const ABOUT_PRODUCT = /\b(missing|gone|absent|lost|chang\w*|differ\w*|colou?rs?|shape|label|logo|lid|cap|text|words?|float\w*|crop\w*|cut off)\b/i;
+// A sentence that says more than where the product sits, or is about the middle of something on it.
+const MORE_THAN_PLACEMENT = /\b(but|and|while|with)\b|;|\bcent(er|re) of the (?!frame|image|picture|photo|scene|shot)/i;
+// "The lid is there but wasn't asked for": the photo decides what belongs to a product, not the words.
+const PART = /\b(lid|cap|stopper|cork|pump|nozzle|straw|strap|box|packaging|wrapper|sleeve|stand|case)\b/i;
+const NOT_ASKED = /\b(not|never|wasn't|isn't|weren't|didn't)\b.{0,30}\b(described|mention(ed)?|request(ed)?|ask(ed)?|specified|part of the (user'?s? )?request)\b/i;
+// Two lids where the photo has one is a real fault.
+const DOUBLED = /\b(second|two|extra|another|duplicate\w*|additional)\b/i;
+const VS_PHOTO = /\b(reference|photo|original)\b|\bmissing\b|\bwrong\b|\bdiffer\w*/i;
+const LABEL_HIDDEN = /crop|cut off|(not|n't) (be )?(fully |clearly |entirely |completely )?(visible|readable|legible|shown)|partly|partially|illegible|unreadable|misspel|garbl/i;
+const LABEL = /\b(label|text|words?|letters|lettering)\b/i;
+const LABEL_LOOK = /\b(colou?rs?|shape|font|logo|design|size|blank|differ\w*)\b/i;
+
+/**
+ * The same idea as trustText, for a picture of the person's own product. A real
+ * check (29 Dec 2026) listed four problems on a good candle picture: a little
+ * off centre, a little above eye level, a lid nobody "asked for" (it's in the
+ * product photo), and a cropped label that was whole. A wrong finding costs us
+ * a remake and the person their trust, so findings of those kinds are dropped.
+ * A part that's missing or a product that changed is always kept.
+ */
+export function trustProduct(a: Analysis | null, asked: string): Analysis | null {
+  if (!a?.problems.length) return a;
+  const label = squash(a.label ?? "");
+  // The checker read every word of the photo's label in the finished picture, so the label isn't cut off or garbled.
+  const labelWhole = label.length >= 3 && squash(a.seen ?? "").includes(label);
+  const problems = a.problems.filter((p) => {
+    if (PLACEMENT.test(p) && !ABOUT_PRODUCT.test(p) && !MORE_THAN_PLACEMENT.test(p) && !PLACEMENT.test(asked)) return false;
+    if (PART.test(p) && NOT_ASKED.test(p) && !DOUBLED.test(p) && !VS_PHOTO.test(p)) return false;
+    if (labelWhole && LABEL.test(p) && LABEL_HIDDEN.test(p) && !LABEL_LOOK.test(p)) return false;
+    return true;
+  });
+  if (problems.length === a.problems.length) return a;
+  if (!problems.length) return { ...a, problems, faults: [], serious: false, fix: "" };
+  const faults = (a.faults ?? []).filter((f) => f !== "garbled_text" || problems.some((p) => LABEL.test(p)));
+  // The checker's fix covered the dropped findings too, so the ones that are left speak for themselves.
+  return { ...a, problems, faults, fix: "" };
+}
+
 /**
  * Whether a remake is worth making: only for the clear faults the promise
  * covers (wrong or missing words, something named that's missing, a product
