@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { AppMode } from "@/lib/config";
 import type { BrandInfo } from "@/lib/brand";
+import type { AspectRatio } from "@/lib/models";
 import { AD_LANGUAGES } from "@/lib/adplan";
 import { formatCreditRange } from "@/lib/pricing";
 import {
@@ -29,6 +30,7 @@ import {
   type ViewBox,
   type Moment,
   type Segment,
+  type Word,
 } from "@/lib/clips";
 import { CAPTIONS_MODEL, RESIZE_VIDEO_MODEL, TRANSCRIBE_MODEL, TRIM_MODEL } from "@/lib/models";
 import { post, waitFor } from "./storyRunner";
@@ -67,7 +69,7 @@ type Job = {
   by?: "ai" | "rules";
 };
 
-export type MadeClip = { url: string; title: string; seconds: number };
+export type MadeClip = { url: string; title: string; seconds: number; ratio?: AspectRatio };
 
 function load(): Job | null {
   try {
@@ -82,8 +84,8 @@ function load(): Job | null {
 }
 
 /** Sends the file straight to storage with a progress bar (our server only hands out the upload address). */
-async function uploadLong(file: File, onProgress: (p: number) => void): Promise<{ url: string; demo: boolean }> {
-  const res = await fetch("/api/upload", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind: "long", type: file.type, size: file.size }) });
+export async function uploadLong(file: Blob, onProgress: (p: number) => void, kind: "long" | "clip" | "recording" = "long"): Promise<{ url: string; demo: boolean }> {
+  const res = await fetch("/api/upload", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind, type: file.type, size: file.size }) });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error ?? "We couldn't upload that video.");
   if (data.demo) return { url: URL.createObjectURL(file), demo: true };
@@ -100,7 +102,7 @@ async function uploadLong(file: File, onProgress: (p: number) => void): Promise<
 }
 
 /** Joining and cutting cost almost nothing and a failed one is free, so they get two more tries. */
-async function tool(body: Record<string, unknown>, model: string): Promise<string> {
+export async function tool(body: Record<string, unknown>, model: string): Promise<string> {
   for (let t = 1; ; t++) {
     try {
       const res = await post("/api/tool", body);
@@ -113,8 +115,13 @@ async function tool(body: Record<string, unknown>, model: string): Promise<strin
   }
 }
 
-/** Listens to the whole video: every word with its time. */
+/** Listens to the whole video, as sentences. */
 async function listen(url: string, seconds: number, language: string): Promise<Segment[]> {
+  return segmentsFrom(await listenWords(url, seconds, language));
+}
+
+/** Every word with its time. */
+export async function listenWords(url: string, seconds: number, language: string): Promise<Word[]> {
   const res = await post("/api/tool", { tool: "transcribe", audioUrl: url, seconds, language });
   if (!res.requestId) return [];
   const started = Date.now();
@@ -122,7 +129,7 @@ async function listen(url: string, seconds: number, language: string): Promise<S
     await new Promise((r) => setTimeout(r, 5000));
     const r = await fetch(`/api/status?modelId=${encodeURIComponent(TRANSCRIBE_MODEL.id)}&requestId=${encodeURIComponent(res.requestId)}`);
     const data = (await r.json().catch(() => ({}))) as { status?: string; chunks?: unknown; error?: string };
-    if (data.status === "COMPLETED") return segmentsFrom(wordsFrom(data.chunks));
+    if (data.status === "COMPLETED") return wordsFrom(data.chunks);
     if (data.status === "FAILED" || !r.ok) throw new Error(data.error ?? "We couldn't hear your video. Please try again.");
   }
   throw new Error("Listening to your video took too long. Please try again.");
@@ -171,7 +178,7 @@ async function grabFrame(url: string, at: number): Promise<Blob | null> {
 }
 
 /** Where the people are in one frame: uploads the frame (free) and takes the quick look (about a cent). */
-async function whoIsWhere(url: string, at: number): Promise<ViewBox | null> {
+export async function whoIsWhere(url: string, at: number): Promise<ViewBox | null> {
   const frame = await grabFrame(url, at);
   if (!frame) return null;
   try {
