@@ -14,7 +14,7 @@ export const STUDIO_PATH = "/studio";
 export type WallGroup = "video" | "product" | "social" | "business";
 
 export type WallItem = {
-  /** A file in public/showcase (made with the app itself, see scripts/fetch-showcase.mjs). */
+  /** A file in public/showcase (made with the app itself, see scripts/fetch-showcase.mjs) or public/wall (product videos made with the app, 2026-12-18). */
   src: string;
   kind: "image" | "video";
   group: WallGroup;
@@ -42,6 +42,10 @@ const pic = (name: string, group: WallGroup, label: string, what: string, templa
  */
 export const WALL: WallItem[] = [
   { src: "/showcase/reveal.mp4", kind: "video", group: "video", label: "Video", what: "A sneaker turning on a neon-lit stand while rain runs down the window", template: "product-reveal" },
+  { src: "/wall/wall-perfume-waterfall.mp4", kind: "video", group: "video", label: "Product video", what: "A perfume bottle on mossy rocks with a waterfall misting behind it" },
+  { src: "/wall/wall-candle.mp4", kind: "video", group: "video", label: "Product video", what: "A candle glowing on a marble kitchen counter with spices around it" },
+  { src: "/wall/wall-perfume-petals.mp4", kind: "video", group: "video", label: "Product video", what: "Petals drifting down beside a perfume bottle and white flowers" },
+  { src: "/wall/wall-perfume-hand.mp4", kind: "video", group: "video", label: "Product video", what: "A hand lifting a perfume bottle from a sunlit table" },
   pic("product-hero", "product", "Product photo", "A frosted glass perfume bottle on wet black stone", "product-hero"),
   pic("story-ad", "social", "Story ad", "An oversized lilac jacket with the headline “The new season drop”", "story-ad"),
   pic("watch", "product", "Brand film still", "A sweeping shot over a city skyline at night for a luxury watch brand", "brand-teaser"),
