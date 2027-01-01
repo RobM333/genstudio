@@ -1274,7 +1274,7 @@ select.text-input { appearance: auto; }
 .founding-steps { margin: 14px 0 0; padding-left: 20px; display: grid; gap: 10px; color: #d6d6e2; }
 .founding-note { margin-top: 14px; }
 .founding-cta { display: flex; justify-content: center; padding: 40px 0 8px; }
-.founding-cta .generate { width: auto; padding: 14px 28px; }
+.founding-cta .btn-solid { width: auto; padding: 14px 28px; }
 .founding-foot { text-align: center; padding-top: 32px; }
 @media (max-width: 860px) {
   .founding-hero { grid-template-columns: 1fr; gap: 28px; padding-top: 28px; }
@@ -2469,38 +2469,25 @@ input:where([type="range"]) { accent-color: #c9cfdd; }
 .founding-btn:hover .founding-btn-arrow { transform: translateX(3px); }
 .founding-btn:focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; }
 @media (prefers-reduced-motion: reduce) { .founding-btn-edge { animation: none; } .founding-btn, .founding-btn-arrow { transition: none; } }
-/* "Launching Soon" on the founding page (Rob, 2027-01-01: centred, more wow). Same dark glass and sweeping edge
-   as the founding button, with a light that glides through the words and a slow breathing glow. */
+/* Founding page buttons (Rob, 2027-01-01: clean, sharp and professional, no glow or moving light).
+   Flat shapes, 10px corners, one brand colour. */
 .founding-top-launch { display: grid; grid-template-columns: 1fr auto 1fr; }
 .founding-top-launch > :first-child { justify-self: start; }
-.launch-pill {
-  position: relative; isolation: isolate; display: inline-flex; align-items: center; gap: 14px; padding: 16px 32px 16px 26px;
-  border-radius: 999px; background: linear-gradient(160deg, rgba(34,36,52,0.96), rgba(16,16,24,0.96)); transition: transform .2s ease;
+.launch-badge {
+  padding: 15px 30px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.28); background: var(--panel-solid);
+  font-size: 24px; font-weight: 600; line-height: 1.2; letter-spacing: -0.02em; white-space: nowrap; transition: border-color .15s, background .15s;
 }
-.launch-pill::before {
-  content: ""; position: absolute; inset: 0; z-index: -2; border-radius: inherit; pointer-events: none;
-  box-shadow: 0 0 44px -2px rgba(127,231,255,0.5), 0 0 90px -6px rgba(155,140,255,0.65);
-  animation: launch-glow 3.6s ease-in-out infinite;
+.launch-badge span { background: var(--spectrum-text); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.launch-badge:hover { border-color: rgba(255,255,255,0.55); background: var(--panel-2); }
+.btn-solid {
+  display: flex; align-items: center; justify-content: center; width: 100%; padding: 14px 20px; border: 0; border-radius: 10px;
+  background: #a6efff; color: #0b1016; font-size: 15px; font-weight: 600; letter-spacing: -0.01em; transition: background .15s;
 }
-.launch-pill .glass-svg { flex: none; filter: drop-shadow(0 0 10px rgba(225,232,255,0.8)); }
-.launch-pill-text {
-  font-size: 28px; font-weight: 800; line-height: 1.15; letter-spacing: -0.02em; white-space: nowrap; color: transparent;
-  background: linear-gradient(100deg, #a6efff 0%, #b8adff 35%, #ffffff 50%, #b8adff 65%, #a6efff 100%) 0 0 / 200% 100%;
-  -webkit-background-clip: text; background-clip: text; animation: launch-shine 5s linear infinite;
-}
-.launch-pill:hover { transform: translateY(-2px); }
-.launch-pill:focus-visible { outline: 2px solid var(--cyan); outline-offset: 4px; }
-@keyframes launch-shine { from { background-position: 200% 0; } to { background-position: 0 0; } }
-@keyframes launch-glow { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
+.btn-solid:hover:not(:disabled) { background: #c4f5ff; }
 @media (max-width: 720px) {
   .founding-top-launch { grid-template-columns: 1fr; justify-items: center; gap: 18px; }
   .founding-top-launch > :first-child { justify-self: center; }
-  .launch-pill { padding: 13px 26px 13px 20px; gap: 11px; }
-  .launch-pill-text { font-size: 23px; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .launch-pill::before, .launch-pill-text { animation: none; }
-  .launch-pill { transition: none; }
+  .launch-badge { padding: 12px 24px; font-size: 20px; }
 }
 /* Hero: the founding button on its own line, "See how it works" smaller and quieter underneath (Rob, 2026-12-04). */
 .l-hero-actions { flex-direction: column; align-items: center; gap: 10px; }

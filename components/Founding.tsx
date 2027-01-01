@@ -5,7 +5,6 @@ import { useEffect, useState } from "react";
 import { BRAND_LOGO, BRAND_LOGO_SIZE, BRAND_NAME, cleanRefCode, FULL_LINE, LOGO_HAS_NAME, MAKES, OFFER, REFERRAL, spotsLine, TOTAL_SPOTS } from "@/lib/founding";
 import { COPYRIGHT_NOTICE } from "@/lib/appBrand";
 import { FREE_MONTH_MAKES, foundingPriceShort, SHARE_LINE } from "@/lib/foundingOffer";
-import { GlassIcon } from "@/components/GlassIcon";
 
 // Public "Founding 100" sign-up page. Works without the app password.
 // Sign-ups go to /api/founding (kept in Netlify Blobs) and a copy goes to
@@ -170,10 +169,8 @@ export default function Founding() {
             <span className="founding-brand">{BRAND_NAME}</span>
           )}
         </Link>
-        <a href="#claim" className="launch-pill" aria-label="Launching Soon: claim a founding spot">
-          <span className="founding-btn-edge" aria-hidden />
-          <GlassIcon name="spark" size={26} />
-          <span className="launch-pill-text">Launching Soon</span>
+        <a href="#claim" className="launch-badge" aria-label="Launching Soon: claim a founding spot">
+          <span>Launching Soon</span>
         </a>
       </header>
 
@@ -294,7 +291,7 @@ export default function Founding() {
                   {status.message}
                 </p>
               )}
-              <button type="submit" className="generate small" disabled={status.kind === "sending"}>
+              <button type="submit" className="btn-solid" disabled={status.kind === "sending"}>
                 {status.kind === "sending" ? "Saving your spot…" : full ? "Join the early list" : "Claim my founding spot"}
               </button>
               <p className="muted small founding-fine">Free to claim. No card, so nothing can be charged. No launch date promised.</p>
@@ -357,7 +354,7 @@ export default function Founding() {
       </section>
 
       <section className="founding-cta">
-        <a href="#claim" className="generate small">
+        <a href="#claim" className="btn-solid">
           {full ? "Join the early list" : "Claim a founding spot"}
         </a>
       </section>
