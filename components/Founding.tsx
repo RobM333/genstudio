@@ -2,10 +2,10 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { GlassIcon } from "@/components/GlassIcon";
 import { BRAND_LOGO, BRAND_LOGO_SIZE, BRAND_NAME, cleanRefCode, FULL_LINE, LOGO_HAS_NAME, MAKES, OFFER, REFERRAL, spotsLine, TOTAL_SPOTS } from "@/lib/founding";
 import { COPYRIGHT_NOTICE } from "@/lib/appBrand";
 import { FREE_MONTH_MAKES, foundingPriceShort, SHARE_LINE } from "@/lib/foundingOffer";
+import { GlassIcon } from "@/components/GlassIcon";
 
 // Public "Founding 100" sign-up page. Works without the app password.
 // Sign-ups go to /api/founding (kept in Netlify Blobs) and a copy goes to
