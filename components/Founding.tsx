@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { GlassIcon } from "@/components/GlassIcon";
 import { BRAND_LOGO, BRAND_LOGO_SIZE, BRAND_NAME, cleanRefCode, FULL_LINE, LOGO_HAS_NAME, MAKES, OFFER, REFERRAL, spotsLine, TOTAL_SPOTS } from "@/lib/founding";
 import { COPYRIGHT_NOTICE } from "@/lib/appBrand";
 import { FREE_MONTH_MAKES, foundingPriceShort, SHARE_LINE } from "@/lib/foundingOffer";
@@ -160,7 +161,7 @@ export default function Founding() {
   return (
     <div className="founding">
       <div className="aurora" aria-hidden />
-      <header className="founding-top">
+      <header className="founding-top founding-top-launch">
         <Link href="/" aria-label={`${BRAND_NAME}: see examples`}>
           {BRAND_LOGO ? (
             // eslint-disable-next-line @next/next/no-img-element
@@ -169,9 +170,11 @@ export default function Founding() {
             <span className="founding-brand">{BRAND_NAME}</span>
           )}
         </Link>
-        <span className="badge badge-live">
-          <span className="badge-dot" /> Opening soon
-        </span>
+        <a href="#claim" className="launch-pill" aria-label="Launching Soon: claim a founding spot">
+          <span className="founding-btn-edge" aria-hidden />
+          <GlassIcon name="spark" size={26} />
+          <span className="launch-pill-text">Launching Soon</span>
+        </a>
       </header>
 
       <section className="founding-hero">
