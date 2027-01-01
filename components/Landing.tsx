@@ -7,6 +7,7 @@ import { COPYRIGHT_NOTICE } from "@/lib/appBrand";
 import { GlassIcon, type GlassName } from "@/components/GlassIcon";
 import { TOOLS } from "@/lib/help";
 import { dealColumns, HERO_WALL, makeLink, STUDIO_OPEN, STUDIO_PATH, templateLink, WALL, WALL_FILTERS, wallIn, type WallGroup, type WallItem } from "@/lib/landing";
+import { SEO_PAGES } from "@/lib/seoPages";
 import { TEMPLATE_MEDIA } from "@/lib/showcase";
 import { sizeLabel, TEMPLATES } from "@/lib/templates";
 
@@ -96,6 +97,7 @@ export default function Landing({ signIn = false }: { signIn?: boolean }) {
         </div>
         <div className="l-scrim" aria-hidden />
         <div className="l-hero-text">
+          <p className="l-kicker">AI images, videos and ads for small businesses and creators</p>
           <h1>
             Your AI content producer. <em>Pictures and videos for your brand, checked before you see them.</em>
           </h1>
@@ -317,6 +319,13 @@ export default function Landing({ signIn = false }: { signIn?: boolean }) {
       </section>
 
       <footer className="l-foot muted small">
+        <nav className="l-foot-guides" aria-label="What you can make">
+          {SEO_PAGES.map((p) => (
+            <Link key={p.path} href={p.path}>
+              {p.name}
+            </Link>
+          ))}
+        </nav>
         <Link href="/privacy">Privacy</Link> · <Link href="/terms">Terms</Link> ·{" "}
         <Link href="/acceptable-use">Acceptable use</Link> · <a href={STUDIO_PATH}>Members: open the studio</a>
         <span className="l-foot-legal">{COPYRIGHT_NOTICE}</span>

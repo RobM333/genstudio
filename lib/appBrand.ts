@@ -17,6 +17,12 @@ export const COPYRIGHT_YEAR = 2026;
 /** The copyright and trademark line shown in page footers. */
 export const COPYRIGHT_NOTICE = `© ${COPYRIGHT_YEAR} ${BRAND_OWNER}. All rights reserved. ${BRAND_NAME}™ and the Toasty character are trademarks of ${BRAND_OWNER}.`;
 
+/** The public address, used for links search engines and social apps read. */
+export const SITE_URL = "https://toastyfly.com";
+
+/** What we do in one line (Rob's approved social bio wording, 2026-12-30). */
+export const BRAND_LINE = "Create your own AI images, videos & ads for small businesses and creators";
+
 /** Social media handle (same on every platform). */
 export const BRAND_HANDLE = "@toastyflystudio";
 

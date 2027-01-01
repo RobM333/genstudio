@@ -39,7 +39,7 @@ assert.ok(FULL_LINE.includes("Founding 100 is full"));
 assert.ok(!/\d+\s*%|\$\d/.test(FULL_LINE), "the full message must not promise a discount amount");
 
 // Only the landing page, the sign-up page and what they need skip the app password
-for (const p of ["/", "/founding", "/founding/", "/checklist", "/api/founding", "/privacy", "/terms", "/acceptable-use", "/__forms.html"]) {
+for (const p of ["/", "/founding", "/founding/", "/checklist", "/ai-product-photos", "/ai-video-ads", "/ai-tools-for-creators", "/robots.txt", "/sitemap.xml", "/api/founding", "/privacy", "/terms", "/acceptable-use", "/__forms.html"]) {
   assert.equal(isPublicPath(p), true, p);
 }
 for (const p of ["/studio", "/studio/", "/pricing", "/api/founding/list", "/api/generate", "/foundingx", "/checklistx", "/founding/list", "/api/founding/../generate"]) {
