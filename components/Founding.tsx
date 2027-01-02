@@ -160,7 +160,7 @@ export default function Founding() {
   return (
     <div className="founding">
       <div className="aurora" aria-hidden />
-      <header className="founding-top">
+      <header className="founding-top founding-top-launch">
         <Link href="/" aria-label={`${BRAND_NAME}: see examples`}>
           {BRAND_LOGO ? (
             // eslint-disable-next-line @next/next/no-img-element
@@ -169,9 +169,9 @@ export default function Founding() {
             <span className="founding-brand">{BRAND_NAME}</span>
           )}
         </Link>
-        <span className="badge badge-live">
-          <span className="badge-dot" /> Opening soon
-        </span>
+        <a href="#claim" className="launch-badge" aria-label="Launching Soon: claim a founding spot">
+          <span>Launching Soon</span>
+        </a>
       </header>
 
       <section className="founding-hero">
@@ -291,7 +291,7 @@ export default function Founding() {
                   {status.message}
                 </p>
               )}
-              <button type="submit" className="generate small" disabled={status.kind === "sending"}>
+              <button type="submit" className="btn-solid" disabled={status.kind === "sending"}>
                 {status.kind === "sending" ? "Saving your spot…" : full ? "Join the early list" : "Claim my founding spot"}
               </button>
               <p className="muted small founding-fine">Free to claim. No card, so nothing can be charged. No launch date promised.</p>
@@ -354,7 +354,7 @@ export default function Founding() {
       </section>
 
       <section className="founding-cta">
-        <a href="#claim" className="generate small">
+        <a href="#claim" className="btn-solid">
           {full ? "Join the early list" : "Claim a founding spot"}
         </a>
       </section>
