@@ -4951,8 +4951,6 @@ export default function Studio({ mode }: { mode: AppMode }) {
       <h1 className="home-title">
         What do you want to <em>make</em> today?
       </h1>
-      <StartCards onGo={goPlace} />
-      <p className="home-or">Or just describe it here</p>
       {ADVERTISE_PROMISE && (
         <p className="home-promise">
           <InlineIcon name="shield" /> Pay only for videos that work. <Link href="/pricing#promise">How it works</Link>
@@ -5071,6 +5069,10 @@ export default function Studio({ mode }: { mode: AppMode }) {
       </button>
 
       {notices}
+
+      {/* The describe box leads (Rob, 2027-01-02): most people just want to type an idea, the guided tools come after. */}
+      <p className="home-or">Or pick what you want to make</p>
+      <StartCards onGo={goPlace} />
 
       <section className="home-section">
         <div className="section-head">

@@ -45,7 +45,7 @@ export function useIsNewcomer(): boolean {
   return fresh;
 }
 
-/** The big "What do you want to make?" cards on Home. The first one, My Product Studio, is the front door and runs full width. */
+/** The big "What do you want to make?" cards on Home, under the describe box. The first one, My Product Studio, runs full width. */
 export function StartCards({ onGo }: { onGo: (p: Place) => void }) {
   return (
     <>
@@ -54,10 +54,7 @@ export function StartCards({ onGo }: { onGo: (p: Place) => void }) {
           <button key={c.place} role="listitem" className={i === 0 ? "start-card start-hero" : "start-card"} onClick={() => onGo(c.place)}>
             <GlassIcon name={c.place} size={i === 0 ? 26 : 19} tile />
             <span className="start-text">
-              <strong>
-                {c.title}
-                {i === 0 && <span className="start-here">Start here</span>}
-              </strong>
+              <strong>{c.title}</strong>
               <span>{c.sub}</span>
             </span>
             <span className="start-arrow" aria-hidden>
