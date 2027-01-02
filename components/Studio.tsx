@@ -47,6 +47,7 @@ import { logAutoRemake, logFreeRemake, logReturned, logTurnedDownRemake, logUsed
 import { canFreeRemake, fitsAllowance } from "@/lib/remake";
 import { creditsForUsd } from "@/lib/accounts/credits";
 import AccountChip from "./account/AccountChip";
+import { useAccount } from "./account/Account";
 import SignOutButton from "./account/SignOutButton";
 import FeedbackForm from "./FeedbackForm";
 import { loadTalk, saveTalk, TalkForm, type TalkSetup } from "./TalkingVideo";
@@ -65,6 +66,8 @@ import FilmSet, { draftFromJob } from "./FilmSet";
 import ScriptToVideo from "./ScriptToVideo";
 import PostPack from "./PostPack";
 import EverySize from "./EverySize";
+import MakeItPop from "./MakeItPop";
+import { POP_NAME } from "@/lib/pop";
 import ClipMyVideo, { CLIPS_NAME, type MadeClip } from "./ClipMyVideo";
 import { buildScript } from "./scriptRunner";
 import { buildMinutes, captionsFile, newScriptJob, SCRIPT_NAME, scriptCost, scriptSeconds, type ScriptJob } from "@/lib/script";
@@ -292,7 +295,7 @@ const BRAND_MARK = "\n\nOn brand: ";
 /** Asking for a picture in another shape, like "other shapes" or "make it vertical for TikTok". */
 const RESHAPE = /\b(other shapes?|resize|re-size|reshape|(make it|turn it into|as an?) (vertical|square|landscape|portrait|wide|tall)|9:16|1:1|16:9|(for|to fit) (tiktok|reels?|shorts|instagram|youtube))\b/i;
 const SHAPE_USES: Record<string, string> = { "9:16": "TikTok, Reels and Shorts", "1:1": "the Instagram feed", "16:9": "YouTube and websites" };
-type View = "home" | "create" | "product" | "templates" | "gallery" | "brand" | "film" | "script" | "sizes" | "clips";
+type View = "home" | "create" | "product" | "templates" | "gallery" | "brand" | "film" | "script" | "sizes" | "clips" | "pop";
 const STORAGE_KEY = "genstudio.gallery.v1";
 const MAX_ITEMS = 200;
 
@@ -329,7 +332,12 @@ function saveItems(items: Item[]) {
   }
 }
 
+/** Without accounts (a test copy on its own) everything is open. */
+const canUsePop = (account: ReturnType<typeof useAccount>) => (account ? Boolean(account.me.pop) : true);
+
 export default function Studio({ mode }: { mode: AppMode }) {
+  // Make it pop is only shown to people it's open to (just the owner for now).
+  const canPop = canUsePop(useAccount());
   const [kind, setKind] = useState<MediaKind>("image");
   const models = useMemo(() => MODELS.filter((m) => m.kind === kind), [kind]);
   const [choice, setChoice] = useState<string>(AUTO); // "auto" or a model id
@@ -577,7 +585,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
     const t = TEMPLATES.find((x) => x.id === params.get("template"));
     const v = params.get("view");
     if (t) startTemplate(t);
-    else if (v === "create" || v === "product" || v === "templates" || v === "gallery" || v === "brand" || v === "film" || v === "script" || v === "sizes" || v === "clips") {
+    else if (v === "create" || v === "product" || v === "templates" || v === "gallery" || v === "brand" || v === "film" || v === "script" || v === "sizes" || v === "clips" || (v === "pop" && canPop)) {
       if (v === "brand") setBrandTab(hasBrand(brand) ? "create" : "learn");
       setView(v);
     } else return;
@@ -1901,14 +1909,14 @@ export default function Studio({ mode }: { mode: AppMode }) {
 
   /** Opens a design from Canva as a finished picture, with what to do next. Bringing it in costs nothing. */
   /** Clip My Video: each finished clip goes to the gallery (its steps were charged as they ran). */
-  function saveClip(c: MadeClip) {
+  function saveClip(c: MadeClip, tool = CLIPS_NAME) {
     const item: Item = {
       id: crypto.randomUUID(),
       kind: "video",
       modelId: "clip",
-      modelName: CLIPS_NAME,
+      modelName: tool,
       prompt: c.title,
-      aspectRatio: "9:16",
+      aspectRatio: c.ratio ?? "9:16",
       duration: Math.round(c.seconds),
       status: "done",
       url: c.url,
@@ -5222,8 +5230,9 @@ export default function Studio({ mode }: { mode: AppMode }) {
     { place: "film", label: FILM_NAME, icon: "film" },
     { place: "script", label: SCRIPT_NAME, icon: "script" },
     { place: "clips", label: CLIPS_NAME, icon: "clips" },
+    ...(canPop ? [{ place: "pop" as View, label: POP_NAME, icon: "star" as GlassName }] : []),
   ];
-  const moreShown = moreOpen || view === "film" || view === "script" || view === "clips" || (view === "create" && talkMode);
+  const moreShown = moreOpen || view === "film" || view === "script" || view === "clips" || view === "pop" || (view === "create" && talkMode);
 
   return (
     <div className={menuShut ? (peeking ? "app menu-shut menu-peek" : "app menu-shut") : menuOpen && view !== "home" ? "app menu-over" : "app"}>
@@ -5344,6 +5353,17 @@ export default function Studio({ mode }: { mode: AppMode }) {
                   <small>Short clips from a long video</small>
                 </span>
               </button>
+              {canPop && (
+                <button className={view === "pop" ? "nav-item active" : "nav-item"} onClick={() => go("pop")} title="Effects for a video you filmed yourself">
+                  <span className="nav-icon" aria-hidden>
+                    <GlassIcon name="star" size={18} />
+                  </span>
+                  <span className="nav-two">
+                    {POP_NAME}
+                    <small>Effects for a video you filmed</small>
+                  </span>
+                </button>
+              )}
               <button className={view === "create" && talkMode ? "nav-item active" : "nav-item"} onClick={() => goPlace("talk")} title="A video of you saying anything you type, in your own voice">
                 <span className="nav-icon" aria-hidden>
                   <GlassIcon name="talk" size={18} />
@@ -5399,12 +5419,12 @@ export default function Studio({ mode }: { mode: AppMode }) {
         </footer>
       </aside>
 
-      <MobileNav current={view} onGo={goPlace} onFeedback={() => setFeedbackOpen(true)} />
+      <MobileNav current={view === "pop" ? "clips" : view} onGo={goPlace} onFeedback={() => setFeedbackOpen(true)} />
       {feedbackOpen && <FeedbackForm page={view} onClose={() => setFeedbackOpen(false)} />}
 
       <main className="main" id="top">
         <p className="sr-only" role="status">{spoken}</p>
-        {(view !== "create" || composing || !selected) && <FirstTip key={view} place={view} />}
+        {view !== "pop" && (view !== "create" || composing || !selected) && <FirstTip key={view} place={view} />}
         {view === "home" && homeView}
         {view === "create" && (
           <>
@@ -5459,6 +5479,9 @@ export default function Studio({ mode }: { mode: AppMode }) {
         {view === "clips" && (
           <ClipMyVideo mode={mode} brand={brandOn ? brandInfo(brand) : undefined} language={languageFromLocale(typeof navigator === "undefined" ? undefined : navigator.language)} onSaved={saveClip} />
         )}
+        {view === "pop" && canPop && (
+          <MakeItPop mode={mode} brand={brandOn ? brandInfo(brand) : undefined} language={languageFromLocale(typeof navigator === "undefined" ? undefined : navigator.language)} onSaved={(c) => saveClip(c, POP_NAME)} />
+        )}
         {view === "sizes" && (
           <EverySize
             mode={mode}
@@ -5471,7 +5494,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
         {view === "brand" && <BrandKit brand={brand} onChange={setBrand} mode={mode} onUseIdea={makeIdea} eleven={eleven} onEleven={setEleven} tab={brandTab} onTab={(t) => { setBrandTab(t); window.scrollTo({ top: 0 }); }} onMake={makeForBrand} />}
       </main>
 
-      <Toasty place={view === "create" ? (adMode ? "ad" : talkMode ? "talk" : kind) : view} onGo={goPlace} />
+      <Toasty place={view === "create" ? (adMode ? "ad" : talkMode ? "talk" : kind) : view === "pop" ? "clips" : view} onGo={goPlace} />
 
       {askTerms && (
         <AgreeModal
