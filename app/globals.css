@@ -2690,25 +2690,6 @@ details[open] > summary > .fold-cta::after { content: "Close"; }
 .nav-two { display: grid; gap: 1px; line-height: 1.25; }
 .nav-two small { font-size: 11px; color: var(--faint); font-weight: 400; }
 
-/* Gallery: when each one was made */
-.gallery-grid { columns: 4 240px; column-gap: 14px; }
-.gallery-grid figure { margin: 0 0 16px; break-inside: avoid; }
-.gallery-grid .tile { margin: 0; }
-.gallery-grid figcaption { padding: 6px 4px 0; }
-.gallery-sort { margin-left: 4px; }
-
-.talk-privacy { margin-bottom: 16px; padding: 12px 14px; border: 1px solid var(--line-strong); border-radius: 14px; background: rgba(255,255,255,0.02); }
-.talk-privacy ul { margin: 8px 0; padding-left: 18px; display: grid; gap: 5px; line-height: 1.5; }
-
-/* Free photo checklist (/checklist, public): our videos send people here. */
-.checklist-hero { align-items: center; }
-.checklist-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 10px; }
-.checklist-actions .btn { padding: 12px 20px; font-size: 16px; text-decoration: none; }
-.checklist-next { margin-top: 32px; }
-.checklist-next p { margin: 0 0 12px; font-size: 17px; }
-.checklist-sheet { display: block; max-width: 400px; width: 100%; margin: 0 auto; border-radius: 20px; overflow: hidden; border: 1px solid var(--line-strong); box-shadow: 0 30px 80px -40px rgba(139,124,255,0.6); }
-.checklist-sheet img { display: block; width: 100%; height: auto; }
-
 /* ---------- Clean buttons, everywhere (Rob, 2027-01-02) ----------
    Like the founding page: flat shapes, the same 10px corners on every button, no glow, no shine.
    Main button: flat light blue. Everything else: a thin line. Picked: a thin light blue line. */
@@ -2739,3 +2720,22 @@ details[open] > summary > .fold-cta::after { content: "Close"; }
   .talk-setup .btn { width: fit-content; align-self: flex-start; }
   .g-go .hint, .looks-go ~ .hint, .product-studio .ps-step .hint, .ps-two-prices { text-align: left; }
 }
+
+/* Gallery: when each one was made */
+.gallery-grid { columns: 4 240px; column-gap: 14px; }
+.gallery-grid figure { margin: 0 0 16px; break-inside: avoid; }
+.gallery-grid .tile { margin: 0; }
+.gallery-grid figcaption { padding: 6px 4px 0; }
+.gallery-sort { margin-left: 4px; }
+
+.talk-privacy { margin-bottom: 16px; padding: 12px 14px; border: 1px solid var(--line-strong); border-radius: 14px; background: rgba(255,255,255,0.02); }
+.talk-privacy ul { margin: 8px 0; padding-left: 18px; display: grid; gap: 5px; line-height: 1.5; }
+
+/* Free photo checklist (/checklist, public): our videos send people here. */
+.checklist-hero { align-items: center; }
+.checklist-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 10px; }
+.checklist-actions .btn { padding: 12px 20px; font-size: 16px; text-decoration: none; }
+.checklist-next { margin-top: 32px; }
+.checklist-next p { margin: 0 0 12px; font-size: 17px; }
+.checklist-sheet { display: block; max-width: 400px; width: 100%; margin: 0 auto; border-radius: 20px; overflow: hidden; border: 1px solid var(--line-strong); box-shadow: 0 30px 80px -40px rgba(139,124,255,0.6); }
+.checklist-sheet img { display: block; width: 100%; height: auto; }
