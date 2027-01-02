@@ -337,15 +337,12 @@ export default function Landing({ signIn = false }: { signIn?: boolean }) {
 }
 
 /**
- * The "Claim your founding spot" button (Rob, 2026-12-04: make it more exciting). Dark glass with a slow shimmer
- * running round its cyan-to-violet edge, a silver spark, and the offer underneath. The shimmer stops for people
- * who turn motion off.
+ * The "Claim your founding spot" button (Rob, 2027-01-01: clean and sharp). One flat brand colour, the offer
+ * underneath, no glow, icon or moving light.
  */
 function FoundingButton() {
   return (
     <Link href={CLAIM} className="founding-btn">
-      <span className="founding-btn-edge" aria-hidden />
-      <GlassIcon name="spark" size={22} />
       <span className="founding-btn-text">
         <strong>Claim your founding spot</strong>
         <span>

@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { cleanEmail, cleanMakes, cleanText, foundingFull, spotsLeft, TOTAL_SPOTS } from "@/lib/founding";
+import { cleanEmail, cleanMakes, cleanText, foundingFull, TOTAL_SPOTS } from "@/lib/founding";
 import { addSignup, countSignups, markFullMessageSent } from "@/lib/foundingStore";
 import { recordReferral, refCodeFor } from "@/lib/accounts/referrals";
 import { listInvites } from "@/lib/accounts/store";
@@ -14,8 +14,8 @@ async function foundingInvites(): Promise<number> {
   }
 }
 
-// Public (no app password): the founding sign-up page reads how many spots are
-// left and sends new sign-ups here.
+// Public (no app password): the founding sign-up page reads whether the
+// founding spots are full (never how many are left: Rob, Dec 31) and sends new sign-ups here.
 
 export const dynamic = "force-dynamic";
 
@@ -24,9 +24,9 @@ export async function GET() {
     // Spots go when the owner invites someone, not when they sign up.
     const invited = await foundingInvites();
     const full = foundingFull(invited);
-    return NextResponse.json({ total: TOTAL_SPOTS, left: spotsLeft(invited), full });
+    return NextResponse.json({ total: TOTAL_SPOTS, full });
   } catch {
-    return NextResponse.json({ total: TOTAL_SPOTS, left: null, full: false });
+    return NextResponse.json({ total: TOTAL_SPOTS, full: false });
   }
 }
 
@@ -39,7 +39,7 @@ export async function POST(req: NextRequest) {
   }
 
   // Hidden field that people never see. Bots fill it in; pretend it worked.
-  if (cleanText(body.website)) return NextResponse.json({ ok: true, status: "added", left: null });
+  if (cleanText(body.website)) return NextResponse.json({ ok: true, status: "added" });
 
   const email = cleanEmail(body.email);
   if (!email) return NextResponse.json({ error: "Please check your email address." }, { status: 400 });
@@ -71,7 +71,6 @@ export async function POST(req: NextRequest) {
       ok: true,
       status,
       full,
-      left: spotsLeft(invited),
       number: status === "added" ? taken : null,
       refCode,
       referred: referral === "recorded",

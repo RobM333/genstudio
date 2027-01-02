@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { GlassIcon } from "@/components/GlassIcon";
 import { COPYRIGHT_NOTICE } from "@/lib/appBrand";
 import { BRAND_LOGO, BRAND_LOGO_SIZE, BRAND_NAME, OFFER, TOTAL_SPOTS } from "@/lib/founding";
 
@@ -48,8 +47,6 @@ export default function ChecklistPage() {
           <div className="checklist-next">
             <p>Photo still looks like toast? Toasty can remake it.</p>
             <Link href="/founding#claim" className="founding-btn">
-              <span className="founding-btn-edge" aria-hidden />
-              <GlassIcon name="spark" size={22} />
               <span className="founding-btn-text">
                 <strong>Claim your founding spot</strong>
                 <span>
