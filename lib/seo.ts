@@ -39,3 +39,12 @@ export function siteData(): string {
     ],
   });
 }
+
+/** Questions and answers in the format search engines and AI assistants read. Only for answers shown on the page itself. */
+export function faqData(faq: { q: string; a: string }[]): string {
+  return JSON.stringify({
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: faq.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })),
+  });
+}
