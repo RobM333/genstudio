@@ -2,12 +2,12 @@ import assert from "node:assert/strict";
 import { dealColumns, makeLink, templateLink, WALL, wallIn } from "../lib/landing";
 import { TEMPLATES } from "../lib/templates";
 
-// The wall: only files from the showcase folder, no repeats, a video first.
+// The wall: only files from the showcase and wall folders, no repeats, a video first.
 assert.ok(WALL.length >= 12, "the wall needs enough examples to look full");
 assert.equal(new Set(WALL.map((w) => w.src)).size, WALL.length, "no example twice");
 assert.equal(WALL[0].kind, "video", "the most eye-catching example (a video) comes first");
 for (const w of WALL) {
-  assert.ok(w.src.startsWith("/showcase/"), w.src);
+  assert.ok(/^\/(showcase|wall)\//.test(w.src), w.src);
   assert.equal(w.kind === "video", w.src.endsWith(".mp4"), w.src);
   if (w.template) assert.ok(TEMPLATES.some((t) => t.id === w.template), `unknown template ${w.template}`);
 }
