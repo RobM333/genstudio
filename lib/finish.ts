@@ -15,6 +15,8 @@ export const MIN_FINISH_SECONDS = 1;
 export const MAX_FINISH_SECONDS = 180;
 export const MAX_LINE = 50;
 export const MAX_SPOKEN = 160;
+/** Toasty's own voice, used unless the person or their Brand kit picks another. */
+export const TOASTY_VOICE = "Roger";
 /** How long the ending waits before the voice starts. */
 export const VOICE_WAIT = 0.5;
 
@@ -60,22 +62,46 @@ export function endingHasWords(e: Ending, logo: boolean): boolean {
 }
 
 /** 4 to 8 seconds, by how much there is to read; longer only if the voice needs it. */
-export function endingSeconds(e: Ending, spokenSeconds = 0): number {
+export function endingSeconds(e: Ending, spokenSeconds = 0, wait = VOICE_WAIT): number {
   const words = [e.name, e.does, e.offer, e.small, e.website].join(" ").split(/\s+/).filter(Boolean).length;
   const read = Math.min(8, Math.max(4, 3 + words * 0.3));
-  const voice = spokenSeconds ? VOICE_WAIT + spokenSeconds + 0.7 : 0;
+  const voice = spokenSeconds ? wait + spokenSeconds + 0.7 : 0;
   return Math.round(Math.max(read, voice) * 10) / 10;
 }
 
 export type TimedLine = { text: string; start: number; end: number };
 
 /** The start, middle and end lines with their times. A line stays up to 5 seconds, or until the next one. */
-export function timedLines(lines: string[], seconds: number): TimedLine[] {
-  const on = lines
-    .slice(0, 3)
-    .map((l, i) => ({ text: tidy(l, MAX_LINE), start: (seconds * i) / 3 }))
-    .filter((l) => l.text);
-  return on.map((l, i) => ({ ...l, end: Math.min(l.start + 5, on[i + 1]?.start ?? seconds, seconds) }));
+export const timedLines = (lines: string[], seconds: number): TimedLine[] => voicedLines(lines, [], seconds).lines;
+
+export type VoicedLine = { at: number; seconds: number };
+/** Quiet left between two spoken lines. */
+const BREATH = 0.22;
+
+/**
+ * The lines and their voice-over together. A line waits for the one before to be
+ * said, so the words always appear as they are spoken. `said` has each line's
+ * spoken length, 0 if it has none. `wait` is how long the ending holds its own
+ * voice back, in case the last line runs over.
+ */
+export function voicedLines(lines: string[], said: number[], seconds: number): { lines: TimedLine[]; voices: (VoicedLine | null)[]; wait: number } {
+  const voices: (VoicedLine | null)[] = [null, null, null];
+  const on: TimedLine[] = [];
+  let free = 0;
+  lines.slice(0, 3).forEach((l, i) => {
+    const text = tidy(l, MAX_LINE);
+    if (!text) return;
+    const start = Math.max((seconds * i) / 3, free);
+    const length = said[i] || 0;
+    if (length) {
+      const at = start + 0.08;
+      voices[i] = { at, seconds: length };
+      free = at + length + BREATH;
+    }
+    if (start < seconds - 0.3) on.push({ text, start, end: 0 });
+  });
+  on.forEach((l, i) => (l.end = Math.min(l.start + 5, on[i + 1]?.start ?? seconds, seconds)));
+  return { lines: on, voices, wait: Math.max(VOICE_WAIT, free - seconds) };
 }
 
 const ease = (x: number) => 1 - (1 - Math.min(1, Math.max(0, x))) ** 3;
@@ -153,7 +179,7 @@ export function suggestInstructions(brand?: BrandInfo, looking = false): string 
     looking ? "You are shown one frame of it, or the photo it is made from, and maybe a description and the brand it is for. Go by what you can see." : "You are given a description of it and maybe the brand it is for.",
     `Reply with JSON only: {"lines":["...","...","..."],"does":"...","mood":"sparkle"}`,
     `- "mood": the light effect that suits what is shown. "sparkle": shiny things such as jewellery, glass, perfume, make-up. "glow": warm or cosy things such as candles, food, home, pets. "energy": fast or loud things such as cars, sport, shoes, music, gadgets in action. "clean": simple or serious things such as skincare, tech, clothes, services. "none": only when light effects would be in poor taste, such as a sad or medical subject.`,
-    `- "lines": three short lines shown one after another at the start, middle and end of the video. At most 6 words and ${MAX_LINE} characters each. The first makes people stop scrolling, the second says what matters, the third leads into the brand's ending. Plain, natural words. No hashtags or emoji.`,
+    `- "lines": three short lines shown one after another at the start, middle and end of the video. At most 6 words and ${MAX_LINE} characters each. The first makes people stop scrolling, the second says what matters, the third leads into the brand's ending. They are also read out loud, one after another, so they should sound like one lively thought from a cheeky friend. Plain, natural words. No hashtags or emoji.`,
     `- "does": what the brand does in at most 6 words, such as "Hand-poured soy candles". Leave it empty if you can't tell.`,
     "- Never invent a price, discount, offer, award, number, review, guarantee, ingredient, material or any fact that isn't in what you are given. Don't describe camera moves or lighting.",
     "- Write in the language of the description, or in English if there isn't one.",
@@ -198,8 +224,8 @@ export function spokenFrom(e: Ending): string {
   return full.slice(0, MAX_SPOKEN);
 }
 
-/** Reading the ending out loud is the only part that costs anything. */
-export function spokenCost(text: string): [number, number] {
-  const usd = (Math.max(20, text.length) / 1000) * AD_PRICES.voicePer1000Chars;
+/** The voice-over is the only part that costs anything. */
+export function spokenCost(texts: string[]): [number, number] {
+  const usd = (texts.reduce((n, t) => n + Math.max(20, t.length), 0) / 1000) * AD_PRICES.voicePer1000Chars;
   return [usd, usd * 1.4];
 }

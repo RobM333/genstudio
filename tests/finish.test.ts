@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { blockShow, cleanEnding, EMPTY_ENDING, endingHasWords, endingLayout, endingSeconds, finishOpenTo, lineShow, parseSuggested, shownWebsite, spokenCost, spokenFrom, suggestWithRules, timedLines, type Ending } from "../lib/finish";
+import { blockShow, cleanEnding, EMPTY_ENDING, endingHasWords, endingLayout, endingSeconds, finishOpenTo, lineShow, parseSuggested, shownWebsite, spokenCost, spokenFrom, suggestWithRules, timedLines, voicedLines, type Ending } from "../lib/finish";
 import { formatCreditRange } from "../lib/pricing";
 
 // Only the owner until it's switched on for everyone.
@@ -21,6 +21,17 @@ assert.equal(lineShow(ls[0], 0), 1);
 assert.equal(lineShow(ls[0], 4), 0);
 assert.equal(timedLines(["One", "", ""], 60)[0].end, 5);
 assert.deepEqual(timedLines(["", " ", ""], 6), []);
+
+// Voice-over: each line appears as it is said, voices never overlap, and a long last line holds the ending's voice back.
+for (const [said, secs] of [[[1, 1, 1], 6], [[2.5, 2.5, 2.5], 5], [[0, 3, 0], 6], [[4, 4, 4], 4.6]] as [number[], number][]) {
+  const v = voicedLines(["One", "Two", "Three"], said, secs);
+  const on = v.voices.filter((x) => x !== null);
+  for (let i = 1; i < on.length; i++) assert.ok(on[i].at >= on[i - 1].at + on[i - 1].seconds + 0.2);
+  const last = on.at(-1)!;
+  assert.ok(secs + v.wait >= last.at + last.seconds + 0.2);
+  for (const l of v.lines) assert.ok(l.end > l.start && l.end <= secs);
+}
+assert.deepEqual(voicedLines(["One", "Two", "Three"], [1, 1, 1], 6).lines, timedLines(["One", "Two", "Three"], 6));
 
 // The ending: 4 to 8 seconds to read, longer only for the voice.
 assert.equal(endingSeconds({ ...EMPTY_ENDING, name: "Hi" }), 4);
@@ -54,5 +65,5 @@ assert.equal(parseSuggested("nope"), null);
 assert.equal(suggestWithRules({ name: "Odd Plum" }).lines[1], "This is Odd Plum");
 
 assert.equal(spokenFrom(e), "20% off your first bottle. Go to oddplum.com!");
-assert.equal(formatCreditRange(spokenCost(spokenFrom(e))), "under 1 credit");
+assert.equal(formatCreditRange(spokenCost([spokenFrom(e)])), "under 1 credit");
 console.log("words and ending tests passed");

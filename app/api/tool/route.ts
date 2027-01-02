@@ -63,6 +63,7 @@ type Body = {
   width?: number;
   height?: number;
   position?: string;
+  lively?: boolean;
   srcWidth?: number;
   srcHeight?: number;
 };
@@ -106,7 +107,8 @@ export async function POST(req: Request) {
       if (!checkPrompt(text).ok) return NextResponse.json({ error: "This voiceover line can't be used." }, { status: 422 });
       const voice = AD_VOICES.some((v) => v.id === body.voice) ? String(body.voice) : DEFAULT_VOICE;
       modelId = VOICE_MODEL.id;
-      input = { text, voice, stability: 0.5, similarity_boost: 0.75, speed: 1 };
+      // "lively" is for short, cheeky lines, where a steady voice sounds flat.
+      input = { text, voice, stability: body.lively === true ? 0.32 : 0.5, similarity_boost: 0.75, speed: 1 };
       break;
     }
     case "music": {

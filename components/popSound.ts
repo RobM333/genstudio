@@ -182,9 +182,10 @@ export async function openMusic(url: string): Promise<AudioBuffer> {
 
 /**
  * The sound of a video with words, light and an ending added: its own sound
- * untouched, small sounds that go with them, and the voice reading the ending.
+ * untouched, a small sound or two, and the voice-over.
+ * Voices must be at least 0.2 seconds apart.
  */
-export async function mixEnding(m: { own: AudioBuffer; seconds: number; tail: number; cues: BlingCue[]; spoken: AudioBuffer | null; wait: number }): Promise<AudioBuffer> {
+export async function mixEnding(m: { own: AudioBuffer; seconds: number; tail: number; cues: BlingCue[]; voices: { buffer: AudioBuffer; at: number }[] }): Promise<AudioBuffer> {
   const ctx = new OfflineAudioContext(2, Math.max(1, Math.ceil((m.seconds + m.tail) * RATE)), RATE);
   const play = (buffer: AudioBuffer, at: number, level: number) => {
     const s = ctx.createBufferSource();
@@ -195,20 +196,33 @@ export async function mixEnding(m: { own: AudioBuffer; seconds: number; tail: nu
     s.start(at);
     return g;
   };
+  // The video's own sound steps back while the voice-over talks.
+  const under = ctx.createGain();
+  under.connect(ctx.destination);
   const own = play(m.own, 0, 1);
+  own.disconnect();
+  own.connect(under);
+  for (const v of m.voices) {
+    if (v.at >= m.seconds) continue;
+    const end = v.at + v.buffer.duration;
+    under.gain.setValueAtTime(1, Math.max(0, v.at - 0.1));
+    under.gain.linearRampToValueAtTime(0.3, v.at);
+    under.gain.setValueAtTime(0.3, end);
+    under.gain.linearRampToValueAtTime(1, end + 0.1);
+  }
   if (m.tail) {
     // No sudden stop where the video ends.
     own.gain.setValueAtTime(1, Math.max(0, m.seconds - 0.25));
     own.gain.linearRampToValueAtTime(0, m.seconds);
-    if (m.spoken) {
-      const speech = speechLevel(m.spoken.getChannelData(0), m.spoken.sampleRate);
-      play(m.spoken, m.seconds + m.wait, speech > 0.0005 ? Math.min(6, Math.max(0.25, 0.15 / speech)) : 1);
-    }
+  }
+  for (const v of m.voices) {
+    const speech = speechLevel(v.buffer.getChannelData(0), v.buffer.sampleRate);
+    play(v.buffer, v.at, speech > 0.0005 ? Math.min(6, Math.max(0.25, 0.15 / speech)) : 1);
   }
   const made = new Map<Effect, AudioBuffer>();
   for (const c of m.cues) {
     if (!made.has(c.kind)) made.set(c.kind, effect(ctx, c.kind));
-    play(made.get(c.kind)!, c.at, EFFECT_LEVEL[c.kind] * c.level * 1.8);
+    play(made.get(c.kind)!, c.at, EFFECT_LEVEL[c.kind] * c.level * 1.3);
   }
   const mixed = await ctx.startRendering();
   limit([mixed.getChannelData(0), mixed.getChannelData(1)], RATE, 0.97);

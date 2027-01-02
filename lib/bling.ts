@@ -28,9 +28,9 @@ export function moodFor(about: string): Mood {
 
 // ---------- when things happen ----------
 
-/** When to look for shiny spots: every second or so, at most 21 in a long video. */
+/** When to look for shiny spots: every two seconds or so, at most 21 in a long video. */
 export function glintTimes(seconds: number): number[] {
-  const gap = Math.max(1, seconds / 20);
+  const gap = Math.max(1.9, seconds / 20);
   const out: number[] = [];
   for (let t = 0.4; t + 0.6 <= seconds; t += gap) out.push(Math.round(t * 100) / 100);
   return out;
@@ -146,14 +146,14 @@ export function wordPop(line: TimedLine, i: number, t: number): { show: number; 
 
 // ---------- sounds ----------
 
-export type BlingCue = { at: number; kind: "whoosh" | "pop" | "ding" | "shimmer"; level: number };
+export type BlingCue = { at: number; kind: "whoosh" | "ding" | "shimmer"; level: number };
 
-/** Small sounds that go with what is on screen, and never more than one every third of a second. */
-export function blingCues(mood: Mood, lines: TimedLine[], glints: Glint[], sweeps: number[], seconds: number, tail: number): BlingCue[] {
-  const cues: BlingCue[] = lines.map((l) => ({ at: l.start + 0.02, kind: mood === "energy" && l.start > 0 ? "whoosh" : "pop", level: mood === "energy" ? 1 : 0.7 }));
-  if (mood === "sparkle") glints.filter((g) => g.size > 0.6).forEach((g) => cues.push({ at: g.t, kind: "shimmer", level: 0.7 + 0.3 * g.size }));
-  if (mood === "clean") sweeps.forEach((t) => cues.push({ at: t, kind: "whoosh", level: 0.45 }));
-  if (tail) cues.push({ at: seconds + 0.3, kind: mood === "sparkle" ? "shimmer" : "ding", level: 1 });
-  cues.sort((a, b) => a.at - b.at);
-  return cues.filter((c, i) => !i || c.at - cues[i - 1].at > 0.3 || c.at > seconds);
+/** One small sound as the light first catches, and one as the ending arrives. Never more: they get annoying fast (Rob, 2027-01-01). */
+export function blingCues(mood: Mood, glints: Glint[], sweeps: number[], flashes: number[], seconds: number, tail: number): BlingCue[] {
+  const cues: BlingCue[] = [];
+  if (mood === "sparkle" && glints.length) cues.push({ at: glints[0].t, kind: "shimmer", level: 0.8 });
+  if (mood === "energy" && flashes.length) cues.push({ at: flashes[0], kind: "whoosh", level: 0.9 });
+  if (mood === "clean" && sweeps.length) cues.push({ at: sweeps[0], kind: "whoosh", level: 0.45 });
+  if (tail) cues.push({ at: seconds + 0.3, kind: mood === "sparkle" ? "shimmer" : "ding", level: 0.9 });
+  return cues;
 }

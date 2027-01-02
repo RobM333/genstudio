@@ -4,9 +4,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { AppMode } from "@/lib/config";
 import type { BrandInfo } from "@/lib/brand";
 import { blingCues, flashTimes, isMood, MOODS, sweepTimes, type Glint, type Mood } from "@/lib/bling";
-import { AD_VOICES, DEFAULT_VOICE } from "@/lib/adplan";
+import { AD_VOICES } from "@/lib/adplan";
 import { timeLabel } from "@/lib/clips";
-import { cleanEnding, EMPTY_ENDING, ENDING_LIMITS, endingHasWords, endingSeconds, FINISH_NAME, MAX_FINISH_SECONDS, MAX_LINE, MAX_SPOKEN, MIN_FINISH_SECONDS, spokenCost, spokenFrom, suggestWithRules, timedLines, VOICE_WAIT, WORD_STYLES, type Ending, type Suggested, type WordPlace, type WordStyle } from "@/lib/finish";
+import { cleanEnding, EMPTY_ENDING, ENDING_LIMITS, endingHasWords, endingSeconds, FINISH_NAME, MAX_FINISH_SECONDS, MAX_LINE, MAX_SPOKEN, MIN_FINISH_SECONDS, spokenCost, spokenFrom, suggestWithRules, TOASTY_VOICE, voicedLines, WORD_STYLES, type Ending, type Suggested, type WordPlace, type WordStyle } from "@/lib/finish";
 import { VOICE_MODEL } from "@/lib/models";
 import { MAX_POP_BYTES, outputSize } from "@/lib/pop";
 import { formatCreditRange } from "@/lib/pricing";
@@ -34,15 +34,17 @@ const BLANK = ["", "", ""];
 /** How long a photo is shown before the ending. */
 const PHOTO_SECONDS = 6;
 
-type Saved = { ending: Ending; voice: string; useLogo: boolean };
+type Saved = { ending: Ending; reader: string; useLogo: boolean };
 type Made = { url: string; local: string; id: string };
-type Spoken = { buffer: AudioBuffer; text: string; voice: string };
+/** Everything recorded so far, by voice and words, so nothing is paid for twice. */
+type Recorded = Record<string, AudioBuffer>;
+const lineKey = (voice: string, text: string) => `${voice}|${text}`;
 
 /** The ending they used last time, so it's typed once. */
 function savedEnding(): Saved | null {
   try {
     const o = JSON.parse(localStorage.getItem(KEY) ?? "null");
-    return o && typeof o === "object" ? { ending: cleanEnding(o.ending), voice: String(o.voice ?? ""), useLogo: o.useLogo !== false } : null;
+    return o && typeof o === "object" ? { ending: cleanEnding(o.ending), reader: String(o.reader ?? ""), useLogo: o.useLogo !== false } : null;
   } catch {
     return null;
   }
@@ -88,10 +90,10 @@ export default function WordsAndEnding({ mode, brand, brandLogo, brandVoice, pos
   const [effects, setEffects] = useState(true);
   const [glints, setGlints] = useState<Glint[]>([]);
 
-  const [voice, setVoice] = useState(DEFAULT_VOICE);
+  const [voice, setVoice] = useState(TOASTY_VOICE);
   const [say, setSay] = useState<string | null>(null); // null: follows what's on the ending
-  const [spoken, setSpoken] = useState<Spoken | null>(null);
-  const [spokenOn, setSpokenOn] = useState(true);
+  const [recorded, setRecorded] = useState<Recorded>({});
+  const [voiceOn, setVoiceOn] = useState(true);
 
   const [sound, setSound] = useState<AudioBuffer | null>(null);
   const [progress, setProgress] = useState(0);
@@ -120,7 +122,7 @@ export default function WordsAndEnding({ mode, brand, brandLogo, brandVoice, pos
     setEnding({ ...own, name: own.name || (brand?.name ?? "").slice(0, ENDING_LIMITS.name), website: own.website || (brand?.website ?? "").slice(0, ENDING_LIMITS.website), color: saved || !first ? own.color : first });
     setUseLogo(saved?.useLogo ?? true);
     const ids = AD_VOICES.map((v) => v.id);
-    setVoice([saved?.voice, brandVoice].find((v) => v && ids.includes(v)) ?? DEFAULT_VOICE);
+    setVoice([saved?.reader, brandVoice].find((v) => v && ids.includes(v)) ?? TOASTY_VOICE);
     if (brandLogo) openPicture(brandLogo).then((l) => alive.current && setLogo(l)).catch(() => {});
     if (start) pick(start);
     return () => {
@@ -146,16 +148,20 @@ export default function WordsAndEnding({ mode, brand, brandLogo, brandVoice, pos
   const shownLogo = useLogo ? logo : null;
   const hasEnding = endingOn && endingHasWords(ending, !!shownLogo);
   const sayText = (say ?? spokenFrom(ending)).trim();
-  // The voice is only used while it still says what's written.
-  const voiceNow = hasEnding && spokenOn && spoken && spoken.text === sayText && spoken.voice === voice ? spoken.buffer : null;
-  const tail = hasEnding ? endingSeconds(ending, voiceNow?.duration ?? 0) : 0;
+  // What the voice-over says: the words on the video, then the ending. A recording is only used while it still says what's written.
+  const script = [...(linesOn ? lines : BLANK).map((l) => l.trim()), hasEnding ? sayText : ""];
+  const missing = script.filter((t, i) => t && !recorded[lineKey(voice, t)] && script.indexOf(t) === i);
+  const saidKey = JSON.stringify(voiceOn ? script.map((t) => (t && recorded[lineKey(voice, t)] ? lineKey(voice, t) : "")) : ["", "", "", ""]);
+  const said = useMemo(() => (JSON.parse(saidKey) as string[]).map((k) => (k ? recorded[k] : null)), [saidKey, recorded]);
+  const plan = useMemo(() => voicedLines(linesOn ? lines : BLANK, said.slice(0, 3).map((b) => b?.duration ?? 0), seconds), [lines, linesOn, said, seconds]);
+  const tail = hasEnding ? endingSeconds(ending, said[3]?.duration ?? 0, plan.wait) : 0;
 
   const look = useMemo<FinishLook | null>(() => {
     if (!open) return null;
-    const shown = linesOn ? timedLines(lines, open.seconds) : [];
+    const shown = plan.lines;
     const bling: Bling = { mood, push, seconds: open.seconds, glints, sweeps: sweepTimes(mood, open.seconds), flashes: flashTimes(mood, shown, open.seconds) };
     return { src: { w: open.w, h: open.h }, out: outputSize(open.w, open.h, "original"), lines: shown, bling, popWords, style, place, ending: hasEnding ? ending : null, logo: shownLogo, font };
-  }, [open, lines, linesOn, style, place, ending, hasEnding, shownLogo, font, mood, push, glints, popWords]);
+  }, [open, plan, style, place, ending, hasEnding, shownLogo, font, mood, push, glints, popWords]);
 
   const prepare = useMemo(
     () =>
@@ -167,7 +173,7 @@ export default function WordsAndEnding({ mode, brand, brandLogo, brandVoice, pos
     [look],
   );
 
-  const cues = useMemo(() => (look && effects ? blingCues(look.bling.mood, look.lines, look.bling.glints, look.bling.sweeps, seconds, tail) : []), [look, effects, seconds, tail]);
+  const cues = useMemo(() => (look && effects ? blingCues(look.bling.mood, look.bling.glints, look.bling.sweeps, look.bling.flashes, seconds, tail) : []), [look, effects, seconds, tail]);
   const cueKey = JSON.stringify(cues);
 
   useEffect(() => {
@@ -176,7 +182,12 @@ export default function WordsAndEnding({ mode, brand, brandLogo, brandVoice, pos
     setSound(null);
     // A moment's wait, so the sound isn't mixed again on every letter typed.
     const id = setTimeout(() => {
-      mixEnding({ own: open.voice, seconds: open.seconds, tail, cues: JSON.parse(cueKey), spoken: voiceNow, wait: VOICE_WAIT })
+      const voices = said.flatMap((buffer, i) => {
+        if (!buffer) return [];
+        const at = i < 3 ? plan.voices[i]?.at : open.seconds + plan.wait;
+        return at === undefined ? [] : [{ buffer, at }];
+      });
+      mixEnding({ own: open.voice, seconds: open.seconds, tail, cues: JSON.parse(cueKey), voices })
         .then((s) => !old && setSound(s))
         .catch(() => !old && setError("Your browser couldn't get the sound ready. Please close other tabs and try again."));
     }, 250);
@@ -184,7 +195,7 @@ export default function WordsAndEnding({ mode, brand, brandLogo, brandVoice, pos
       old = true;
       clearTimeout(id);
     };
-  }, [open, tail, cueKey, voiceNow]);
+  }, [open, tail, cueKey, said, plan]);
 
   /** Any change means the finished video is out of date, so making it again is offered. */
   function change(fn: () => void) {
@@ -315,21 +326,23 @@ export default function WordsAndEnding({ mode, brand, brandLogo, brandVoice, pos
     }
   }
 
-  async function readOut() {
-    if (!sayText) return;
-    if (!checkPrompt(sayText).ok) return setError("Please change what the voice says. We can't read those words.");
+  async function addVoice() {
+    if (!missing.length) return;
+    if (!checkPrompt(script.filter(Boolean).join(". ")).ok) return setError("Please change what the voice says. We can't read some of those words.");
     setError("");
-    setBusy("Recording the voice…");
+    setMade(null);
     try {
-      const url = await tool({ tool: "voice", text: sayText, voice }, VOICE_MODEL.id);
-      const buffer = await openMusic(url).catch(() => {
-        throw new Error("The voice was made but didn't load. Please try again.");
-      });
-      if (!alive.current) return;
-      change(() => {
-        setSpoken({ buffer, text: sayText, voice });
-        setSpokenOn(true);
-      });
+      // One at a time. Each is kept as it arrives, so a failure part way never pays twice.
+      for (const [i, text] of missing.entries()) {
+        setBusy(missing.length > 1 ? `Recording the voice-over, line ${i + 1} of ${missing.length}…` : "Recording the voice-over…");
+        const url = await tool({ tool: "voice", text, voice, lively: true }, VOICE_MODEL.id);
+        const buffer = await openMusic(url).catch(() => {
+          throw new Error("The voice was made but didn't load. Please try again.");
+        });
+        if (!alive.current) return;
+        setRecorded((r) => ({ ...r, [lineKey(voice, text)]: buffer }));
+      }
+      setVoiceOn(true);
     } catch (e) {
       setError(why(e));
     } finally {
@@ -346,7 +359,7 @@ export default function WordsAndEnding({ mode, brand, brandLogo, brandVoice, pos
     stop.current = false;
     setSaving("drawing");
     try {
-      localStorage.setItem(KEY, JSON.stringify({ ending, voice, useLogo } satisfies Saved));
+      localStorage.setItem(KEY, JSON.stringify({ ending, reader: voice, useLogo } satisfies Saved));
     } catch {
       // storage full: the ending just won't be remembered
     }
@@ -382,7 +395,7 @@ export default function WordsAndEnding({ mode, brand, brandLogo, brandVoice, pos
       <h1>
         Add the bling. <em>End with your brand.</em>
       </h1>
-      <p className="muted">Words that pop, light and sounds that suit your video or photo, then a last screen with your logo, your offer and your website. You watch it before you save it.</p>
+      <p className="muted">Words that pop, light that suits your video or photo, a voice-over, then a last screen with your logo, your offer and your website. You watch it before you save it.</p>
     </div>
   );
 
@@ -472,6 +485,33 @@ export default function WordsAndEnding({ mode, brand, brandLogo, brandVoice, pos
               )}
             </Row>
           </section>
+          {script.some(Boolean) && (
+            <section className="g-step">
+              <Row icon="speak" name="Voice-over" hint={!missing.length ? (voiceOn ? "Reads your words, then the ending" : "Off") : said.some(Boolean) ? "You changed some words, so they need recording" : "Reads your words, then the ending"} on={voiceOn && said.some(Boolean)} onFlip={() => change(() => setVoiceOn(!voiceOn))} disabled={working || script.every((t) => !t || !recorded[lineKey(voice, t)])}>
+                <label className="fin-field">
+                  <span>Voice</span>
+                  <select className="text-input" value={voice} disabled={working} onChange={(e) => change(() => setVoice(e.target.value))}>
+                    {[...AD_VOICES].sort((a, b) => Number(b.id === TOASTY_VOICE) - Number(a.id === TOASTY_VOICE)).map((v) => (
+                      <option key={v.id} value={v.id}>
+                        {v.id === TOASTY_VOICE ? `Toasty's voice (${v.label.toLowerCase().replace("american", "American")})` : v.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {hasEnding && (
+                  <label className="fin-field">
+                    <span>Ending says</span>
+                    <input className="text-input" value={say ?? spokenFrom(ending)} maxLength={MAX_SPOKEN} disabled={working} onChange={(e) => change(() => setSay(e.target.value))} />
+                  </label>
+                )}
+                {missing.length > 0 && (
+                  <button className="btn btn-light" onClick={addVoice} disabled={working || demo}>
+                    {said.some(Boolean) ? "Record the changed words" : "Add the voice-over"} · {price(spokenCost(missing))}
+                  </button>
+                )}
+              </Row>
+            </section>
+          )}
           <section className="g-step">
             <div className="g-head">
               <GlassIcon name="spark" size={18} />
@@ -488,7 +528,7 @@ export default function WordsAndEnding({ mode, brand, brandLogo, brandVoice, pos
             </div>
             <Row icon="script" name="Words pop in" hint="One word at a time" on={popWords} onFlip={() => change(() => setPopWords(!popWords))} disabled={working} />
             <Row icon="search" name="Slow push in" hint="The picture moves gently closer" on={push} onFlip={() => change(() => setPush(!push))} disabled={working} />
-            <Row icon="sound" name="Sound effects" hint="Small sounds that match" on={effects} onFlip={() => change(() => setEffects(!effects))} disabled={working} />
+            <Row icon="sound" name="Sound effects" hint="One as the light catches, one at the ending" on={effects} onFlip={() => change(() => setEffects(!effects))} disabled={working} />
           </section>
           <section className="g-step">
             <Row icon="tag" name="Your ending" hint={hasEnding ? `A last screen of about ${Math.round(tail)} seconds` : endingOn ? "Fill in any of these" : "Off"} on={endingOn} onFlip={() => change(() => setEndingOn(!endingOn))} disabled={working}>
@@ -528,25 +568,6 @@ export default function WordsAndEnding({ mode, brand, brandLogo, brandVoice, pos
                 </>
               )}
             </Row>
-            {hasEnding && (
-              <>
-                <Row icon="speak" name="A voice reads it" hint={voiceNow ? "Recorded" : spoken && !spokenOn ? "Off" : spoken ? "You changed it, so it needs recording again" : "If you want one"} on={!!voiceNow} onFlip={() => change(() => setSpokenOn(!spokenOn))} disabled={working || !spoken}>
-                  <input className="text-input" value={say ?? spokenFrom(ending)} maxLength={MAX_SPOKEN} aria-label="What the voice says" disabled={working} onChange={(e) => change(() => setSay(e.target.value))} />
-                  <div className="fin-ask">
-                    <select className="text-input" value={voice} aria-label="Voice" disabled={working} onChange={(e) => change(() => setVoice(e.target.value))}>
-                      {AD_VOICES.map((v) => (
-                        <option key={v.id} value={v.id}>
-                          {v.label}
-                        </option>
-                      ))}
-                    </select>
-                    <button className="btn btn-small" onClick={readOut} disabled={working || demo || !sayText}>
-                      {voiceNow ? "Record it again" : "Record the voice"} · {price(spokenCost(sayText))}
-                    </button>
-                  </div>
-                </Row>
-              </>
-            )}
           </section>
           {busy && <p className="clips-keep small"><InlineIcon name="clock" /> {busy}</p>}
           {note && <p className="notice warn">{note}</p>}

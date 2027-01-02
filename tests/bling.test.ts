@@ -51,11 +51,11 @@ assert.ok(wordPop(lines[1], 0, 2.1).show > wordPop(lines[1], 1, 2.1).show);
 assert.deepEqual(wordPop(lines[1], 0, 3.5), { show: 1, scale: 1 });
 assert.deepEqual(wordPop(lines[0], 0, 1.5), { show: 1, scale: 1 });
 
-// Sounds match, aren't crowded, and the ending always gets one.
-for (const mood of ["sparkle", "glow", "energy", "clean", "none"] as Mood[]) {
-  const cues = blingCues(mood, lines, gl, sweepTimes(mood, 6), 6, 5);
-  assert.ok(cues.some((c) => c.at > 6));
-  for (let i = 1; i < cues.length; i++) assert.ok(cues[i].at > 6 || cues[i].at - cues[i - 1].at > 0.3, mood);
-  assert.equal(cues.some((c) => c.kind === "shimmer"), mood === "sparkle");
-}
+// Sounds: at most one in the video and one at the ending, however long it is.
+for (const mood of ["sparkle", "glow", "energy", "clean", "none"] as Mood[])
+  for (const s of [6, 180]) {
+    const cues = blingCues(mood, gl, sweepTimes(mood, s), flashTimes(mood, lines, s), s, 5);
+    assert.ok(cues.filter((c) => c.at < s).length <= 1 && cues.filter((c) => c.at > s).length === 1, mood);
+    assert.equal(blingCues(mood, gl, [], [], s, 0).filter((c) => c.at > s).length, 0);
+  }
 console.log("bling tests passed");
