@@ -125,17 +125,5 @@ export function cleanMakes(raw: unknown): string {
   return typeof raw === "string" && (MAKES as readonly string[]).includes(raw) ? raw : "";
 }
 
-/** Founding spots still open, never below zero. */
-export function spotsLeft(taken: number): number {
-  return Math.max(0, TOTAL_SPOTS - Math.max(0, Math.floor(taken)));
-}
-
-/** "73 of 100 founding spots left", or the line shown once they are all taken. */
-export function spotsLine(left: number): string {
-  if (left <= 0) return `All ${TOTAL_SPOTS} founding spots are taken`;
-  if (left === 1) return `1 of ${TOTAL_SPOTS} founding spots left`;
-  return `${left} of ${TOTAL_SPOTS} founding spots left`;
-}
-
 /** Most sign-ups we accept from one connection in a day, to stop someone filling the list with fake emails. */
 export const MAX_PER_IP_PER_DAY = 5;
