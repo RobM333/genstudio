@@ -26,7 +26,7 @@ export type TopicPage = {
 
 const INVITE = {
   q: "Can I use it today?",
-  a: "ToastyFly is invite only for now. Claim a founding spot and we email you when yours is ready. Founding members get one month of the Creator plan free, with no card needed.",
+  a: "ToastyFly is invite only for now. Claim a founding spot and we email you when yours is ready. Founding members get one month of the Creator plan free, with 500 credits to create with and no card needed.",
 };
 const USE = {
   q: "Can I use what I make in ads and posts?",
