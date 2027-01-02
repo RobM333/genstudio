@@ -84,7 +84,7 @@ function load(): Job | null {
 }
 
 /** Sends the file straight to storage with a progress bar (our server only hands out the upload address). */
-export async function uploadLong(file: Blob, onProgress: (p: number) => void, kind: "long" | "clip" | "recording" = "long"): Promise<{ url: string; demo: boolean }> {
+export async function uploadLong(file: Blob, onProgress: (p: number) => void, kind: "long" | "clip" | "recording" | "picture" = "long"): Promise<{ url: string; demo: boolean }> {
   const res = await fetch("/api/upload", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind, type: file.type, size: file.size }) });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error ?? "We couldn't upload that video.");
@@ -148,7 +148,7 @@ function videoSize(url: string): Promise<{ w: number; h: number }> {
 }
 
 /** One frame of the video as a small JPEG, grabbed in the browser (free). Null if the browser can't. */
-async function grabFrame(url: string, at: number): Promise<Blob | null> {
+export async function grabFrame(url: string, at: number): Promise<Blob | null> {
   try {
     const v = document.createElement("video");
     v.crossOrigin = "anonymous";

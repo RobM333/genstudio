@@ -1,4 +1,5 @@
 import { FEELS, type Feel, type Phrase, type SoundCue } from "@/lib/pop";
+import type { BlingCue } from "@/lib/bling";
 
 // The sound of a "Make it pop" video, mixed in the browser: the person's own
 // voice, evened out, with music that dips while they talk and a few small
@@ -44,8 +45,9 @@ export function limit(channels: Float32Array[], rate: number, ceiling = 0.84) {
     }
 }
 
-function effect(ctx: BaseAudioContext, kind: SoundCue["kind"]): AudioBuffer {
-  const secs = kind === "whoosh" ? 0.32 : kind === "pop" ? 0.09 : 0.7;
+type Effect = SoundCue["kind"] | "shimmer";
+function effect(ctx: BaseAudioContext, kind: Effect): AudioBuffer {
+  const secs = kind === "whoosh" ? 0.32 : kind === "pop" ? 0.09 : kind === "shimmer" ? 1.1 : 0.7;
   const buf = ctx.createBuffer(1, Math.round(RATE * secs), RATE);
   const d = buf.getChannelData(0);
   let low = 0;
@@ -62,11 +64,18 @@ function effect(ctx: BaseAudioContext, kind: SoundCue["kind"]): AudioBuffer {
     } else if (kind === "pop") {
       phase += (2 * Math.PI * (900 - 600 * x)) / RATE;
       d[i] = Math.sin(phase) * Math.min(1, t / 0.003) * (1 - x) ** 2;
+    } else if (kind === "shimmer") {
+      // Five tiny bells running upwards.
+      [1568, 2093, 2637, 3136, 4186].forEach((f, n) => {
+        const s = t - n * 0.055;
+        if (s > 0) d[i] += Math.sin(2 * Math.PI * f * s) * 0.3 * Math.min(1, s / 0.002) * Math.exp(-7 * s);
+      });
+      d[i] *= Math.min(1, (1 - x) * 5);
     } else d[i] = (Math.sin(2 * Math.PI * 1318.5 * t) * 0.6 + Math.sin(2 * Math.PI * 2637 * t) * 0.25) * Math.min(1, t / 0.003) * Math.exp(-6 * t);
   }
   return buf;
 }
-const EFFECT_LEVEL = { whoosh: 0.35, pop: 0.3, ding: 0.2 } as const;
+const EFFECT_LEVEL = { whoosh: 0.35, pop: 0.3, ding: 0.2, shimmer: 0.16 } as const;
 
 export type Mix = { voice: AudioBuffer; music: AudioBuffer | null; cues: SoundCue[]; phrases: Phrase[]; feel: Feel; seconds: number };
 
@@ -172,10 +181,10 @@ export async function openMusic(url: string): Promise<AudioBuffer> {
 }
 
 /**
- * The sound of a video with an ending added: its own sound untouched, a soft
- * chime as the ending arrives, and the voice reading it if there is one.
+ * The sound of a video with words, light and an ending added: its own sound
+ * untouched, small sounds that go with them, and the voice reading the ending.
  */
-export async function mixEnding(m: { own: AudioBuffer; seconds: number; tail: number; chime: boolean; spoken: AudioBuffer | null; wait: number }): Promise<AudioBuffer> {
+export async function mixEnding(m: { own: AudioBuffer; seconds: number; tail: number; cues: BlingCue[]; spoken: AudioBuffer | null; wait: number }): Promise<AudioBuffer> {
   const ctx = new OfflineAudioContext(2, Math.max(1, Math.ceil((m.seconds + m.tail) * RATE)), RATE);
   const play = (buffer: AudioBuffer, at: number, level: number) => {
     const s = ctx.createBufferSource();
@@ -191,11 +200,15 @@ export async function mixEnding(m: { own: AudioBuffer; seconds: number; tail: nu
     // No sudden stop where the video ends.
     own.gain.setValueAtTime(1, Math.max(0, m.seconds - 0.25));
     own.gain.linearRampToValueAtTime(0, m.seconds);
-    if (m.chime) play(effect(ctx, "ding"), m.seconds + 0.3, EFFECT_LEVEL.ding);
     if (m.spoken) {
       const speech = speechLevel(m.spoken.getChannelData(0), m.spoken.sampleRate);
       play(m.spoken, m.seconds + m.wait, speech > 0.0005 ? Math.min(6, Math.max(0.25, 0.15 / speech)) : 1);
     }
+  }
+  const made = new Map<Effect, AudioBuffer>();
+  for (const c of m.cues) {
+    if (!made.has(c.kind)) made.set(c.kind, effect(ctx, c.kind));
+    play(made.get(c.kind)!, c.at, EFFECT_LEVEL[c.kind] * c.level * 1.8);
   }
   const mixed = await ctx.startRendering();
   limit([mixed.getChannelData(0), mixed.getChannelData(1)], RATE, 0.97);

@@ -335,7 +335,7 @@ function saveItems(items: Item[]) {
 }
 
 /** A finished video as the tools that work on finished things need it. */
-const asPost = (it: Item): SizePost => ({ id: it.id, kind: "video", url: it.url!, prompt: it.ad?.plan.title || it.prompt, hasAudio: it.hasAudio });
+const asPost = (it: Item): SizePost => ({ id: it.id, kind: it.kind === "image" ? "image" : "video", url: it.url!, prompt: it.ad?.plan.title || it.prompt, hasAudio: it.hasAudio });
 
 /** Without accounts (a test copy on its own) everything is open. */
 const canUsePop = (account: ReturnType<typeof useAccount>) => (account ? Boolean(account.me.pop) : true);
@@ -4761,7 +4761,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
           <button className="btn btn-light" onClick={() => download(selected)}>
             Download
           </button>
-          {canFinish && selected.status === "done" && selected.kind === "video" && (
+          {canFinish && selected.status === "done" && (selected.kind === "video" || selected.kind === "image") && (
             <button
               className="btn"
               onClick={() => {
@@ -4769,7 +4769,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
                 setToFinish(asPost(selected));
               }}
             >
-              <InlineIcon name="tag" /> Add words and ending
+              <InlineIcon name="tag" /> {selected.kind === "image" ? "Add words and bling" : "Add words, bling and ending"}
             </button>
           )}
           {productResult &&
@@ -5388,13 +5388,13 @@ export default function Studio({ mode }: { mode: AppMode }) {
                 </button>
               )}
               {canFinish && (
-                <button className={view === "finish" ? "nav-item active" : "nav-item"} onClick={() => go("finish")} title="Put words on a video and end it with your brand">
+                <button className={view === "finish" ? "nav-item active" : "nav-item"} onClick={() => go("finish")} title="Words, light, sounds and your own ending, on a video or photo">
                   <span className="nav-icon" aria-hidden>
                     <GlassIcon name="tag" size={18} />
                   </span>
                   <span className="nav-two">
                     {FINISH_NAME}
-                    <small>Your offer and website on a video</small>
+                    <small>Words, bling and your offer</small>
                   </span>
                 </button>
               )}
@@ -5524,7 +5524,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
             brandLogo={brandOn ? brand.pictures.find((r) => r.kind === "logo")?.url : undefined}
             brandVoice={brandOn ? brand.voice : undefined}
             start={toFinish}
-            posts={items.filter((it) => it.status === "done" && it.url && it.kind === "video").map(asPost)}
+            posts={items.filter((it) => it.status === "done" && it.url && (it.kind === "video" || it.kind === "image")).map(asPost)}
             onSaved={(c) => saveClip(c, FINISH_NAME)}
           />
         )}

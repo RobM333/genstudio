@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { AppMode } from "@/lib/config";
 import type { BrandInfo } from "@/lib/brand";
+import { blingCues, flashTimes, isMood, MOODS, sweepTimes, type Glint, type Mood } from "@/lib/bling";
 import { AD_VOICES, DEFAULT_VOICE } from "@/lib/adplan";
 import { timeLabel } from "@/lib/clips";
 import { cleanEnding, EMPTY_ENDING, ENDING_LIMITS, endingHasWords, endingSeconds, FINISH_NAME, MAX_FINISH_SECONDS, MAX_LINE, MAX_SPOKEN, MIN_FINISH_SECONDS, spokenCost, spokenFrom, suggestWithRules, timedLines, VOICE_WAIT, WORD_STYLES, type Ending, type Suggested, type WordPlace, type WordStyle } from "@/lib/finish";
@@ -10,8 +11,9 @@ import { VOICE_MODEL } from "@/lib/models";
 import { MAX_POP_BYTES, outputSize } from "@/lib/pop";
 import { formatCreditRange } from "@/lib/pricing";
 import { checkPrompt } from "@/lib/safety";
-import { tool, uploadLong, type MadeClip } from "./ClipMyVideo";
+import { grabFrame, tool, uploadLong, type MadeClip } from "./ClipMyVideo";
 import type { SizePost } from "./EverySize";
+import { findGlints, type Bling } from "./blingDraw";
 import { drawFinish, finishFontsReady, finishScene, type FinishLook } from "./finishDraw";
 import { GlassIcon, InlineIcon } from "./GlassIcon";
 import { Row } from "./MakeItPop";
@@ -29,6 +31,8 @@ const KEY = "toastyfly.ending.v1";
 const VIDEO_TYPES = ["video/mp4", "video/quicktime", "video/webm"];
 const PICTURE_TYPES = ["image/png", "image/jpeg", "image/webp"];
 const BLANK = ["", "", ""];
+/** How long a photo is shown before the ending. */
+const PHOTO_SECONDS = 6;
 
 type Saved = { ending: Ending; voice: string; useLogo: boolean };
 type Made = { url: string; local: string; id: string };
@@ -76,7 +80,13 @@ export default function WordsAndEnding({ mode, brand, brandLogo, brandVoice, pos
   const [endingOn, setEndingOn] = useState(true);
   const [logo, setLogo] = useState<HTMLImageElement | null>(null);
   const [useLogo, setUseLogo] = useState(true);
-  const [chime, setChime] = useState(true);
+
+  const [mood, setMood] = useState<Mood>("clean");
+  const [picked, setPicked] = useState(false); // we chose the light to suit it
+  const [popWords, setPopWords] = useState(true);
+  const [push, setPush] = useState(true);
+  const [effects, setEffects] = useState(true);
+  const [glints, setGlints] = useState<Glint[]>([]);
 
   const [voice, setVoice] = useState(DEFAULT_VOICE);
   const [say, setSay] = useState<string | null>(null); // null: follows what's on the ending
@@ -142,8 +152,10 @@ export default function WordsAndEnding({ mode, brand, brandLogo, brandVoice, pos
 
   const look = useMemo<FinishLook | null>(() => {
     if (!open) return null;
-    return { src: { w: open.w, h: open.h }, out: outputSize(open.w, open.h, "original"), lines: linesOn ? timedLines(lines, open.seconds) : [], style, place, ending: hasEnding ? ending : null, logo: shownLogo, font };
-  }, [open, lines, linesOn, style, place, ending, hasEnding, shownLogo, font]);
+    const shown = linesOn ? timedLines(lines, open.seconds) : [];
+    const bling: Bling = { mood, push, seconds: open.seconds, glints, sweeps: sweepTimes(mood, open.seconds), flashes: flashTimes(mood, shown, open.seconds) };
+    return { src: { w: open.w, h: open.h }, out: outputSize(open.w, open.h, "original"), lines: shown, bling, popWords, style, place, ending: hasEnding ? ending : null, logo: shownLogo, font };
+  }, [open, lines, linesOn, style, place, ending, hasEnding, shownLogo, font, mood, push, glints, popWords]);
 
   const prepare = useMemo(
     () =>
@@ -155,13 +167,16 @@ export default function WordsAndEnding({ mode, brand, brandLogo, brandVoice, pos
     [look],
   );
 
+  const cues = useMemo(() => (look && effects ? blingCues(look.bling.mood, look.lines, look.bling.glints, look.bling.sweeps, seconds, tail) : []), [look, effects, seconds, tail]);
+  const cueKey = JSON.stringify(cues);
+
   useEffect(() => {
     if (!open) return;
     let old = false;
     setSound(null);
     // A moment's wait, so the sound isn't mixed again on every letter typed.
     const id = setTimeout(() => {
-      mixEnding({ own: open.voice, seconds: open.seconds, tail, chime, spoken: voiceNow, wait: VOICE_WAIT })
+      mixEnding({ own: open.voice, seconds: open.seconds, tail, cues: JSON.parse(cueKey), spoken: voiceNow, wait: VOICE_WAIT })
         .then((s) => !old && setSound(s))
         .catch(() => !old && setError("Your browser couldn't get the sound ready. Please close other tabs and try again."));
     }, 250);
@@ -169,7 +184,7 @@ export default function WordsAndEnding({ mode, brand, brandLogo, brandVoice, pos
       old = true;
       clearTimeout(id);
     };
-  }, [open, tail, chime, voiceNow]);
+  }, [open, tail, cueKey, voiceNow]);
 
   /** Any change means the finished video is out of date, so making it again is offered. */
   function change(fn: () => void) {
@@ -188,29 +203,43 @@ export default function WordsAndEnding({ mode, brand, brandLogo, brandVoice, pos
     setNote("");
     setAbout("");
     setLines(BLANK);
+    setGlints([]);
+    setMood("clean");
+    setPicked(false);
   }
 
-  async function openBlob(blob: Blob, name: string) {
-    const { canMake, openVideo } = await import("./popRender");
+  /** Opens a video or a photo and hands back its address in this browser. */
+  async function openBlob(given: Blob, name: string): Promise<string> {
+    const { canMake, openVideo, photoVideo } = await import("./popRender");
     if (!(await canMake(1080, 1920))) throw new Error(`${FINISH_NAME} needs an up-to-date Chrome or Edge on a computer. This browser can't save videos yet.`);
+    const blob = given.type.startsWith("image/")
+      ? await photoVideo(given, PHOTO_SECONDS).catch(() => {
+          throw new Error("We couldn't open that picture. Please try another one.");
+        })
+      : given;
     const [v] = await Promise.all([openVideo(blob, MAX_FINISH_SECONDS, false), finishFontsReady(font)]);
     if (v.seconds < MIN_FINISH_SECONDS) throw new Error("That video is too short. Please use one that's at least a second long.");
-    if (!alive.current) return;
+    const url = hold(blob);
+    const shiny = await findGlints(url, v.seconds);
+    if (!alive.current) return url;
     setTitle(name);
-    setSrc(hold(blob));
+    setGlints(shiny);
+    setSrc(url);
     setFile(blob);
     setOpen(v);
+    return url;
   }
 
   async function onFile(f: File | undefined) {
     if (picker.current) picker.current.value = "";
     if (!f || working) return;
     startOver();
-    if (!VIDEO_TYPES.includes(f.type)) return setError("Please use an MP4, MOV or WebM video.");
-    if (f.size > MAX_POP_BYTES) return setError("That video is over 500 MB. Please export it at 1080p and try again.");
-    setBusy("Opening your video…");
+    if (![...VIDEO_TYPES, ...PICTURE_TYPES].includes(f.type)) return setError("Please use an MP4, MOV or WebM video, or a JPG, PNG or WebP photo.");
+    if (f.size > MAX_POP_BYTES) return setError("That file is over 500 MB. Please export it at 1080p and try again.");
+    setBusy("Opening it…");
     try {
-      await openBlob(f, f.name.replace(/\.\w+$/, ""));
+      const url = await openBlob(f, f.name.replace(/\.\w+$/, ""));
+      await suggest("", url, true);
     } catch (e) {
       setError(why(e));
     } finally {
@@ -220,14 +249,17 @@ export default function WordsAndEnding({ mode, brand, brandLogo, brandVoice, pos
 
   async function pick(p: SizePost) {
     startOver();
-    setBusy("Opening your video…");
+    setBusy("Opening it…");
     try {
       const r = await fetch(p.url).catch(() => null);
-      if (!r?.ok) throw new Error("We couldn't open that video. Please download it, then add it here with Choose a video.");
-      await openBlob(await r.blob(), p.prompt.slice(0, 80));
+      if (!r?.ok) throw new Error("We couldn't open that one. Please download it, then add it here from your computer.");
+      const blob = await r.blob();
+      // Some storage doesn't say what a file is, but the Gallery knows.
+      const typed = p.kind === "image" && !blob.type.startsWith("image/") ? new Blob([blob], { type: "image/png" }) : blob;
+      const url = await openBlob(typed, p.prompt.slice(0, 80));
       if (!alive.current) return;
       setAbout(p.prompt.slice(0, 1200));
-      await suggest(p.prompt, true);
+      await suggest(p.prompt, url, true);
     } catch (e) {
       setError(why(e));
     } finally {
@@ -235,22 +267,28 @@ export default function WordsAndEnding({ mode, brand, brandLogo, brandVoice, pos
     }
   }
 
-  /** Free to the person. `quiet` is the first try on a video made here: if it fails, they just type their own. */
-  async function suggest(what: string, quiet = false) {
+  /** Free to the person. Looks at one frame, so it suits what's there. `quiet` is the first try: if it fails, they just type their own. */
+  async function suggest(what: string, from: string, quiet = false) {
     setError("");
     setNote("");
-    setBusy("Thinking of some words…");
+    setBusy("Looking at it to pick what suits…");
     try {
       let d: Suggested & { by?: string; error?: string };
-      if (demo) d = { ...suggestWithRules(brand), by: "rules" };
+      if (demo) d = { ...suggestWithRules(brand, what), by: "rules" };
       else {
-        const r = await fetch("/api/finish", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ about: what, brand }) });
+        const still = await grabFrame(from, 0.8);
+        const frame = still ? await uploadLong(still, () => {}, "picture").then((u) => u.url).catch(() => "") : "";
+        const r = await fetch("/api/finish", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ about: what, brand, frame: frame || undefined }) });
         d = await r.json().catch(() => ({}));
         if (!r.ok || !d.lines) throw new Error(d.error ?? "We couldn't think of any words. Please try again, or type your own.");
       }
       if (!alive.current) return;
       change(() => {
         setLines(d.lines);
+        if (isMood(d.mood)) {
+          setMood(d.mood);
+          setPicked(true);
+        }
         setEnding((e) => (e.does || !d.does ? e : { ...e, does: d.does }));
       });
       if (d.by === "rules" && !demo) setNote("Our writer is busy, so these are simple words to start from. Change them to suit.");
@@ -342,35 +380,35 @@ export default function WordsAndEnding({ mode, brand, brandLogo, brandVoice, pos
         <InlineIcon name="tag" /> {FINISH_NAME}
       </span>
       <h1>
-        Say it on screen. <em>End with your brand.</em>
+        Add the bling. <em>End with your brand.</em>
       </h1>
-      <p className="muted">Add a few words to any video, then a last screen with your logo, your offer and your website. You watch it before you save it.</p>
+      <p className="muted">Words that pop, light and sounds that suit your video or photo, then a last screen with your logo, your offer and your website. You watch it before you save it.</p>
     </div>
   );
 
   // ---------- step 1: the video ----------
   if (!open || !look || !prepare) {
-    const videos = posts.filter((p) => p.kind === "video");
+    const made = posts;
     return (
       <div className="guided pop-set" aria-label={FINISH_NAME}>
         {head}
         <section className="g-step">
           <div className="g-head">
-            <h2>Pick a video</h2>
+            <h2>Pick a video or a photo</h2>
           </div>
-          <input ref={picker} type="file" accept={VIDEO_TYPES.join(",")} hidden onChange={(e) => onFile(e.target.files?.[0])} />
+          <input ref={picker} type="file" accept={[...VIDEO_TYPES, ...PICTURE_TYPES].join(",")} hidden onChange={(e) => onFile(e.target.files?.[0])} />
           <button className="btn btn-light" onClick={() => picker.current?.click()} disabled={working || mode === "locked"}>
-            <InlineIcon name="upload" /> {busy || "Choose a video"}
+            <InlineIcon name="upload" /> {busy || "Choose a video or photo"}
           </button>
-          <p className="muted small g-hint">MP4, MOV or WebM, up to 3 minutes. With or without sound. Only use videos you made or have permission to use.</p>
+          <p className="muted small g-hint">Videos: MP4, MOV or WebM, up to 3 minutes, with or without sound. Photos: JPG, PNG or WebP, turned into a {PHOTO_SECONDS} second video. Only use ones you made or have permission to use. To pick what suits it, we send off one small still picture from it.</p>
           {error && <p className="notice warn" role="alert">{error}</p>}
-          {videos.length > 0 && (
+          {made.length > 0 && (
             <>
               <h3 className="everysize-sub">Or pick one you made</h3>
               <div className="everysize-grid">
-                {videos.map((p) => (
+                {made.map((p) => (
                   <button key={p.id} className="everysize-tile" onClick={() => pick(p)} disabled={working} title={p.prompt} aria-label={`Use ${p.prompt.slice(0, 80)}`}>
-                    <video src={p.url} muted playsInline preload="metadata" />
+                    {p.kind === "video" ? <video src={p.url} muted playsInline preload="metadata" /> : /* eslint-disable-next-line @next/next/no-img-element */ <img src={p.url} alt="" loading="lazy" />}
                   </button>
                 ))}
               </div>
@@ -390,7 +428,7 @@ export default function WordsAndEnding({ mode, brand, brandLogo, brandVoice, pos
       <input className="text-input" value={ending[key]} maxLength={ENDING_LIMITS[key]} placeholder={hint} disabled={working} onChange={(e) => edit({ [key]: e.target.value })} />
     </label>
   );
-  const nothing = !look.lines.length && !hasEnding;
+  const nothing = !look.lines.length && !hasEnding && mood === "none";
   return (
     <div className="guided pop-set pop-edit" aria-label={FINISH_NAME}>
       {head}
@@ -425,14 +463,32 @@ export default function WordsAndEnding({ mode, brand, brandLogo, brandVoice, pos
                     ))}
                   </div>
                   <div className="fin-ask">
-                    <input className="text-input" value={about} maxLength={1200} placeholder="What is the video about?" aria-label="What is the video about?" disabled={working} onChange={(e) => setAbout(e.target.value)} />
-                    <button className="btn btn-small" onClick={() => suggest(about)} disabled={working || !about.trim()}>
-                      <InlineIcon name="bulb" /> Suggest words, free
+                    <input className="text-input" value={about} maxLength={1200} placeholder="What is it about? (optional)" aria-label="What is it about?" disabled={working} onChange={(e) => setAbout(e.target.value)} />
+                    <button className="btn btn-small" onClick={() => suggest(about, src)} disabled={working}>
+                      <InlineIcon name="bulb" /> Suggest again, free
                     </button>
                   </div>
                 </>
               )}
             </Row>
+          </section>
+          <section className="g-step">
+            <div className="g-head">
+              <GlassIcon name="spark" size={18} />
+              <h2>Bling</h2>
+              <span className="step-opt">{picked ? "We picked what suits it. Change it if you like." : "Pick what suits it"}</span>
+            </div>
+            <div className="fin-moods" role="radiogroup" aria-label="Light effects">
+              {(Object.keys(MOODS) as Mood[]).map((k) => (
+                <button key={k} role="radio" aria-checked={mood === k} className={mood === k ? "pop-feel on" : "pop-feel"} onClick={() => change(() => (setMood(k), setPicked(false)))} disabled={working}>
+                  <strong>{MOODS[k].label}</strong>
+                  <small>{MOODS[k].hint}</small>
+                </button>
+              ))}
+            </div>
+            <Row icon="script" name="Words pop in" hint="One word at a time" on={popWords} onFlip={() => change(() => setPopWords(!popWords))} disabled={working} />
+            <Row icon="search" name="Slow push in" hint="The picture moves gently closer" on={push} onFlip={() => change(() => setPush(!push))} disabled={working} />
+            <Row icon="sound" name="Sound effects" hint="Small sounds that match" on={effects} onFlip={() => change(() => setEffects(!effects))} disabled={working} />
           </section>
           <section className="g-step">
             <Row icon="tag" name="Your ending" hint={hasEnding ? `A last screen of about ${Math.round(tail)} seconds` : endingOn ? "Fill in any of these" : "Off"} on={endingOn} onFlip={() => change(() => setEndingOn(!endingOn))} disabled={working}>
@@ -474,7 +530,6 @@ export default function WordsAndEnding({ mode, brand, brandLogo, brandVoice, pos
             </Row>
             {hasEnding && (
               <>
-                <Row icon="sound" name="Soft chime" hint="As the ending appears" on={chime} onFlip={() => change(() => setChime(!chime))} disabled={working} />
                 <Row icon="speak" name="A voice reads it" hint={voiceNow ? "Recorded" : spoken && !spokenOn ? "Off" : spoken ? "You changed it, so it needs recording again" : "If you want one"} on={!!voiceNow} onFlip={() => change(() => setSpokenOn(!spokenOn))} disabled={working || !spoken}>
                   <input className="text-input" value={say ?? spokenFrom(ending)} maxLength={MAX_SPOKEN} aria-label="What the voice says" disabled={working} onChange={(e) => change(() => setSay(e.target.value))} />
                   <div className="fin-ask">

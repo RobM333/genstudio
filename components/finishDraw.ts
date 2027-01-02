@@ -1,6 +1,8 @@
 import { FONT_CSS, type BrandFont } from "@/lib/brand";
 import { inkFor, wrapWords } from "@/lib/endcard";
 import { blockShow, endingLayout, lineShow, shownWebsite, type EndBlock, type Ending, type TimedLine, type WordPlace, type WordStyle } from "@/lib/finish";
+import { wordPop } from "@/lib/bling";
+import { drawBling, pushed, type Bling } from "./blingDraw";
 import type { Ctx2D, Picture } from "./popDraw";
 
 // Draws the lines and the last screen of "Words and ending". The preview and
@@ -15,6 +17,9 @@ export type FinishLook = {
   ending: Ending | null;
   logo: HTMLImageElement | null;
   font: BrandFont;
+  bling: Bling;
+  /** Words pop in one at a time, or just fade in. */
+  popWords: boolean;
 };
 export type FinishScene = FinishLook & { blocks: EndBlock[] };
 
@@ -46,14 +51,17 @@ export function drawFinish(ctx: Ctx2D, s: FinishScene, t: number, picture: Pictu
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.globalAlpha = 1;
   if (!picture) return drawEnding(ctx, s, t);
-  picture(ctx, 0, 0, s.src.w, s.src.h, s.out.w, s.out.h);
+  const p = pushed(s.bling, t, s.src.w, s.src.h);
+  picture(ctx, p.x, p.y, p.w, p.h, s.out.w, s.out.h);
+  drawBling(ctx, s.bling, t, p.z, s.out.w, s.out.h);
   for (const l of s.lines) {
     const show = lineShow(l, t);
-    if (show > 0.01) drawLine(ctx, s, l.text, show);
+    if (show > 0.01) drawLine(ctx, s, l, show, t);
   }
 }
 
-function drawLine(ctx: Ctx2D, s: FinishScene, text: string, show: number) {
+function drawLine(ctx: Ctx2D, s: FinishScene, line: TimedLine, show: number, t: number) {
+  const text = line.text;
   const { w, h } = s.out;
   const unit = Math.min(w, h) / 1080;
   const tall = h > w;
@@ -84,16 +92,42 @@ function drawLine(ctx: Ctx2D, s: FinishScene, text: string, show: number) {
     ctx.roundRect(-boxW / 2, -boxH / 2, boxW, boxH, size * 0.42);
     ctx.fill();
   }
+  let n = 0;
   lines.forEach((l, i) => {
     const ly = (i - (lines.length - 1) / 2) * step + size * 0.04;
-    if (bold) {
-      ctx.lineJoin = "round";
-      ctx.strokeStyle = "#000000";
-      ctx.lineWidth = size * 0.19;
-      ctx.strokeText(l, 0, ly);
+    const put = (x: string, at: number) => {
+      if (bold) {
+        ctx.lineJoin = "round";
+        ctx.strokeStyle = "#000000";
+        ctx.lineWidth = size * 0.19;
+        ctx.strokeText(x, at, 0);
+      }
+      ctx.fillStyle = s.style === "light" ? "#0b0b10" : "#ffffff";
+      ctx.fillText(x, at, 0);
+    };
+    if (!s.popWords) {
+      ctx.save();
+      ctx.translate(0, ly);
+      put(l, 0);
+      return ctx.restore();
     }
-    ctx.fillStyle = s.style === "light" ? "#0b0b10" : "#ffffff";
-    ctx.fillText(l, 0, ly);
+    // Outlined words need a little more air between them.
+    const space = ctx.measureText(" ").width + (bold ? size * 0.13 : 0);
+    const parts = l.split(" ");
+    let x = -(parts.reduce((sum, p) => sum + ctx.measureText(p).width, 0) + space * (parts.length - 1)) / 2;
+    for (const word of parts) {
+      const w = ctx.measureText(word).width;
+      const pop = wordPop(line, n++, t);
+      if (pop.show > 0) {
+        ctx.save();
+        ctx.globalAlpha = show * pop.show;
+        ctx.translate(x + w / 2, ly);
+        ctx.scale(pop.scale, pop.scale);
+        put(word, 0);
+        ctx.restore();
+      }
+      x += w + space;
+    }
   });
   ctx.restore();
 }

@@ -13,6 +13,13 @@ export async function askWriter(input: Record<string, unknown>) {
   return runWriter((id, args) => fal.run(id, args), "openrouter/router", input);
 }
 
+/** Asks the writer about a picture and waits for the answer. */
+export async function askLooker(input: Record<string, unknown>) {
+  const { runWriter } = await import("./backups");
+  const { IMAGE_ANALYZER } = await import("./analyze");
+  return runWriter((id, args) => fal.run(id, args), IMAGE_ANALYZER, input);
+}
+
 /** Starts a picture check on the vision writer; tries the backup writer models if the first is gone or down. */
 export async function submitCheck(endpoint: string, input: Record<string, unknown>): Promise<{ request_id: string; model: string }> {
   const { isModelDown, WRITER_MODEL, WRITER_MODELS } = await import("./backups");

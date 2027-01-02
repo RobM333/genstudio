@@ -2790,3 +2790,4 @@ details[open] > summary > .fold-cta::after { content: "Close"; }
   .fin-field { grid-template-columns: minmax(0, 1fr); gap: 4px; }
   .fin-ask { grid-template-columns: minmax(0, 1fr); }
 }
+.fin-moods { display: grid; grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); gap: 8px; margin-bottom: 14px; }

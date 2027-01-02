@@ -49,7 +49,7 @@ assert.deepEqual(cleanEnding(null), EMPTY_ENDING);
 assert.equal(cleanEnding({ color: "red", name: "x".repeat(99) }).name.length, 40);
 
 // Suggested words: cut nothing in half, drop what doesn't fit, and never pass on hashtags.
-assert.deepEqual(parseSuggested('ok {"lines":["Smells like a good idea #ad","' + "x".repeat(60) + '"],"does":"Perfume"}'), { lines: ["Smells like a good idea ad", "", ""], does: "Perfume" });
+assert.deepEqual(parseSuggested('ok {"lines":["Smells like a good idea #ad","' + "x".repeat(60) + '"],"does":"Perfume"}'), { lines: ["Smells like a good idea ad", "", ""], does: "Perfume", mood: "clean" });
 assert.equal(parseSuggested("nope"), null);
 assert.equal(suggestWithRules({ name: "Odd Plum" }).lines[1], "This is Odd Plum");
 

@@ -122,6 +122,35 @@ export async function renderVideo(file: Blob, scene: Drawing, sound: AudioBuffer
   }
 }
 
+/** A photo as a few seconds of still, silent video, so everything that works on a video works on a photo. */
+export async function photoVideo(photo: Blob, seconds: number): Promise<Blob> {
+  const img = await createImageBitmap(photo);
+  const k = Math.min(1, 1080 / Math.min(img.width, img.height), 1920 / Math.max(img.width, img.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(2, Math.round((img.width * k) / 2) * 2);
+  canvas.height = Math.max(2, Math.round((img.height * k) / 2) * 2);
+  const ctx = canvas.getContext("2d", { alpha: false })!;
+  ctx.fillStyle = "#ffffff"; // behind a see-through picture
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+  img.close();
+  const target = new BufferTarget();
+  const output = new Output({ format: new Mp4OutputFormat({ fastStart: "in-memory" }), target });
+  const pictures = new CanvasSource(canvas, { codec: "avc", bitrate: 12e6, keyFrameInterval: 1 });
+  output.addVideoTrack(pictures, { frameRate: 30 });
+  try {
+    await output.start();
+    for (let i = 0; i < Math.round(seconds * 30); i++) await pictures.add(i / 30, 1 / 30);
+    pictures.close();
+    await output.finalize();
+  } catch (e) {
+    await output.cancel().catch(() => {});
+    throw e;
+  }
+  return new Blob([target.buffer!], { type: "video/mp4" });
+}
+
 async function addSound(to: AudioBufferSource, sound: AudioBuffer, second: number, seconds: number) {
   const rate = sound.sampleRate;
   const from = second * rate;
