@@ -1,0 +1,29 @@
+import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
+import { WALL } from "../lib/landing";
+import { isPublicPath } from "../lib/publicPaths";
+import { pageMeta, SHARE_IMAGE, siteData } from "../lib/seo";
+import { SEO_PAGES } from "../lib/seoPages";
+import { SITEMAP_PATHS } from "../lib/sitemap";
+
+// Everything we ask search engines to visit opens without signing in, and has a page.
+for (const p of SITEMAP_PATHS) {
+  assert.ok(isPublicPath(p), `${p} is in the sitemap but behind sign-in`);
+  assert.ok(existsSync(`app${p === "/" ? "" : p}/page.tsx`), `${p} has no page`);
+}
+assert.ok(isPublicPath("/robots.txt") && isPublicPath("/sitemap.xml"));
+assert.ok(!SITEMAP_PATHS.includes("/pricing"), "pricing stays behind sign-in until Rob says so");
+
+// Each topic page is complete, short enough for search results, and keeps our promises honest.
+for (const p of SEO_PAGES) {
+  assert.ok(p.title.length <= 60, `${p.path} title is ${p.title.length} long`);
+  assert.ok(p.description.length <= 160, `${p.path} description is ${p.description.length} long`);
+  for (const e of p.examples) assert.ok(WALL.some((w) => w.src.startsWith(`/showcase/${e}.`)), `${p.path}: no example ${e}`);
+  assert.ok(!/perfect|beginner|no wasted|guarantee|runway|higgsfield|canva|\$\d/i.test(JSON.stringify(p)), p.path);
+}
+assert.equal(new Set(SEO_PAGES.map((p) => p.title)).size, SEO_PAGES.length);
+
+assert.equal(pageMeta(SEO_PAGES[0]).alternates?.canonical, SEO_PAGES[0].path);
+assert.ok(existsSync(`public${SHARE_IMAGE.url}`), "the share picture is missing");
+assert.equal(JSON.parse(siteData())["@graph"].length, 2);
+console.log("seo tests passed");

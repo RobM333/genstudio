@@ -9,6 +9,7 @@ const TITLE = "5 phone photos every product needs";
 export const metadata: Metadata = {
   title: `${TITLE} · ${BRAND_NAME}`,
   description: "A free one-page checklist for anyone who sells things online. Just your phone and a window.",
+  alternates: { canonical: "/checklist" },
   openGraph: { title: TITLE, siteName: BRAND_NAME, images: [{ url: `https://toastyfly.com${FILE}.png`, width: 1080, height: 1920 }] },
 };
 

@@ -2736,6 +2736,15 @@ details[open] > summary > .fold-cta::after { content: "Close"; }
 .checklist-sheet { display: block; max-width: 400px; width: 100%; margin: 0 auto; border-radius: 20px; overflow: hidden; border: 1px solid var(--line-strong); box-shadow: 0 30px 80px -40px rgba(139,124,255,0.6); }
 .checklist-sheet img { display: block; width: 100%; height: auto; }
 
+/* Public pages for people searching by topic (lib/seoPages.ts) */
+.l-foot-guides { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 18px; margin-bottom: 12px; }
+.topic-steps { margin-top: 18px; }
+.topic-hero { align-items: center; }
+.topic-shot { aspect-ratio: 1; }
+.topic-faq { display: grid; gap: 18px; max-width: 760px; margin-top: 18px; }
+.topic-faq h3 { font-size: 17px; margin: 0 0 4px; }
+.topic-faq p { margin: 0; color: #d6d6e2; line-height: 1.55; }
+
 /* Make it pop: watch it on the left, change it on the right */
 .guided.pop-edit { max-width: 1040px; }
 .pop-mine { display: block; max-width: 100%; max-height: 300px; border-radius: 12px; background: #000; margin-bottom: 12px; }
