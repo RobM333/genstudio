@@ -64,8 +64,8 @@ export default function SignIn() {
         return;
       }
       const next = new URLSearchParams(window.location.search).get("next") ?? "";
-      // No "next" page: open My Product Studio, the front door (Rob, 2026-12-04).
-      window.location.href = next.startsWith("/") && !next.startsWith("//") ? next : "/studio?view=product";
+      // No "next" page: open the start screen, where the describe box comes first (Rob, 2027-01-02).
+      window.location.href = next.startsWith("/") && !next.startsWith("//") ? next : "/studio";
     } catch {
       setError("We couldn't reach ToastyFly. Please check your connection.");
     } finally {

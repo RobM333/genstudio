@@ -53,7 +53,7 @@ export const START_CARDS: StartCard[] = [
 
 /** A one-time tip from Toasty the first time someone opens each page. */
 export const FIRST_TIPS: Partial<Record<Place, string>> = {
-  home: "Welcome! Pick what you want to make below, or just type it in the box. Everything shows an estimated price before you spend anything. I'm in the corner if you get stuck.",
+  home: "Welcome! Just type what you want in the box, or pick a tool underneath. Everything shows an estimated price before you spend anything. I'm in the corner if you get stuck.",
   create: "Four steps, top to bottom. Everything already has a good setting, so you can type what you want and press Generate. Not sure what to type? Open \"Want a hand?\" for ideas.",
   product: "Upload a photo of your product, or of yourself, then pick a scene. We keep the real thing as close to your photo as we can, and check it before you see it.",
   templates: "Pick a design, fill in a couple of blanks, and it comes out the right size for where you'll post it.",
@@ -124,7 +124,7 @@ Menu and tools:
 ${TOOLS.map((t) => `- ${t.name} (place "${t.place}"): ${t.plain}`).join("\n")}
 - My Product Studio is the main tool, made for people who sell things online. Film Set, Script to Video, Clip My Video and You, talking are under "More tools" in the menu.
 - Create (place "create") holds Picture, Video clip, Full ad and You, talking as tabs. It's 4 steps: what you're making, describe it, options, generate.
-- Home has "What do you want to make?" cards and a quick typing box.
+- Home ("What do you want to make today?") has a box to describe what you want, with cards for the guided tools under it.
 
 How things work:
 - Everything has good defaults. You can type what you want and press Generate.
@@ -216,7 +216,7 @@ export function offlineAnswer(question: string): HelpReply {
   for (const r of RULES) if (r.test.test(question)) return r.reply;
   return {
     answer:
-      "Good question, and I'm only a slice of toast. Try the \"What do you want to make?\" cards on Home, or email hello@toastyfly.com and a real human will help.",
+      "Good question, and I'm only a slice of toast. Try describing it in the box on Home, or email hello@toastyfly.com and a real human will help.",
     go: "home",
   };
 }
