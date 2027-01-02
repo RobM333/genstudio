@@ -346,7 +346,7 @@ function FoundingButton() {
       <span className="founding-btn-text">
         <strong>Claim your founding spot</strong>
         <span>
-          Founding {TOTAL_SPOTS}: {OFFER.freeMonths} month of {OFFER.freePlan} free, no card
+          Founding {TOTAL_SPOTS}: {OFFER.freeMonths} month free, {OFFER.freeCredits} credits, no card
         </span>
       </span>
       <span className="founding-btn-arrow" aria-hidden>
