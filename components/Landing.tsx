@@ -325,6 +325,7 @@ export default function Landing({ signIn = false }: { signIn?: boolean }) {
               {p.name}
             </Link>
           ))}
+          <Link href="/questions">Questions and answers</Link>
         </nav>
         <Link href="/privacy">Privacy</Link> · <Link href="/terms">Terms</Link> ·{" "}
         <Link href="/acceptable-use">Acceptable use</Link> · <a href={STUDIO_PATH}>Members: open the studio</a>

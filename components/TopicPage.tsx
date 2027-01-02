@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { BRAND_LOGO, BRAND_LOGO_SIZE, BRAND_NAME, COPYRIGHT_NOTICE } from "@/lib/appBrand";
 import { OFFER, TOTAL_SPOTS } from "@/lib/founding";
+import { faqData } from "@/lib/seo";
 import { WALL, type WallItem } from "@/lib/landing";
 import { SEO_PAGES, type TopicPage as Topic } from "@/lib/seoPages";
 
@@ -10,6 +11,7 @@ export default function TopicPage({ page }: { page: Topic }) {
   const [first, ...rest] = page.examples.map((name) => WALL.find((w) => w.src.startsWith(`/showcase/${name}.`))).filter((w): w is WallItem => !!w);
   return (
     <div className="founding">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: faqData(page.faq) }} />
       <div className="aurora" aria-hidden />
       <header className="founding-top">
         <Link href="/" aria-label={`${BRAND_NAME}: see examples`}>
@@ -92,6 +94,7 @@ export default function TopicPage({ page }: { page: Topic }) {
               {p.name}
             </Link>
           ))}
+          <Link href="/questions">Questions and answers</Link>
           <Link href="/checklist">Free photo checklist</Link>
         </nav>
         <Link href="/privacy">Privacy</Link> · <Link href="/terms">Terms</Link> · <Link href="/acceptable-use">Acceptable use</Link>
