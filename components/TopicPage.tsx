@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { GlassIcon } from "@/components/GlassIcon";
 import { BRAND_LOGO, BRAND_LOGO_SIZE, BRAND_NAME, COPYRIGHT_NOTICE } from "@/lib/appBrand";
 import { OFFER, TOTAL_SPOTS } from "@/lib/founding";
 import { WALL, type WallItem } from "@/lib/landing";
@@ -122,8 +121,6 @@ function Shot({ item, big }: { item: WallItem; big?: boolean }) {
 function ClaimButton() {
   return (
     <Link href="/founding#claim" className="founding-btn">
-      <span className="founding-btn-edge" aria-hidden />
-      <GlassIcon name="spark" size={22} />
       <span className="founding-btn-text">
         <strong>Claim your founding spot</strong>
         <span>
