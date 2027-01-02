@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { finishOpenTo } from "@/lib/finish";
 import { popOpenTo } from "@/lib/pop";
 import { accountsOn, isAdminEmail } from "@/lib/accounts/config";
 import { currentUser, signInNeeded } from "@/lib/accounts/current";
@@ -19,7 +20,7 @@ export async function GET(req: Request) {
   return NextResponse.json(
     {
       on: true,
-      user: { ...publicUser(user), pop: popOpenTo({ MAKE_IT_POP: process.env.MAKE_IT_POP }, Boolean(user.admin) || isAdminEmail(user.email)) },
+      user: { ...publicUser(user), pop: popOpenTo({ MAKE_IT_POP: process.env.MAKE_IT_POP }, Boolean(user.admin) || isAdminEmail(user.email)), finish: finishOpenTo({ WORDS_AND_ENDING: process.env.WORDS_AND_ENDING }, Boolean(user.admin) || isAdminEmail(user.email)) },
       history: withHistory ? await history(user.id, 60) : undefined,
       // The account page also shows the invite link and where the free month is.
       referral: withHistory ? await referralSummary(user.email).catch(() => null) : undefined,

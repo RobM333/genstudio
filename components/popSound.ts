@@ -170,3 +170,34 @@ export async function openMusic(url: string): Promise<AudioBuffer> {
   if (!r.ok) throw new Error("music");
   return new OfflineAudioContext(2, 1, RATE).decodeAudioData(await r.arrayBuffer());
 }
+
+/**
+ * The sound of a video with an ending added: its own sound untouched, a soft
+ * chime as the ending arrives, and the voice reading it if there is one.
+ */
+export async function mixEnding(m: { own: AudioBuffer; seconds: number; tail: number; chime: boolean; spoken: AudioBuffer | null; wait: number }): Promise<AudioBuffer> {
+  const ctx = new OfflineAudioContext(2, Math.max(1, Math.ceil((m.seconds + m.tail) * RATE)), RATE);
+  const play = (buffer: AudioBuffer, at: number, level: number) => {
+    const s = ctx.createBufferSource();
+    s.buffer = buffer;
+    const g = ctx.createGain();
+    g.gain.value = level;
+    s.connect(g).connect(ctx.destination);
+    s.start(at);
+    return g;
+  };
+  const own = play(m.own, 0, 1);
+  if (m.tail) {
+    // No sudden stop where the video ends.
+    own.gain.setValueAtTime(1, Math.max(0, m.seconds - 0.25));
+    own.gain.linearRampToValueAtTime(0, m.seconds);
+    if (m.chime) play(effect(ctx, "ding"), m.seconds + 0.3, EFFECT_LEVEL.ding);
+    if (m.spoken) {
+      const speech = speechLevel(m.spoken.getChannelData(0), m.spoken.sampleRate);
+      play(m.spoken, m.seconds + m.wait, speech > 0.0005 ? Math.min(6, Math.max(0.25, 0.15 / speech)) : 1);
+    }
+  }
+  const mixed = await ctx.startRendering();
+  limit([mixed.getChannelData(0), mixed.getChannelData(1)], RATE, 0.97);
+  return mixed;
+}

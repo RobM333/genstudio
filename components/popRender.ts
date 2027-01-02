@@ -1,9 +1,9 @@
 import { AudioBufferSink, AudioBufferSource, ALL_FORMATS, BlobSource, BufferTarget, canEncodeAudio, CanvasSource, getFirstEncodableVideoCodec, Input, Mp4OutputFormat, Output, VideoSampleSink } from "mediabunny";
-import { drawFrame, type Scene } from "./popDraw";
+import { drawFrame, type Ctx2D, type Picture, type Scene } from "./popDraw";
 
 // Opens the person's video and saves the finished one, all in their own
 // browser (WebCodecs, through mediabunny). Nothing here is sent anywhere.
-// Loaded only when someone uses Make it pop.
+// Loaded only when someone uses Make it pop or Words and ending.
 
 export type OpenVideo = { w: number; h: number; seconds: number; voice: AudioBuffer };
 
@@ -15,20 +15,20 @@ export async function canMake(w: number, h: number): Promise<boolean> {
   return (await getFirstEncodableVideoCodec(["avc"], { width: w, height: h }).catch(() => null)) !== null;
 }
 
-/** Reads the size, the length and the sound. */
-export async function openVideo(file: Blob, maxSeconds: number): Promise<OpenVideo> {
+/** Reads the size, the length and the sound. With needsSound off, a silent video opens with silence. */
+export async function openVideo(file: Blob, maxSeconds: number, needsSound = true): Promise<OpenVideo> {
   const input = new Input({ source: new BlobSource(file), formats: ALL_FORMATS });
   try {
     const video = await input.getPrimaryVideoTrack().catch(() => null);
     if (!video) throw new Error("We couldn't open that video. Please try another file.");
     if (!(await video.canDecode())) throw new Error(TOO_NEW);
     const audio = await input.getPrimaryAudioTrack();
-    if (!audio) throw new Error("This video has no sound. Make it pop is for videos where someone is talking.");
-    if (!(await audio.canDecode())) throw new Error(TOO_NEW);
+    if (!audio && needsSound) throw new Error("This video has no sound. Make it pop is for videos where someone is talking.");
+    if (audio && !(await audio.canDecode())) throw new Error(TOO_NEW);
     const seconds = await video.computeDuration();
     if (seconds > maxSeconds + 0.5) throw new Error(`That video is over ${Math.round(maxSeconds / 60)} minutes. Please trim it first.`);
     let voice: AudioBuffer | null = null;
-    for await (const { buffer, timestamp } of new AudioBufferSink(audio).buffers()) {
+    if (audio) for await (const { buffer, timestamp } of new AudioBufferSink(audio).buffers()) {
       const rate = buffer.sampleRate;
       voice ??= new AudioBuffer({ length: Math.ceil((seconds + 0.1) * rate), sampleRate: rate, numberOfChannels: Math.min(2, buffer.numberOfChannels) });
       const at = Math.round(timestamp * rate);
@@ -37,7 +37,8 @@ export async function openVideo(file: Blob, maxSeconds: number): Promise<OpenVid
         if (from.length && at < voice.length) voice.getChannelData(c).set(from.subarray(0, voice.length - Math.max(0, at)), Math.max(0, at));
       }
     }
-    if (!voice) throw new Error("We couldn't hear any sound in this video.");
+    if (!voice && needsSound) throw new Error("We couldn't hear any sound in this video.");
+    voice ??= new AudioBuffer({ length: Math.ceil((seconds + 0.1) * 48000), sampleRate: 48000, numberOfChannels: 2 });
     return { w: await video.getDisplayWidth(), h: await video.getDisplayHeight(), seconds, voice };
   } finally {
     input.dispose();
@@ -46,6 +47,17 @@ export async function openVideo(file: Blob, maxSeconds: number): Promise<OpenVid
 
 /** Draws every frame and saves the finished MP4. */
 export async function renderPop(file: Blob, scene: Scene, sound: AudioBuffer, seconds: number, onProgress: (p: number) => void, stop: () => boolean): Promise<Blob> {
+  return renderVideo(file, { out: scene.out, draw: (ctx, t, picture) => picture && drawFrame(ctx, scene, t, picture) }, sound, seconds, 0, onProgress, stop);
+}
+
+export type Drawing = {
+  out: { w: number; h: number };
+  /** With a picture, t is the time in the video. Without one, t is the time since the extra ending began. */
+  draw: (ctx: Ctx2D, t: number, picture: Picture | null) => void;
+};
+
+/** Any drawing over a video, with an optional extra ending of `tail` seconds after it. */
+export async function renderVideo(file: Blob, scene: Drawing, sound: AudioBuffer, seconds: number, tail: number, onProgress: (p: number) => void, stop: () => boolean): Promise<Blob> {
   const input = new Input({ source: new BlobSource(file), formats: ALL_FORMATS });
   const canvas = document.createElement("canvas");
   canvas.width = scene.out.w;
@@ -66,8 +78,10 @@ export async function renderPop(file: Blob, scene: Scene, sound: AudioBuffer, se
     output.addAudioTrack(audio);
     await output.start();
     const first = await track.getFirstTimestamp();
-    const total = Math.max(1, Math.floor(seconds * fps));
-    const times = Array.from({ length: total }, (_, i) => Math.max(first, i / fps));
+    const shown = Math.max(1, Math.floor(seconds * fps));
+    const total = shown + Math.round(tail * fps);
+    const length = tail ? total / fps : seconds;
+    const times = Array.from({ length: shown }, (_, i) => Math.max(first, i / fps));
     let i = 0;
     let heard = 0;
     for await (const sample of new VideoSampleSink(track).samplesAtTimestamps(times)) {
@@ -75,17 +89,27 @@ export async function renderPop(file: Blob, scene: Scene, sound: AudioBuffer, se
         if (stop()) throw new Error("stopped");
         const t = i / fps;
         // No picture for this moment (a gap in the file): the last one stays up.
-        if (sample) drawFrame(ctx, scene, t, (c, sx, sy, sw, sh, dw, dh) => sample.draw(c, sx, sy, sw, sh, 0, 0, dw, dh));
+        if (sample) scene.draw(ctx, t, (c, sx, sy, sw, sh, dw, dh) => sample.draw(c, sx, sy, sw, sh, 0, 0, dw, dh));
         await pictures.add(t, 1 / fps);
       } finally {
         sample?.close();
       }
       // The sound goes in a second at a time, alongside the pictures.
-      if (i / fps >= heard) await addSound(audio, sound, heard++, seconds);
+      if (i / fps >= heard) await addSound(audio, sound, heard++, length);
       i++;
       if (i % 5 === 0) onProgress(i / total);
     }
-    while (heard < seconds) await addSound(audio, sound, heard++, seconds);
+    for (; i < total; i++) {
+      if (stop()) throw new Error("stopped");
+      scene.draw(ctx, (i - shown) / fps, null);
+      await pictures.add(i / fps, 1 / fps);
+      if (i / fps >= heard) await addSound(audio, sound, heard++, length);
+      if (i % 5 === 0) {
+        onProgress(i / total);
+        await new Promise((r) => setTimeout(r)); // lets the page show how far along it is
+      }
+    }
+    while (heard < length) await addSound(audio, sound, heard++, length);
     pictures.close();
     audio.close();
     await output.finalize();

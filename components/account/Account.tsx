@@ -18,6 +18,8 @@ export type Me = {
   admin: boolean;
   /** Make it pop is open to them (only the owner for now). */
   pop?: boolean;
+  /** Words and ending is open to them (only the owner for now). */
+  finish?: boolean;
   voice: { at: number } | null;
   promiseUsed: number;
   remakeLeft: number;

@@ -65,7 +65,9 @@ import { BRAND_LOGO, BRAND_LOGO_SIZE, BRAND_MARK as BRAND_MARK_FILE, BRAND_NAME,
 import FilmSet, { draftFromJob } from "./FilmSet";
 import ScriptToVideo from "./ScriptToVideo";
 import PostPack from "./PostPack";
-import EverySize from "./EverySize";
+import EverySize, { type SizePost } from "./EverySize";
+import WordsAndEnding from "./WordsAndEnding";
+import { FINISH_NAME } from "@/lib/finish";
 import MakeItPop from "./MakeItPop";
 import { POP_NAME } from "@/lib/pop";
 import ClipMyVideo, { CLIPS_NAME, type MadeClip } from "./ClipMyVideo";
@@ -295,7 +297,7 @@ const BRAND_MARK = "\n\nOn brand: ";
 /** Asking for a picture in another shape, like "other shapes" or "make it vertical for TikTok". */
 const RESHAPE = /\b(other shapes?|resize|re-size|reshape|(make it|turn it into|as an?) (vertical|square|landscape|portrait|wide|tall)|9:16|1:1|16:9|(for|to fit) (tiktok|reels?|shorts|instagram|youtube))\b/i;
 const SHAPE_USES: Record<string, string> = { "9:16": "TikTok, Reels and Shorts", "1:1": "the Instagram feed", "16:9": "YouTube and websites" };
-type View = "home" | "create" | "product" | "templates" | "gallery" | "brand" | "film" | "script" | "sizes" | "clips" | "pop";
+type View = "home" | "create" | "product" | "templates" | "gallery" | "brand" | "film" | "script" | "sizes" | "clips" | "pop" | "finish";
 const STORAGE_KEY = "genstudio.gallery.v1";
 const MAX_ITEMS = 200;
 
@@ -332,12 +334,20 @@ function saveItems(items: Item[]) {
   }
 }
 
+/** A finished video as the tools that work on finished things need it. */
+const asPost = (it: Item): SizePost => ({ id: it.id, kind: "video", url: it.url!, prompt: it.ad?.plan.title || it.prompt, hasAudio: it.hasAudio });
+
 /** Without accounts (a test copy on its own) everything is open. */
 const canUsePop = (account: ReturnType<typeof useAccount>) => (account ? Boolean(account.me.pop) : true);
+const canUseFinish = (account: ReturnType<typeof useAccount>) => (account ? Boolean(account.me.finish) : true);
 
 export default function Studio({ mode }: { mode: AppMode }) {
   // Make it pop is only shown to people it's open to (just the owner for now).
-  const canPop = canUsePop(useAccount());
+  const account = useAccount();
+  const canPop = canUsePop(account);
+  // Words and ending too.
+  const canFinish = canUseFinish(account);
+  const [toFinish, setToFinish] = useState<SizePost | null>(null);
   const [kind, setKind] = useState<MediaKind>("image");
   const models = useMemo(() => MODELS.filter((m) => m.kind === kind), [kind]);
   const [choice, setChoice] = useState<string>(AUTO); // "auto" or a model id
@@ -585,7 +595,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
     const t = TEMPLATES.find((x) => x.id === params.get("template"));
     const v = params.get("view");
     if (t) startTemplate(t);
-    else if (v === "create" || v === "product" || v === "templates" || v === "gallery" || v === "brand" || v === "film" || v === "script" || v === "sizes" || v === "clips" || (v === "pop" && canPop)) {
+    else if (v === "create" || v === "product" || v === "templates" || v === "gallery" || v === "brand" || v === "film" || v === "script" || v === "sizes" || v === "clips" || (v === "pop" && canPop) || (v === "finish" && canFinish)) {
       if (v === "brand") setBrandTab(hasBrand(brand) ? "create" : "learn");
       setView(v);
     } else return;
@@ -2333,6 +2343,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
   const selSize = selected ? sizedFor(selected) : undefined; // a picture made for an exact size (Teams background...)
 
   function go(v: View) {
+    setToFinish(null);
     // A saved brand opens on "Create for my brand"; a new one starts with setting it up.
     if (v === "brand") setBrandTab(hasBrand(brand) ? "create" : "learn");
     setView(v);
@@ -4750,6 +4761,17 @@ export default function Studio({ mode }: { mode: AppMode }) {
           <button className="btn btn-light" onClick={() => download(selected)}>
             Download
           </button>
+          {canFinish && selected.status === "done" && selected.kind === "video" && (
+            <button
+              className="btn"
+              onClick={() => {
+                go("finish");
+                setToFinish(asPost(selected));
+              }}
+            >
+              <InlineIcon name="tag" /> Add words and ending
+            </button>
+          )}
           {productResult &&
             (selected.unsaved ? (
               <>
@@ -5231,8 +5253,9 @@ export default function Studio({ mode }: { mode: AppMode }) {
     { place: "script", label: SCRIPT_NAME, icon: "script" },
     { place: "clips", label: CLIPS_NAME, icon: "clips" },
     ...(canPop ? [{ place: "pop" as View, label: POP_NAME, icon: "star" as GlassName }] : []),
+    ...(canFinish ? [{ place: "finish" as View, label: FINISH_NAME, icon: "tag" as GlassName }] : []),
   ];
-  const moreShown = moreOpen || view === "film" || view === "script" || view === "clips" || view === "pop" || (view === "create" && talkMode);
+  const moreShown = moreOpen || view === "film" || view === "script" || view === "clips" || view === "pop" || view === "finish" || (view === "create" && talkMode);
 
   return (
     <div className={menuShut ? (peeking ? "app menu-shut menu-peek" : "app menu-shut") : menuOpen && view !== "home" ? "app menu-over" : "app"}>
@@ -5364,6 +5387,17 @@ export default function Studio({ mode }: { mode: AppMode }) {
                   </span>
                 </button>
               )}
+              {canFinish && (
+                <button className={view === "finish" ? "nav-item active" : "nav-item"} onClick={() => go("finish")} title="Put words on a video and end it with your brand">
+                  <span className="nav-icon" aria-hidden>
+                    <GlassIcon name="tag" size={18} />
+                  </span>
+                  <span className="nav-two">
+                    {FINISH_NAME}
+                    <small>Your offer and website on a video</small>
+                  </span>
+                </button>
+              )}
               <button className={view === "create" && talkMode ? "nav-item active" : "nav-item"} onClick={() => goPlace("talk")} title="A video of you saying anything you type, in your own voice">
                 <span className="nav-icon" aria-hidden>
                   <GlassIcon name="talk" size={18} />
@@ -5419,12 +5453,12 @@ export default function Studio({ mode }: { mode: AppMode }) {
         </footer>
       </aside>
 
-      <MobileNav current={view === "pop" ? "clips" : view} onGo={goPlace} onFeedback={() => setFeedbackOpen(true)} />
+      <MobileNav current={view === "pop" || view === "finish" ? "clips" : view} onGo={goPlace} onFeedback={() => setFeedbackOpen(true)} />
       {feedbackOpen && <FeedbackForm page={view} onClose={() => setFeedbackOpen(false)} />}
 
       <main className="main" id="top">
         <p className="sr-only" role="status">{spoken}</p>
-        {view !== "pop" && (view !== "create" || composing || !selected) && <FirstTip key={view} place={view} />}
+        {view !== "pop" && view !== "finish" && (view !== "create" || composing || !selected) && <FirstTip key={view} place={view} />}
         {view === "home" && homeView}
         {view === "create" && (
           <>
@@ -5482,6 +5516,18 @@ export default function Studio({ mode }: { mode: AppMode }) {
         {view === "pop" && canPop && (
           <MakeItPop mode={mode} brand={brandOn ? brandInfo(brand) : undefined} language={languageFromLocale(typeof navigator === "undefined" ? undefined : navigator.language)} onSaved={(c) => saveClip(c, POP_NAME)} />
         )}
+        {view === "finish" && canFinish && (
+          <WordsAndEnding
+            key={toFinish?.id ?? "pick"}
+            mode={mode}
+            brand={brandOn ? brandInfo(brand) : undefined}
+            brandLogo={brandOn ? brand.pictures.find((r) => r.kind === "logo")?.url : undefined}
+            brandVoice={brandOn ? brand.voice : undefined}
+            start={toFinish}
+            posts={items.filter((it) => it.status === "done" && it.url && it.kind === "video").map(asPost)}
+            onSaved={(c) => saveClip(c, FINISH_NAME)}
+          />
+        )}
         {view === "sizes" && (
           <EverySize
             mode={mode}
@@ -5494,7 +5540,7 @@ export default function Studio({ mode }: { mode: AppMode }) {
         {view === "brand" && <BrandKit brand={brand} onChange={setBrand} mode={mode} onUseIdea={makeIdea} eleven={eleven} onEleven={setEleven} tab={brandTab} onTab={(t) => { setBrandTab(t); window.scrollTo({ top: 0 }); }} onMake={makeForBrand} />}
       </main>
 
-      <Toasty place={view === "create" ? (adMode ? "ad" : talkMode ? "talk" : kind) : view === "pop" ? "clips" : view} onGo={goPlace} />
+      <Toasty place={view === "create" ? (adMode ? "ad" : talkMode ? "talk" : kind) : view === "pop" || view === "finish" ? "clips" : view} onGo={goPlace} />
 
       {askTerms && (
         <AgreeModal

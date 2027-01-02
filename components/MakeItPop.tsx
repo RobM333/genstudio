@@ -12,7 +12,7 @@ import { checkPrompt } from "@/lib/safety";
 import { listenWords, tool, uploadLong, whoIsWhere, type MadeClip } from "./ClipMyVideo";
 import { GlassIcon, InlineIcon } from "./GlassIcon";
 import type { GlassName } from "./GlassIcon";
-import { fontsReady, sceneFor, type Look } from "./popDraw";
+import { drawFrame, fontsReady, sceneFor, type Ctx2D, type Look, type Picture } from "./popDraw";
 import { mixSound, openMusic, voiceForListening } from "./popSound";
 import type { OpenVideo } from "./popRender";
 import PopPlayer from "./PopPlayer";
@@ -112,6 +112,16 @@ export default function MakeItPop({ mode, brand, language, onSaved }: { mode: Ap
     if (!open || !phrases || !plan) return null;
     return { feel, switches: on, hook: plan.hook.trim(), phrases, zooms: plan.zooms, src: { w: open.w, h: open.h }, out: outputSize(open.w, open.h, shape), face };
   }, [open, phrases, plan, feel, on, shape, face]);
+
+  const prepare = useMemo(
+    () =>
+      look &&
+      ((c: Ctx2D) => {
+        const scene = sceneFor(c, look);
+        return (ctx: Ctx2D, t: number, picture: Picture | null) => void (picture && drawFrame(ctx, scene, t, picture));
+      }),
+    [look],
+  );
 
   // The soundtrack is mixed again whenever something in it changes.
   const zooms = plan?.zooms;
@@ -361,7 +371,7 @@ export default function MakeItPop({ mode, brand, language, onSaved }: { mode: Ap
       {head}
       <div className="pop-layout">
         <div className="pop-side">
-          <PopPlayer src={src} look={look} sound={sound} paused={!!saving} />
+          <PopPlayer src={src} out={look.out} prepare={prepare!} sound={sound} paused={!!saving} />
           <p className="muted small">This is how it will look and sound.</p>
         </div>
         <div className="pop-panel">
@@ -485,7 +495,7 @@ function FeelCards({ feel, onFeel, disabled }: { feel: Feel; onFeel: (f: Feel) =
   );
 }
 
-function Row({ icon, name, hint, on, onFlip, disabled, children }: { icon: GlassName; name: string; hint: string; on: boolean; onFlip: () => void; disabled?: boolean; children?: React.ReactNode }) {
+export function Row({ icon, name, hint, on, onFlip, disabled, children }: { icon: GlassName; name: string; hint: string; on: boolean; onFlip: () => void; disabled?: boolean; children?: React.ReactNode }) {
   return (
     <div className="pop-row">
       <div className={on ? "pop-row-top on" : "pop-row-top"}>
