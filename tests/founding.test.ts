@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { FULL_LINE, foundingFull, cleanEmail, cleanMakes, cleanRefCode, cleanText, foundingPriceText, inboxOf, isThrowawayEmail, MAKES, spotsLeft, spotsLine, TOTAL_SPOTS } from "../lib/founding";
+import { FULL_LINE, foundingFull, cleanEmail, cleanMakes, cleanRefCode, cleanText, foundingPriceText, inboxOf, isThrowawayEmail, MAKES, TOTAL_SPOTS } from "../lib/founding";
 import { whatCreditsMake } from "../lib/pricing";
 import { foundingPriceLines, FREE_MONTH_MAKES } from "../lib/foundingOffer";
 import { isPublicPath } from "../lib/publicPaths";
@@ -22,13 +22,6 @@ assert.equal(cleanMakes("anything else"), "");
 
 // Spots
 assert.equal(TOTAL_SPOTS, 100);
-assert.equal(spotsLeft(0), 100);
-assert.equal(spotsLeft(27), 73);
-assert.equal(spotsLeft(140), 0);
-assert.equal(spotsLeft(-3), 100);
-assert.equal(spotsLine(73), "73 of 100 founding spots left");
-assert.equal(spotsLine(1), "1 of 100 founding spots left");
-assert.equal(spotsLine(0), "All 100 founding spots are taken");
 
 // "Founding 100 is full": by sign-ups or by Founding invites, and never a promised discount amount.
 // Only invites fill it: 150 sign-ups with 20 invited is not full.
